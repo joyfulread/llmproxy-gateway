@@ -1,6 +1,6 @@
 use crate::{
-    config::{EndpointConfig, EndpointsConfig, ProxyConfig},
     defaults::{DEFAULT_HEALTH_CHECK_FREQ, HEALTHCHECK_HOST, ROBIN_ROUND_MAX_ITER},
+    proxy_config_file::{EndpointConfig, EndpointsConfig, ProxyConfigFile},
     verify_jwt::verify_jwt_token,
     RequestCtx,
 };
@@ -25,15 +25,22 @@ use pingora_proxy::Session;
 use std::{
     collections::{HashMap, HashSet},
     hash::Hash,
+    path::Path,
     sync::Arc,
     time::Duration,
 };
 
-pub struct Proxy {
+pub struct ProxyConfig {
     pub hosts: Hosts,
     pub prometheus: Option<listening::Service<PrometheusServer>>,
     pub sentry: Option<String>,
     pub listen: Listen,
+}
+
+impl ProxyConfig {
+    pub fn load<P: AsRef<Path>>(path: P) -> Result<Self, String> {
+        ProxyConfigFile::load(path)?.try_into()
+    }
 }
 
 pub enum Listen {
@@ -141,10 +148,10 @@ impl Hosts {
     }
 }
 
-impl TryFrom<ProxyConfig> for Proxy {
+impl TryFrom<ProxyConfigFile> for ProxyConfig {
     type Error = String;
 
-    fn try_from(conf: ProxyConfig) -> Result<Self, Self::Error> {
+    fn try_from(conf: ProxyConfigFile) -> Result<Self, Self::Error> {
         let hosts = {
             let mut hosts = HashMap::with_capacity(conf.hosts.len());
             for (host, endpoints) in conf.hosts {
@@ -162,7 +169,7 @@ impl TryFrom<ProxyConfig> for Proxy {
         });
         let sentry = conf.sentry.map(|s| s.0);
         let listen = match conf.listen {
-            crate::config::Listen::NoTls { addr } => match addr.0 {
+            crate::proxy_config_file::Listen::NoTls { addr } => match addr.0 {
                 SocketAddr::Inet(addr) => Listen::NoTlsInet {
                     addr: addr.to_string(),
                 },
@@ -178,7 +185,7 @@ impl TryFrom<ProxyConfig> for Proxy {
                         .to_string(),
                 },
             },
-            crate::config::Listen::Tls {
+            crate::proxy_config_file::Listen::Tls {
                 addr,
                 cert_path,
                 key_path,
