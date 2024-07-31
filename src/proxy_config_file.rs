@@ -11,7 +11,7 @@ use std::{
 
 /// Configuration for proxy settings, including host mappings and endpoint definitions.
 #[derive(Deserialize)]
-pub struct ProxyConfig {
+pub struct ProxyConfigFile {
     pub hosts: HashMap<Host, EndpointsConfig>,
     pub listen: Listen,
     pub prometheus: Option<std::net::SocketAddr>,
@@ -50,7 +50,7 @@ impl TryFrom<&[u8]> for SentryUri {
     }
 }
 
-impl ProxyConfig {
+impl ProxyConfigFile {
     pub fn load<P: AsRef<Path>>(path: P) -> Result<Self, String> {
         let config_file_str = std::fs::read_to_string(&path).map_err(|e| {
             format!(

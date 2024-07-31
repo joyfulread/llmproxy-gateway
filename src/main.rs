@@ -1,13 +1,12 @@
-mod config;
 mod counters;
 mod defaults;
 mod opt;
-mod proxy;
+mod proxy_config;
+mod proxy_config_file;
 mod verify_jwt;
 
 use async_trait::async_trait;
 use clap::Parser;
-use config::ProxyConfig;
 use counters::*;
 use http::{
     header::{ALT_SVC, AUTHORIZATION},
@@ -17,7 +16,7 @@ use opt::Opt;
 use pingora_core::{prelude::*, server::Server, upstreams::peer::Scheme};
 use pingora_http::{RequestHeader, ResponseHeader};
 use pingora_proxy::{http_proxy_service, ProxyHttp, Session};
-use proxy::{Hosts, OptionLoadBalancer, Proxy};
+use proxy_config::{Hosts, OptionLoadBalancer, ProxyConfig};
 use serde::Deserialize;
 
 struct GateWay {
@@ -167,31 +166,35 @@ impl ProxyHttp for GateWay {
 fn main() {
     // load configurations
     let opt = Opt::parse();
-    let proxy_conf = ProxyConfig::load(&opt.proxy_conf).unwrap();
-    let mut proxy = Proxy::try_from(proxy_conf).unwrap();
+    let mut proxy_config = ProxyConfig::load(&opt.proxy_conf).unwrap();
 
     // create server and bootstrap
     let mut server = Server::new(opt).unwrap();
     server.bootstrap();
 
-    // add auxiliary services
-    server.add_services(proxy.hosts.take_health_check_tasks());
-    if let Some(prometheus) = proxy.prometheus {
+    // add auxiliary services: health check, prometheus, sentry
+    server.add_services(proxy_config.hosts.take_health_check_tasks());
+    if let Some(prometheus) = proxy_config.prometheus {
         server.add_service(prometheus);
     }
-    server.sentry = proxy.sentry;
+    server.sentry = proxy_config.sentry;
 
     // add proxy services
-    let mut proxy_service =
-        http_proxy_service(&server.configuration, GateWay { hosts: proxy.hosts });
-    // configure listen
-    match proxy.listen {
-        proxy::Listen::NoTlsInet { addr } => proxy_service.add_tcp(&addr),
-        proxy::Listen::NoTlsUnix { addr } => proxy_service.add_uds(&addr, None),
-        proxy::Listen::Tls { addr, tls } => {
+    let mut proxy_service = http_proxy_service(
+        &server.configuration,
+        GateWay {
+            hosts: proxy_config.hosts,
+        },
+    );
+    match proxy_config.listen {
+        proxy_config::Listen::NoTlsInet { addr } => proxy_service.add_tcp(&addr),
+        proxy_config::Listen::NoTlsUnix { addr } => proxy_service.add_uds(&addr, None),
+        proxy_config::Listen::Tls { addr, tls } => {
             proxy_service.add_tls_with_settings(&addr.to_string(), None, tls)
         }
     };
     server.add_service(proxy_service);
+
+    // run
     server.run_forever();
 }
