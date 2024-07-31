@@ -1,0 +1,369 @@
+use crate::{
+    config::{EndpointConfig, EndpointsConfig, ProxyConfig},
+    defaults::{DEFAULT_HEALTH_CHECK_FREQ, HEALTHCHECK_HOST, ROBIN_ROUND_MAX_ITER},
+    verify_jwt::verify_jwt_token,
+    RequestCtx,
+};
+use http::{Method, StatusCode};
+use jsonwebtoken::DecodingKey;
+use pingora_core::{
+    apps::prometheus_http_app::PrometheusServer,
+    listeners::TlsSettings,
+    prelude::*,
+    protocols::l4::socket::SocketAddr,
+    services::{listening, Service},
+};
+use pingora_http::RequestHeader;
+use pingora_limits::rate::Rate;
+use pingora_load_balancing::{
+    discovery,
+    health_check::{HealthCheck, HttpHealthCheck},
+    prelude::{RoundRobin, TcpHealthCheck},
+    Backend, Backends, LoadBalancer,
+};
+use pingora_proxy::Session;
+use std::{
+    collections::{HashMap, HashSet},
+    hash::Hash,
+    sync::Arc,
+    time::Duration,
+};
+
+pub struct Proxy {
+    pub hosts: Hosts,
+    pub prometheus: Option<listening::Service<PrometheusServer>>,
+    pub sentry: Option<String>,
+    pub listen: Listen,
+}
+
+pub enum Listen {
+    NoTlsInet { addr: String },
+    NoTlsUnix { addr: String },
+    Tls { addr: String, tls: TlsSettings },
+}
+
+pub struct Hosts(HashMap<String, EndPoints>);
+
+impl Hosts {
+    /// Returns true if exit, false if continue
+    pub async fn filter_request(
+        &self,
+        session: &mut Session,
+        ctx: &mut RequestCtx,
+    ) -> Result<bool> {
+        let Some(host) = session.req_header().uri.host() else {
+            // HOST missing
+            return Self::reject(StatusCode::BAD_REQUEST, session, ctx).await;
+        };
+        let Some(endpoints) = self.0.get(host) else {
+            // Unknown HOST
+            return Self::reject(StatusCode::NOT_FOUND, session, ctx).await;
+        };
+        let Some(endpoint) = endpoints.endpoints.get(session.req_header().uri.path()) else {
+            // Unknown endpoint
+            return Self::reject(StatusCode::NOT_FOUND, session, ctx).await;
+        };
+        if let Some(methods_allowed) = &endpoint.methods_allowed {
+            if !methods_allowed.contains(&session.req_header().method) {
+                // Method not allowed
+                return Self::reject(StatusCode::METHOD_NOT_ALLOWED, session, ctx).await;
+            }
+        }
+
+        // Assign load balancer
+        ctx.load_balancer = endpoint.load_balancer.clone();
+
+        // Public endpoint
+        if endpoint.is_public {
+            if let Some(rate_limiter) = &endpoint.rate_limiter {
+                let Some(client_addrs) = session.client_addr() else {
+                    // Unknown client address
+                    return Self::reject(StatusCode::INTERNAL_SERVER_ERROR, session, ctx).await;
+                };
+                if !rate_limiter.should_allow(client_addrs) {
+                    // Rate limit exceeded
+                    return Self::reject(StatusCode::SERVICE_UNAVAILABLE, session, ctx).await;
+                }
+            }
+            return Self::accept(session, ctx);
+        }
+
+        // private endpoint
+
+        let Some(jwt_private_key) = &endpoints.jwt_private_key else {
+            // JWT private key missing, this should never happen
+            return Err(Error::create(
+                ErrorType::InternalError,
+                ErrorSource::Internal,
+                Some("missing jwt private key".into()),
+                None,
+            ));
+        };
+
+        let Some(user_id) = verify_jwt_token(session, jwt_private_key) else {
+            return Self::reject(StatusCode::FORBIDDEN, session, ctx).await;
+        };
+
+        if let Some(rate_limiter) = &endpoint.rate_limiter {
+            if !rate_limiter.should_allow(&user_id) {
+                // Rate limit exceeded
+                return Self::reject(StatusCode::SERVICE_UNAVAILABLE, session, ctx).await;
+            }
+        }
+
+        ctx.user_id = Some(user_id);
+        Self::accept(session, ctx)
+    }
+
+    async fn reject(code: StatusCode, session: &mut Session, ctx: &mut RequestCtx) -> Result<bool> {
+        session.respond_error(code.as_u16()).await.ok();
+        ctx.filtered = true;
+        Ok(true)
+    }
+
+    #[inline]
+    fn accept(_session: &mut Session, ctx: &mut RequestCtx) -> Result<bool> {
+        ctx.filtered = false;
+        Ok(false)
+    }
+
+    pub fn take_health_check_tasks(&mut self) -> Vec<Box<dyn Service>> {
+        self.0
+            .values_mut()
+            .flat_map(|endpoints| {
+                endpoints
+                    .endpoints
+                    .values_mut()
+                    .map(|endpoint| endpoint.health_check_task.take())
+            })
+            .flatten()
+            .collect()
+    }
+}
+
+impl TryFrom<ProxyConfig> for Proxy {
+    type Error = String;
+
+    fn try_from(conf: ProxyConfig) -> Result<Self, Self::Error> {
+        let hosts = {
+            let mut hosts = HashMap::with_capacity(conf.hosts.len());
+            for (host, endpoints) in conf.hosts {
+                let endpoints = EndPoints::try_from(endpoints).map_err(|e| {
+                    format!("Error parsing proxy config for host `{}`: {}", host.0, e)
+                })?;
+                hosts.insert(host.0, endpoints);
+            }
+            Hosts(hosts)
+        };
+        let prometheus = conf.prometheus.map(|addr| {
+            let mut service = listening::Service::prometheus_http_service();
+            service.add_tcp(&addr.to_string());
+            service
+        });
+        let sentry = conf.sentry.map(|s| s.0);
+        let listen = match conf.listen {
+            crate::config::Listen::NoTls { addr } => match addr.0 {
+                SocketAddr::Inet(addr) => Listen::NoTlsInet {
+                    addr: addr.to_string(),
+                },
+                SocketAddr::Unix(addr) => Listen::NoTlsUnix {
+                    addr: addr
+                        .as_pathname()
+                        .map_or_else(|| Err("unix socket should be named".to_string()), Ok)?
+                        .to_str()
+                        .map_or_else(
+                            || Err("failed to convert unix socket name to string".to_string()),
+                            Ok,
+                        )?
+                        .to_string(),
+                },
+            },
+            crate::config::Listen::Tls {
+                addr,
+                cert_path,
+                key_path,
+            } => {
+                let cert_path = cert_path
+                    .to_str()
+                    .map_or_else(|| Err("bad cert path".to_string()), Ok)?;
+                let key_path = key_path
+                    .to_str()
+                    .map_or_else(|| Err("bad key path".to_string()), Ok)?;
+                let mut tls = TlsSettings::intermediate(cert_path, key_path).map_err(|e| {
+                    format!(
+                        "Error loading tls settings (cert_path: {cert_path}, key_path: {key_path}): {e}"
+                    )
+                })?;
+                tls.enable_h2();
+                let addr = addr.to_string();
+                Listen::Tls { addr, tls }
+            }
+        };
+        Ok(Self {
+            hosts,
+            prometheus,
+            sentry,
+            listen,
+        })
+    }
+}
+
+pub struct EndPoints {
+    pub jwt_private_key: Option<DecodingKey>,
+    pub endpoints: HashMap<String, EndPoint>,
+}
+
+impl TryFrom<EndpointsConfig> for EndPoints {
+    type Error = String;
+
+    fn try_from(conf: EndpointsConfig) -> Result<Self, Self::Error> {
+        let jwt_private_key = match conf.jwt_private_key {
+            None => None,
+            Some(path) => {
+                let key = std::fs::read(&path).map_err(|e| {
+                    format!(
+                        "error reading jwt public key from `{}`: {}",
+                        path.display(),
+                        e
+                    )
+                })?;
+                let key = DecodingKey::from_ed_pem(&key).map_err(|e| {
+                    format!(
+                        "error decoding jwt public key from `{}`: {}",
+                        path.display(),
+                        e
+                    )
+                })?;
+                Some(key)
+            }
+        };
+        let has_jwt_private_key = jwt_private_key.is_some();
+        let mut endpoints = HashMap::with_capacity(conf.endpoints.len());
+        for (endpoint_path, endpoint_config) in conf.endpoints {
+            let endpoint = EndPoint::try_from(endpoint_config)
+                .map_err(|e| format!("config error for endpoint `{}`: {}", endpoint_path.0, e))?;
+            if !endpoint.is_public && !has_jwt_private_key {
+                return Err(format!(
+                    "endpoint `{}` is private but jwt key is missing",
+                    endpoint_path.0
+                ));
+            }
+            endpoints.insert(endpoint_path.0, endpoint);
+        }
+        Ok(Self {
+            jwt_private_key,
+            endpoints,
+        })
+    }
+}
+
+pub struct EndPoint {
+    pub load_balancer: OptionLoadBalancer,
+    pub health_check_task: Option<Box<dyn Service>>,
+    pub rate_limiter: Option<RateLimiter>,
+    pub methods_allowed: Option<HashSet<Method>>,
+    pub is_public: bool,
+}
+
+#[derive(Clone)]
+pub enum OptionLoadBalancer {
+    Some(Arc<LoadBalancer<RoundRobin>>),
+    None(Backend),
+    Uninit,
+}
+
+impl OptionLoadBalancer {
+    pub fn select(&self) -> Option<Backend> {
+        match self {
+            OptionLoadBalancer::Some(load_balancer) => {
+                load_balancer.select(b"", ROBIN_ROUND_MAX_ITER)
+            }
+            OptionLoadBalancer::None(backend) => Some(backend.clone()),
+            OptionLoadBalancer::Uninit => None,
+        }
+    }
+}
+
+pub struct RateLimiter {
+    rate: Rate,
+    limit: isize,
+}
+
+impl RateLimiter {
+    /// throttle if rate limit of previous second is exceeded
+    /// or if rate limit of current second is exceeded
+    pub fn should_allow<T: Hash>(&self, key: &T) -> bool {
+        self.rate.rate(key) <= self.limit as f64 && self.rate.observe(key, 1) <= self.limit
+    }
+}
+
+impl TryFrom<EndpointConfig> for EndPoint {
+    type Error = &'static str;
+
+    fn try_from(mut conf: EndpointConfig) -> Result<Self, Self::Error> {
+        let (load_balancer, health_check_task) = match conf.up_streams.len() {
+            0 => return Err("no upstreams specified"),
+            // No need for load balancing if there is only one upstream.
+            1 => (
+                OptionLoadBalancer::None(Backend {
+                    // the unwrap is safe because we checked the length above
+                    addr: conf.up_streams.pop().unwrap().0,
+                    weight: 1,
+                }),
+                None,
+            ),
+            // We use static discovery. Updating upstreams requires restarting the server.
+            _ => {
+                let discovery = discovery::Static::new(
+                    conf.up_streams
+                        .into_iter()
+                        .map(|addr| Backend {
+                            addr: addr.0,
+                            weight: 1,
+                        })
+                        .collect(),
+                );
+                let mut lb = LoadBalancer::from_backends(Backends::new(discovery));
+                let hc = if let Some(endpoint) = conf.health_check {
+                    let mut hc = HttpHealthCheck::new(HEALTHCHECK_HOST, false);
+                    hc.req = RequestHeader::build("GET", endpoint.as_bytes(), None).unwrap();
+                    Box::new(hc) as Box<dyn HealthCheck + Send + Sync + 'static>
+                } else {
+                    TcpHealthCheck::new() as Box<dyn HealthCheck + Send + Sync + 'static>
+                };
+                lb.set_health_check(hc);
+                lb.health_check_frequency = DEFAULT_HEALTH_CHECK_FREQ;
+                let hc = Box::new(background_service("health check", lb));
+                (
+                    OptionLoadBalancer::Some(hc.task()),
+                    Some(hc as Box<dyn Service>),
+                )
+            }
+        };
+
+        let rate_limiter = match conf.rate_limit_per_sec {
+            Some(limit) => {
+                if limit <= 0 {
+                    return Err("rate limit should be positive");
+                }
+                Some(RateLimiter {
+                    rate: Rate::new(Duration::from_secs(1)),
+                    limit,
+                })
+            }
+            None => None,
+        };
+
+        let methods_allowed = conf
+            .methods_allowed
+            .map(|methods| methods.into_iter().map(|m| m.0).collect());
+
+        Ok(Self {
+            load_balancer,
+            health_check_task,
+            rate_limiter,
+            methods_allowed,
+            is_public: conf.is_public,
+        })
+    }
+}
