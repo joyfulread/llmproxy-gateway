@@ -159,9 +159,6 @@ impl ProxyHttp for GateWay {
     }
 }
 
-// TODO: zero-down upgrade script
-// TODO: tests
-
 fn main() {
     // load configurations
     let opt = Opt::parse();
