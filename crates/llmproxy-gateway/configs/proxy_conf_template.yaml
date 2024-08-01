@@ -1,5 +1,8 @@
 # Proxy Configuration File Example
 
+# Configuration file format.
+version: 1
+
 # hosts:
 #
 # A collection of host configurations, each specified by a pure domain name without scheme, port, path, or query.
@@ -13,7 +16,7 @@ hosts:
   example.com:
     # JWT public key path for verifying JWT tokens.
     # Required fields: true if any endpoint requires authentication
-    jwt_private_key: "keys/eddsa_mock_public.pem"
+    jwt_public_key: "../keys/eddsa_mock_public.pem"
 
     # Define the endpoints for "example.com"
     endpoints:

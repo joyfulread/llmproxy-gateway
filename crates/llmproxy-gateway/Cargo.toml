@@ -1,0 +1,34 @@
+[package]
+name = "llmproxy-gateway"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+async-trait = "0.1"
+clap = { version = "4.5", features = ["derive"] }
+pingora-http = "0.3.0"
+pingora-limits = "0.3.0"
+pingora-core = { version = "0.3.0", default-features = false, features = [
+    "boringssl",
+] }
+pingora-load-balancing = { version = "0.3.0", default-features = false, features = [
+    "boringssl",
+] }
+pingora-proxy = { version = "0.3.0", default-features = false, features = [
+    "boringssl",
+] }
+prometheus = "0.13"
+log = "0.4"
+serde_yml = "0.0.11"
+
+auth.workspace = true
+http.workspace = true
+jsonwebtoken.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+criterion = "0.5.1"
+
+[[bench]]
+name = "string_map"
+harness = false

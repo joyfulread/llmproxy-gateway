@@ -1,32 +1,10 @@
-[package]
-name = "llmproxy-gateway"
-version = "0.1.0"
-edition = "2021"
+[workspace]
+members = ["crates/auth", "crates/auth-py", "crates/llmproxy-gateway"]
+resolver = "2"
+default-members = ["crates/auth", "crates/llmproxy-gateway"]
 
-[dependencies]
-async-trait = "0.1"
-clap = { version = "4.5", features = ["derive"] }
-http = "1.1"
+[workspace.dependencies]
+auth = { path = "crates/auth" }
 jsonwebtoken = "9.3"
-pingora-core = { version = "0.3.0", default-features = false, features = [
-    "boringssl",
-] }
-pingora-http = "0.3.0"
-pingora-limits = "0.3.0"
-pingora-load-balancing = { version = "0.3.0", default-features = false, features = [
-    "boringssl",
-] }
-pingora-proxy = { version = "0.3.0", default-features = false, features = [
-    "boringssl",
-] }
-prometheus = "0.13"
+http = "1.1"
 serde = "1.0"
-log = "0.4"
-serde_yml = "0.0.11"
-
-[dev-dependencies]
-criterion = "0.5.1"
-
-[[bench]]
-name = "string_map"
-harness = false

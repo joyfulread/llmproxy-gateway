@@ -1,0 +1,16 @@
+[package]
+name = "auth-py"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "auth_py"
+crate-type = ["cdylib"]
+
+[dependencies]
+auth.workspace = true
+jsonwebtoken.workspace = true
+
+[dependencies.pyo3]
+version = "0.22"
+features = ["extension-module"]

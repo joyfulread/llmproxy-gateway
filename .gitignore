@@ -1,3 +1,6 @@
 /target
 keys
 certs
+venv
+__pycache__
+.DS_Store

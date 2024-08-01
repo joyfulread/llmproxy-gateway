@@ -3,9 +3,9 @@ mod defaults;
 mod opt;
 mod proxy_config_file;
 mod proxy_service;
-mod verify_jwt;
 
 use async_trait::async_trait;
+use auth::UserIdClaims;
 use clap::Parser;
 use counters::*;
 use http::{
@@ -17,17 +17,9 @@ use pingora_core::{prelude::*, server::Server, upstreams::peer::Scheme};
 use pingora_http::{RequestHeader, ResponseHeader};
 use pingora_proxy::{http_proxy_service, ProxyHttp, Session};
 use proxy_service::{Hosts, OptionLoadBalancer, ProxyService};
-use serde::Deserialize;
 
 struct GateWay {
     hosts: Hosts,
-}
-
-#[derive(Deserialize, Hash)]
-#[allow(dead_code)]
-pub struct UserIdClaims {
-    id: u64,
-    exp: u64,
 }
 
 pub struct RequestCtx {
@@ -91,7 +83,7 @@ impl ProxyHttp for GateWay {
     {
         if let Some(user_id) = &ctx.user_id {
             // authorized connections read userid from authorization headers
-            upstream_request.insert_header(AUTHORIZATION, user_id.id)?;
+            upstream_request.insert_header(AUTHORIZATION, user_id.sub)?;
         }
         Ok(())
     }
