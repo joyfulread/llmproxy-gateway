@@ -1,0 +1,111 @@
+# Proxy Configuration File Example
+#
+# This configuration defines the necessary settings for the proxy,
+# including host mappings, endpoints, TLS configurations, Prometheus metrics,
+# and Sentry error reporting.
+# Note: Replace mock paths and URLs with actual values as needed.
+# When some endpoints are private (require authentication), `jwt_private_key` must be provided.
+
+# hosts:
+#
+# A collection of host configurations, each specified by a pure domain name without scheme, port, path, or query.
+# Each host maps to a set of endpoint configurations.
+#
+# Required fields: false
+# Default values: None
+hosts:
+  # Example host configuration for "example.com"
+  example.com:
+    # JWT public key path for verifying JWT tokens.
+    # Required fields: true if any endpoint requires authentication
+    jwt_private_key: "keys/eddsa_mock_public.pem"
+
+    # Define the endpoints for "example.com"
+    endpoints:
+      # Endpoint configuration for the root path
+      "/":
+        # List of upstream addresses for load balancing. At least one upstream is required.
+        # Note: No load balancing is done if the list contains only one upstream.
+        # Required fields: false
+        up_streams:
+          - { "addr": "127.0.0.1:8001" }
+          - { "addr": "unix:/tmp/server.socket" }
+
+        # HTTP methods allowed for this endpoint. An empty list allows all methods.
+        # Required fields: true
+        methods_allowed: ["GET", "POST"]
+
+        # Health check endpoint for the upstreams. If not specified, default TCP health check is used.
+        # Required fields: false
+        # Default: None
+        health_check: "/_health"
+
+        # Rate limit for the endpoint in requests per second by IP address.
+        # Note: This is used only when the endpoint requires authentication.
+        # Required fields: false
+        # Default: 5
+        ip_rate_limit_per_sec: 10
+
+        # Rate limit for the endpoint in requests per second by user ID.
+        # Note: This is used only when the endpoint requires authentication.
+        # Required fields: false
+        # Default: 5
+        user_id_rate_limit_per_sec: 15
+
+        # Flag indicating whether the endpoint is public and does not require authentication.
+        # Required fields: false
+        # Default: false
+        is_public: true
+
+      # Endpoint configuration for a specific path "/api"
+      "/api":
+        # Example upstream addresses for the API endpoint
+        up_streams:
+          - { "addr": "tcp://127.0.0.1:8002" }
+
+        # Allow all HTTP methods
+        methods_allowed: []
+
+        # Default health check endpoint
+        health_check: "/_api_health"
+
+        # Example rate limits
+        ip_rate_limit_per_sec: 20
+        user_id_rate_limit_per_sec: 30
+
+        # This endpoint requires authentication
+        is_public: false
+
+# listen:
+#
+# Address configuration for listening to incoming connections.
+#
+# Note: Use either NoTls or Tls configuration.
+# Required fields: true
+# Default values: None
+
+# For TCP or Unix socket without TLS
+listen:
+  addr: "127.0.0.1:8080" # Example: "unix:/path/to/socket" for Unix socket
+
+# To use TLS, uncomment the following lines
+# listen:
+#   addr: "127.0.0.1:8443"  # TCP address for TLS
+#   cert_path: "/mock/path/to/cert.pem"   # TLS certificate chain path
+#   key_path: "/mock/path/to/key.pem"     # TLS private key path
+
+# prometheus:
+#
+# Address for Prometheus metrics scraping. If not specified, Prometheus is disabled.
+# Required fields: false
+# Default values: None
+# prometheus: "127.0.0.1:9090"
+
+# sentry:
+#
+# Sentry DSN for error reporting.
+#
+# Note: Sentry URI should be `https://`.
+# Required fields: false
+# Default values: None
+# sentry: "https://example@sentry.io/123456"

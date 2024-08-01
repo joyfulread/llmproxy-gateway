@@ -41,13 +41,13 @@ pub enum ListenConfig {
 }
 
 #[derive(Deserialize)]
-#[serde(try_from = "&[u8]")]
+#[serde(try_from = "&str")]
 pub struct SentryUri(pub String);
 
-impl TryFrom<&[u8]> for SentryUri {
+impl TryFrom<&str> for SentryUri {
     type Error = &'static str;
 
-    fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
         let Ok(uri) = Uri::try_from(value) else {
             return Err("invalid Sentry uri");
         };
@@ -61,14 +61,14 @@ impl TryFrom<&[u8]> for SentryUri {
 
 impl ProxyConfigFile {
     pub fn load<P: AsRef<Path>>(path: P) -> Result<Self, String> {
-        let config_file_str = std::fs::read_to_string(&path).map_err(|e| {
+        let config_file = std::fs::read(&path).map_err(|e| {
             format!(
                 "error reading proxy config `{}`: {}",
                 path.as_ref().display(),
                 e
             )
         })?;
-        toml::from_str(&config_file_str).map_err(|e| {
+        serde_yml::from_slice(&config_file).map_err(|e| {
             format!(
                 "error parsing proxy config `{}`: {}",
                 path.as_ref().display(),
@@ -80,13 +80,13 @@ impl ProxyConfigFile {
 
 /// Represents a host in the proxy configuration.
 #[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
-#[serde(try_from = "&[u8]")]
+#[serde(try_from = "&str")]
 pub struct Host(pub String);
 
-impl TryFrom<&[u8]> for Host {
+impl TryFrom<&str> for Host {
     type Error = &'static str;
 
-    fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
         let Ok(uri) = Uri::try_from(value) else {
             return Err("invalid endpoint");
         };
@@ -114,13 +114,13 @@ pub struct EndpointsConfig {
 
 /// Represents a path for an endpoint in the proxy configuration.
 #[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
-#[serde(try_from = "&[u8]")]
+#[serde(try_from = "&str")]
 pub struct EndpointPath(pub String);
 
-impl TryFrom<&[u8]> for EndpointPath {
+impl TryFrom<&str> for EndpointPath {
     type Error = &'static str;
 
-    fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
         let Ok(uri) = Uri::try_from(value) else {
             return Err("invalid endpoint");
         };
@@ -151,7 +151,7 @@ pub struct EndpointConfig {
     /// This list cannot be empty.
     /// The addresses support both tcp socksts and unix sockets.
     /// Example: unix:/tmp/server.socket, /tmp/server2.socket, 127.0.0.1:8080.
-    pub up_streams: Vec<SocketAddrConfig>,
+    pub up_streams: Vec<UpStream>,
     /// Methods allowed.
     /// Empty list means all methods are allowed.
     /// Example: ["GET", "POST"].
@@ -178,6 +178,17 @@ pub struct EndpointConfig {
 }
 
 #[derive(Deserialize)]
+pub struct UpStream {
+    pub addr: SocketAddrConfig,
+    #[serde(default = "default_weight")]
+    pub weight: Option<usize>,
+}
+
+fn default_weight() -> Option<usize> {
+    Some(1)
+}
+
+#[derive(Deserialize)]
 #[serde(try_from = "&str")]
 pub struct SocketAddrConfig(pub SocketAddr);
 
@@ -191,14 +202,14 @@ impl TryFrom<&str> for SocketAddrConfig {
 }
 
 #[derive(Deserialize, Hash, PartialEq, Eq)]
-#[serde(try_from = "&[u8]")]
+#[serde(try_from = "&str")]
 pub struct Method(pub http::Method);
 
-impl TryFrom<&[u8]> for Method {
+impl TryFrom<&str> for Method {
     type Error = &'static str;
 
-    fn try_from(value: &[u8]) -> Result<Self, Self::Error> {
-        let inner = http::Method::from_bytes(value).map_err(|_| "invalid method")?;
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        let inner = http::Method::from_str(value).map_err(|_| "invalid method")?;
         Ok(Method(inner))
     }
 }
@@ -217,7 +228,7 @@ mod config_tests {
 
     #[test]
     fn test_endpoint_root_path() {
-        assert!(EndpointPath::try_from(&b"/"[..]).unwrap().0 == "/");
+        assert!(EndpointPath::try_from("/").unwrap().0 == "/");
     }
 
     #[test]
