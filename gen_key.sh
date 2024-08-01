@@ -1,14 +1,19 @@
 #!/bin/bash
 
-# Check if a name parameter is provided
-if [ "$#" -ne 1 ]; then
-    echo "Usage: $0 <name>"
+# Check if the name and output directory parameters are provided
+if [ "$#" -ne 2 ]; then
+    echo "Usage: $0 <name> <output_directory>"
     exit 1
 fi
 
 NAME=$1
-PRIVATE_KEY_FILE="keys/eddsa_${NAME}_private.pem"
-PUBLIC_KEY_FILE="keys/eddsa_${NAME}_public.pem"
+OUTPUT_DIRECTORY=$2
+
+# Create the output directory if it doesn't exist
+mkdir -p "$OUTPUT_DIRECTORY"
+
+PRIVATE_KEY_FILE="${OUTPUT_DIRECTORY}/eddsa_${NAME}_private.pem"
+PUBLIC_KEY_FILE="${OUTPUT_DIRECTORY}/eddsa_${NAME}_public.pem"
 
 # Generate the EDDSA private key
 openssl genpkey -algorithm ED25519 -out "$PRIVATE_KEY_FILE"

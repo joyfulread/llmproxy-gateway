@@ -28,8 +28,8 @@ hosts:
         # Note: No load balancing is done if the list contains only one upstream.
         # Required fields: false
         up_streams:
-          - { "addr": "127.0.0.1:8001" }
-          - { "addr": "unix:/tmp/server.socket" }
+          - { addr: "127.0.0.1:8001", weight: 1 }
+          - { addr: "unix:/tmp/server.socket", weight: 2 }
 
         # HTTP methods allowed for this endpoint. An empty list allows all methods.
         # Required fields: true
