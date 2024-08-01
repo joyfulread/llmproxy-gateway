@@ -360,9 +360,11 @@ impl TryFrom<EndpointConfig> for EndPoint {
 
         let ip_rate_limiter = create_rate_limiter(conf.ip_rate_limit_per_sec)?;
 
-        let methods_allowed = conf
-            .methods_allowed
-            .map(|methods| methods.into_iter().map(|m| m.0).collect());
+        let methods_allowed = if conf.methods_allowed.is_empty() {
+            None
+        } else {
+            Some(conf.methods_allowed.into_iter().map(|m| m.0).collect())
+        };
 
         let is_public = if conf.is_public {
             IsPublic::Public
