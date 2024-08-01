@@ -155,7 +155,7 @@ hosts:
   api.llm4free.com:
     # JWT public key path for verifying JWT tokens.
     # Required fields: true if any endpoint requires authentication
-    jwt_public_key: "keys/eddsa_mock_public.pem"
+    jwt_public_key: "../keys/eddsa_mock_public.pem"
 
     # Define the endpoints for "example.com"
     endpoints:

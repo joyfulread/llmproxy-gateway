@@ -23,7 +23,7 @@ use pingora_load_balancing::{
     Backend, Backends, LoadBalancer,
 };
 use pingora_proxy::Session;
-use std::{collections::BTreeMap, hash::Hash, path::Path, sync::Arc, time::Duration};
+use std::{collections::BTreeMap, fmt::Debug, hash::Hash, path::Path, sync::Arc, time::Duration};
 
 pub struct ProxyService {
     pub hosts: Hosts,
@@ -45,6 +45,7 @@ pub enum Listen {
     Tls { addr: String, tls: TlsSettings },
 }
 
+#[derive(Debug)]
 pub struct Hosts(Vec<(String, EndPoints)>);
 
 impl Hosts {
@@ -144,6 +145,9 @@ impl TryFrom<ProxyConfigFile> for ProxyService {
 
     fn try_from(conf: ProxyConfigFile) -> Result<Self, Self::Error> {
         // parsing backend
+        if conf.backends.is_empty() {
+            return Err("No backend defined".into());
+        }
         let mut health_check_tasks = Vec::with_capacity(conf.backends.len());
         let mut backends = BTreeMap::new();
         for (id, backend) in conf.backends {
@@ -156,6 +160,9 @@ impl TryFrom<ProxyConfigFile> for ProxyService {
         }
 
         let hosts = {
+            if conf.hosts.is_empty() {
+                return Err("No hosts defined".into());
+            }
             let mut hosts = Vec::with_capacity(conf.hosts.len());
             for (host, endpoints) in conf.hosts {
                 let endpoints = create_endpoints(endpoints, &backends).map_err(|e| {
@@ -188,6 +195,7 @@ pub struct EndPoints {
     pub endpoints: Vec<(String, EndPoint)>,
 }
 
+#[derive(Debug)]
 pub struct EndPoint {
     pub load_balancer: OptionLoadBalancer,
     pub ip_rate_limiter: Option<RateLimiter>,
@@ -195,6 +203,7 @@ pub struct EndPoint {
     pub is_public: IsPublic,
 }
 
+#[derive(Debug)]
 pub enum IsPublic {
     /// the rate limiter by user id
     Private(Option<RateLimiter>),
@@ -411,5 +420,64 @@ trait VecGet<V> {
 impl<V> VecGet<V> for Vec<(String, V)> {
     fn get(&self, key: &str) -> Option<&V> {
         self.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+    }
+}
+
+impl Debug for ProxyService {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProxyService")
+            .field("hosts", &self.hosts)
+            .field("listen", &self.listen)
+            .field("prometheus", &self.prometheus.is_some())
+            .field("sentry", &self.sentry)
+            .field("health_check_tasks", &self.health_check_tasks.len())
+            .finish()
+    }
+}
+
+impl Debug for Listen {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let struct_name = match self {
+            Listen::NoTlsInet { .. } => "NoTlsInet",
+            Listen::NoTlsUnix { .. } => "NoTlsUnix",
+            Listen::Tls { .. } => "Tls",
+        };
+        f.debug_struct(struct_name)
+            .field(
+                "addr",
+                &match self {
+                    Listen::NoTlsInet { addr } => addr,
+                    Listen::NoTlsUnix { addr } => addr,
+                    Listen::Tls { addr, .. } => addr,
+                },
+            )
+            .finish()
+    }
+}
+
+impl Debug for EndPoints {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EndPoints")
+            .field("jwt_public_key", &self.jwt_public_key.is_some())
+            .field("endpoints", &self.endpoints)
+            .finish()
+    }
+}
+
+impl Debug for OptionLoadBalancer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            OptionLoadBalancer::Some(_) => f.write_str("Some"),
+            OptionLoadBalancer::None(backend) => f.debug_tuple("None").field(backend).finish(),
+            OptionLoadBalancer::Uninit => f.write_str("Uninit"),
+        }
+    }
+}
+
+impl Debug for RateLimiter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RateLimiter")
+            .field("limit", &self.limit)
+            .finish()
     }
 }

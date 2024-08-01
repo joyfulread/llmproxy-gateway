@@ -1,0 +1,498 @@
+use gateway::proxy_service::ProxyService;
+use std::{fs, path::Path};
+
+#[test]
+fn parse_valid_configuration() {
+    let config_path = Path::new("configs/proxy_conf_template.yaml");
+    assert!(ProxyService::load(config_path).is_ok());
+}
+
+#[test]
+fn invalid_file_path_should_error() {
+    let config_path = Path::new("invalid/path/to/config.yaml");
+    let result = ProxyService::load(config_path);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("error reading proxy config"));
+}
+
+fn load_invalid_config(file_name: &str, yaml: &str) -> Result<ProxyService, String> {
+    let file_name = format!("tests/invalid_configs/{}", file_name);
+    let path = Path::new(&file_name);
+    fs::write(&path, yaml).unwrap();
+    ProxyService::load(&path)
+}
+
+#[test]
+fn malformed_yaml_should_error() {
+    let yaml = r#"
+version: 1
+
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem
+    endpoints:
+      "/":
+        backend: "example_root_backend"
+        methods_allowed:
+          - "GET"
+          - "POST"
+        ip_rate_limit_per_sec: 10
+        user_id_rate_limit_per_sec: 15
+        is_public: true
+"#;
+    let result = load_invalid_config("malformed_yaml_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("error parsing proxy config"));
+}
+
+#[test]
+fn invalid_rate_limit_ip_zero() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+        ip_rate_limit_per_sec: 0
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("invalid_ip_limit_temp.yaml", yaml);
+    assert!(result.is_err());
+    println!("{:?}", result);
+    assert!(result
+        .unwrap_err()
+        .contains("rate limit config should be positive"));
+}
+
+#[test]
+fn invalid_rate_limit_user_id_zero() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+        user_id_rate_limit_per_sec: 0
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("invalid_user_id_limit_temp.yaml", yaml);
+    assert!(result.is_err());
+    println!("{:?}", result);
+    assert!(result
+        .unwrap_err()
+        .contains("rate limit config should be positive"));
+}
+
+#[test]
+fn empty_hosts() {
+    let yaml = r#"
+version: 1
+hosts: {}
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("empty_hosts_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("No hosts defined"));
+}
+
+#[test]
+fn missing_required_fields_version() {
+    let yaml = r#"
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("missing_version_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("missing field `version`"));
+}
+
+#[test]
+fn missing_required_fields_listen() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+"#;
+    let result = load_invalid_config("missing_listen_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("missing field `listen`"));
+}
+
+#[test]
+fn undefined_backend() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "undefined_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("undefined_backend_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result
+        .unwrap_err()
+        .contains("backend id `undefined_backend` not found"));
+}
+
+#[test]
+fn endpoint_with_scheme() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "https://bad_scheme":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("endpoint_scheme_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result
+        .unwrap_err()
+        .contains("endpoint should not contain scheme"));
+}
+
+#[test]
+fn endpoint_with_query() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/path?query=foo":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("endpoint_query_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result
+        .unwrap_err()
+        .contains("endpoint should not contain query"));
+}
+
+#[test]
+fn empty_backend_list() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams: []
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("empty_backend_list_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("no upstreams specified"));
+}
+
+#[test]
+fn tls_bad_cert_path() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8443"
+  cert_path: "tests/invalid_configs/bad_cert.pem"
+  key_path: "tests/invalid_configs/bad_key.pem"
+"#;
+    let result = load_invalid_config("tls_bad_cert_path_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("Error loading tls settings"));
+}
+
+#[test]
+fn malformed_prometheus() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+prometheus: "://bad_address"
+"#;
+    let result = load_invalid_config("malformed_prometheus_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result
+        .unwrap_err()
+        .contains("invalid socket address syntax"));
+}
+
+#[test]
+fn missing_method_allowed() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("missing_method_allowed_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result
+        .unwrap_err()
+        .contains("missing field `methods_allowed`"));
+}
+
+#[test]
+fn invalid_sentry_dsn() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+sentry: "http://invalid_sentry_dsn"
+"#;
+    let result = load_invalid_config("invalid_sentry_dsn_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result
+        .unwrap_err()
+        .contains("Sentry uri should be `https://`"));
+}
+
+#[test]
+fn host_with_scheme() {
+    let yaml = r#"
+version: 1
+hosts:
+  "https://example.com":
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("host_with_scheme_temp.yaml", yaml);
+    assert!(result
+        .unwrap_err()
+        .contains("host should not contain schema"));
+}
+
+#[test]
+fn missing_jwt_private_endpoint() {
+    let yaml = r#"
+version: 1
+hosts:
+  "example.com":
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("missing_jwt_private_endpoint_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result
+        .unwrap_err()
+        .contains("endpoint `/` is private but jwt key is missing"));
+}
+
+#[test]
+fn host_with_path() {
+    let yaml = r#"
+version: 1
+hosts:
+  "example.com/path":
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("host_with_path_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("invalid host format"));
+}
+
+#[test]
+fn missing_required_fields_backends() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends: {}
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("missing_required_fields_backends_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("No backend defined"));
+}
+
+#[test]
+fn empty_upstreams_list_with_health_check() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams: []
+    health_check: "/_health"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("empty_upstreams_list_with_health_check_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("no upstreams specified"));
+}
+
+#[test]
+fn sentry_uri_invalid_uri_format() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+sentry: "ftp://invalid@sentry.io/1234"
+"#;
+    let result = load_invalid_config("sentry_uri_invalid_uri_format_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result
+        .unwrap_err()
+        .contains("Sentry uri should be `https://`"));
+}

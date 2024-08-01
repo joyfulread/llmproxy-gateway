@@ -8,7 +8,7 @@ use std::{
     str::FromStr,
 };
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug)]
 pub struct BackEndGroup {
     /// Load balancing if there are multiple upstreams.
     /// This list cannot be empty.
@@ -22,7 +22,7 @@ pub struct BackEndGroup {
     pub health_check: Option<EndpointPath>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug)]
 pub struct UpStream {
     pub addr: SocketAddrConfig,
     #[serde(default = "default_weight")]
@@ -30,7 +30,7 @@ pub struct UpStream {
 }
 
 /// Configuration for proxy settings, including host mappings and endpoint definitions.
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug)]
 #[allow(dead_code)]
 pub struct ProxyConfigFile {
     /// config file version
@@ -53,13 +53,9 @@ pub struct ProxyConfigFile {
     pub sentry: Option<SentryUri>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug)]
 #[serde(untagged)]
 pub enum ListenConfig {
-    NoTls {
-        /// Tcp or unix socket address.
-        addr: SocketAddrConfig,
-    },
     Tls {
         /// Tcp address for tls.
         addr: std::net::SocketAddr,
@@ -68,9 +64,13 @@ pub enum ListenConfig {
         /// Tls private key path.
         key_path: PathBuf,
     },
+    NoTls {
+        /// Tcp or unix socket address.
+        addr: SocketAddrConfig,
+    },
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug)]
 #[serde(try_from = "&str")]
 pub struct SentryUri(pub String);
 
@@ -109,7 +109,7 @@ impl ProxyConfigFile {
 }
 
 /// Represents a host in the proxy configuration.
-#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[serde(try_from = "&str")]
 pub struct Host(pub String);
 
@@ -118,7 +118,7 @@ impl TryFrom<&str> for Host {
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         let Ok(uri) = Uri::try_from(value) else {
-            return Err("invalid endpoint");
+            return Err("invalid host format");
         };
         if uri.scheme().is_some() {
             return Err("host should not contain schema");
@@ -134,7 +134,7 @@ impl TryFrom<&str> for Host {
 }
 
 /// Configuration for endpoints associated with a host.
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug)]
 pub struct EndpointsConfig {
     /// jwt public key path for verifying jwt token.
     pub jwt_public_key: Option<PathBuf>,
@@ -143,7 +143,7 @@ pub struct EndpointsConfig {
 }
 
 /// Represents a path for an endpoint in the proxy configuration.
-#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[serde(try_from = "&str")]
 pub struct EndpointPath(pub String);
 
@@ -175,7 +175,7 @@ impl TryFrom<&str> for EndpointPath {
 }
 
 /// Configuration for individual endpoint, including load balancing and rate limits.
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug)]
 pub struct EndpointConfig {
     /// The identifier of the backend as defined in the backends section.
     pub backend: String,
@@ -204,7 +204,7 @@ fn default_weight() -> Option<usize> {
     Some(1)
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Debug)]
 #[serde(try_from = "&str")]
 pub struct SocketAddrConfig(pub SocketAddr);
 
@@ -217,7 +217,7 @@ impl TryFrom<&str> for SocketAddrConfig {
     }
 }
 
-#[derive(Deserialize, Hash, PartialEq, Eq)]
+#[derive(Deserialize, Hash, PartialEq, Eq, Debug)]
 #[serde(try_from = "&str")]
 pub struct Method(pub http::Method);
 
@@ -250,6 +250,12 @@ mod config_tests {
     #[test]
     fn test_endpoint_empty_path() {
         assert!(Uri::try_from("www.baidu.com").unwrap().path().is_empty())
+    }
+
+    #[test]
+    fn test_endpoint_with_host_and_path() {
+        // does not support this format
+        assert!(Uri::try_from("www.baidu.com/query").is_err())
     }
 
     #[test]
