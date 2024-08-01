@@ -1,10 +1,9 @@
 use crate::defaults::DEFAULT_RATE_LIMIT;
-use derive_more::Deref;
 use http::{uri::Scheme, Uri};
 use pingora_core::protocols::l4::socket::SocketAddr;
 use serde::Deserialize;
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashSet},
     path::{Path, PathBuf},
     str::FromStr,
 };
@@ -12,15 +11,15 @@ use std::{
 /// Configuration for proxy settings, including host mappings and endpoint definitions.
 #[derive(Deserialize)]
 pub struct ProxyConfigFile {
-    pub hosts: HashMap<Host, EndpointsConfig>,
-    pub listen: Listen,
+    pub hosts: BTreeMap<Host, EndpointsConfig>,
+    pub listen: ListenConfig,
     pub prometheus: Option<std::net::SocketAddr>,
     pub sentry: Option<SentryUri>,
 }
 
 #[derive(Deserialize)]
 #[serde(untagged)]
-pub enum Listen {
+pub enum ListenConfig {
     NoTls {
         addr: SocketAddrConfig,
     },
@@ -70,7 +69,7 @@ impl ProxyConfigFile {
 }
 
 /// Represents a host in the proxy configuration.
-#[derive(Hash, PartialEq, Eq, Deserialize, Deref)]
+#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(try_from = "&[u8]")]
 pub struct Host(pub String);
 
@@ -98,11 +97,11 @@ impl TryFrom<&[u8]> for Host {
 #[derive(Deserialize)]
 pub struct EndpointsConfig {
     pub jwt_private_key: Option<PathBuf>,
-    pub endpoints: HashMap<EndpointPath, EndpointConfig>,
+    pub endpoints: BTreeMap<EndpointPath, EndpointConfig>,
 }
 
 /// Represents a path for an endpoint in the proxy configuration.
-#[derive(Hash, PartialEq, Eq, Deserialize, Deref)]
+#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(try_from = "&[u8]")]
 pub struct EndpointPath(pub String);
 
@@ -146,13 +145,18 @@ pub struct EndpointConfig {
     /// Methods allowed. Omits the field if all methods are allowed.
     /// Default: None.
     #[serde(default = "default_method")]
-    pub methods_allowed: Option<Vec<Method>>,
-    /// Rate limit for the endpoint in requests per second.
-    /// Rate limit by ip for public API and by userid for private API.
+    pub methods_allowed: Option<HashSet<Method>>,
+    /// Rate limit for the endpoint in requests per second by ip.
+    /// You may want to raise this higher for private APIs.
     /// Note that this sums up all methods allowed.
     /// Default: 5.
     #[serde(default = "default_rate_limit")]
-    pub rate_limit_per_sec: Option<isize>,
+    pub ip_rate_limit_per_sec: Option<isize>,
+    /// Rate limit for the endpoint in requests per second by user id.
+    /// Note that this sums up all methods allowed.
+    /// Default: 5.
+    #[serde(default = "default_rate_limit")]
+    pub user_id_rate_limit_per_sec: Option<isize>,
     /// Whether the endpoint is public and does not require authentication.
     /// Default: false.
     #[serde(default = "default_is_public")]
@@ -172,7 +176,7 @@ impl TryFrom<&str> for SocketAddrConfig {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Hash, PartialEq, Eq)]
 #[serde(try_from = "&[u8]")]
 pub struct Method(pub http::Method);
 
@@ -185,7 +189,7 @@ impl TryFrom<&[u8]> for Method {
     }
 }
 
-fn default_method() -> Option<Vec<Method>> {
+fn default_method() -> Option<HashSet<Method>> {
     None
 }
 
@@ -203,7 +207,7 @@ mod config_tests {
 
     #[test]
     fn test_endpoint_root_path() {
-        assert!(*EndpointPath::try_from(&b"/"[..]).unwrap() == "/");
+        assert!(EndpointPath::try_from(&b"/"[..]).unwrap().0 == "/");
     }
 
     #[test]

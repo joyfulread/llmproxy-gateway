@@ -21,13 +21,9 @@ pub fn verify_jwt_token<T: DeserializeOwned>(
     session: &Session,
     decoding_key: &DecodingKey,
 ) -> Option<T> {
-    let Some(Ok(token)) = session
-        .req_header()
-        .headers
-        .get(AUTHORIZATION)
-        .map(|value| value.to_str())
-    else {
-        return None;
+    let token = match session.req_header().headers.get(AUTHORIZATION) {
+        Some(value) => value.to_str().ok()?,
+        None => return None,
     };
     jsonwebtoken::decode::<T>(token, decoding_key, &Validation::new(Algorithm::EdDSA))
         .ok()

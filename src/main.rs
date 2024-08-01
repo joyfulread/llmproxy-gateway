@@ -1,8 +1,8 @@
 mod counters;
 mod defaults;
 mod opt;
-mod proxy_config;
 mod proxy_config_file;
+mod proxy_service;
 mod verify_jwt;
 
 use async_trait::async_trait;
@@ -16,7 +16,7 @@ use opt::Opt;
 use pingora_core::{prelude::*, server::Server, upstreams::peer::Scheme};
 use pingora_http::{RequestHeader, ResponseHeader};
 use pingora_proxy::{http_proxy_service, ProxyHttp, Session};
-use proxy_config::{Hosts, OptionLoadBalancer, ProxyConfig};
+use proxy_service::{Hosts, OptionLoadBalancer, ProxyService};
 use serde::Deserialize;
 
 struct GateWay {
@@ -166,34 +166,34 @@ impl ProxyHttp for GateWay {
 fn main() {
     // load configurations
     let opt = Opt::parse();
-    let mut proxy_config = ProxyConfig::load(&opt.proxy_conf).unwrap();
+    let proxy_service = ProxyService::load(&opt.proxy_conf).unwrap();
 
     // create server and bootstrap
     let mut server = Server::new(opt).unwrap();
     server.bootstrap();
 
     // add auxiliary services: health check, prometheus, sentry
-    server.add_services(proxy_config.hosts.take_health_check_tasks());
-    if let Some(prometheus) = proxy_config.prometheus {
+    server.add_services(proxy_service.health_check_tasks);
+    if let Some(prometheus) = proxy_service.prometheus {
         server.add_service(prometheus);
     }
-    server.sentry = proxy_config.sentry;
+    server.sentry = proxy_service.sentry;
 
     // add proxy services
-    let mut proxy_service = http_proxy_service(
+    let mut proxy = http_proxy_service(
         &server.configuration,
         GateWay {
-            hosts: proxy_config.hosts,
+            hosts: proxy_service.hosts,
         },
     );
-    match proxy_config.listen {
-        proxy_config::Listen::NoTlsInet { addr } => proxy_service.add_tcp(&addr),
-        proxy_config::Listen::NoTlsUnix { addr } => proxy_service.add_uds(&addr, None),
-        proxy_config::Listen::Tls { addr, tls } => {
-            proxy_service.add_tls_with_settings(&addr.to_string(), None, tls)
+    match proxy_service.listen {
+        proxy_service::Listen::NoTlsInet { addr } => proxy.add_tcp(&addr),
+        proxy_service::Listen::NoTlsUnix { addr } => proxy.add_uds(&addr, None),
+        proxy_service::Listen::Tls { addr, tls } => {
+            proxy.add_tls_with_settings(&addr.to_string(), None, tls)
         }
     };
-    server.add_service(proxy_service);
+    server.add_service(proxy);
 
     // run
     server.run_forever();
