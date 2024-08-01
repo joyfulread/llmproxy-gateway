@@ -11,9 +11,15 @@ use std::{
 /// Configuration for proxy settings, including host mappings and endpoint definitions.
 #[derive(Deserialize)]
 pub struct ProxyConfigFile {
+    /// The list of hosts and their endpoints.
+    /// Host name should be pure domain name without scheme, port, path or query.
     pub hosts: BTreeMap<Host, EndpointsConfig>,
+    /// Tls and listening address configuration.
+    /// When no tls is specified, the address can be unix socket.
     pub listen: ListenConfig,
+    /// Prometheus metrics scraping address.
     pub prometheus: Option<std::net::SocketAddr>,
+    /// Sentry DSN for error reporting.
     pub sentry: Option<SentryUri>,
 }
 
@@ -21,11 +27,15 @@ pub struct ProxyConfigFile {
 #[serde(untagged)]
 pub enum ListenConfig {
     NoTls {
+        /// Tcp or unix socket address.
         addr: SocketAddrConfig,
     },
     Tls {
+        /// Tcp address for tls.
         addr: std::net::SocketAddr,
+        /// Tls certificate chain path.
         cert_path: PathBuf,
+        /// Tls private key path.
         key_path: PathBuf,
     },
 }
@@ -96,7 +106,9 @@ impl TryFrom<&[u8]> for Host {
 /// Configuration for endpoints associated with a host.
 #[derive(Deserialize)]
 pub struct EndpointsConfig {
+    /// jwt public key path for verifying jwt token.
     pub jwt_private_key: Option<PathBuf>,
+    /// list of endpoints for the host.
     pub endpoints: BTreeMap<EndpointPath, EndpointConfig>,
 }
 
@@ -136,16 +148,18 @@ impl TryFrom<&[u8]> for EndpointPath {
 #[derive(Deserialize)]
 pub struct EndpointConfig {
     /// Enable load balancing if there are multiple upstreams.
-    /// This allows both tcp socksts and unix sockets.
+    /// This list cannot be empty.
+    /// The addresses support both tcp socksts and unix sockets.
     /// Example: unix:/tmp/server.socket, /tmp/server2.socket, 127.0.0.1:8080.
     pub up_streams: Vec<SocketAddrConfig>,
+    /// Methods allowed.
+    /// Empty list means all methods are allowed.
+    /// Example: ["GET", "POST"].
+    pub methods_allowed: HashSet<Method>,
     /// Health check endpoint for the upstreams.
+    /// Examples: /_health.
     /// Default: None.
     pub health_check: Option<EndpointPath>,
-    /// Methods allowed. Omits the field if all methods are allowed.
-    /// Default: None.
-    #[serde(default = "default_method")]
-    pub methods_allowed: Option<HashSet<Method>>,
     /// Rate limit for the endpoint in requests per second by ip.
     /// You may want to raise this higher for private APIs.
     /// Note that this sums up all methods allowed.
@@ -187,10 +201,6 @@ impl TryFrom<&[u8]> for Method {
         let inner = http::Method::from_bytes(value).map_err(|_| "invalid method")?;
         Ok(Method(inner))
     }
-}
-
-fn default_method() -> Option<HashSet<Method>> {
-    None
 }
 
 fn default_rate_limit() -> Option<isize> {
