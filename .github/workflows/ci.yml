@@ -1,4 +1,4 @@
-name: Rust
+name: CI
 
 on:
   push:
@@ -15,6 +15,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
       - name: Install rust
         uses: actions-rs/toolchain@v1
         with:
@@ -22,11 +23,41 @@ jobs:
           components: rustfmt, clippy
           profile: minimal
           override: true
+
+      # Install Python and setup virtual environment
+      - name: Set up Python 3.9
+        uses: actions/setup-python@v4
+        with:
+          python-version: 3.9
+
+      - name: Install maturin and other dependencies
+        run: |
+          python -m venv venv
+          source venv/bin/activate
+          pip install maturin
+
+      # Build and develop the auth-py crate
+      - name: Build auth-py
+        run: |
+          cd crates/auth-py
+          source ../../venv/bin/activate
+          maturin develop --release --verbose
+
+      # Run Python tests
+      - name: Run Python tests
+        run: |
+          cd crates/auth-py
+          source ../../venv/bin/activate
+          python -m unittest discover -v
+
       - name: Check Clippy
         run: cargo clippy
+
       - name: Build
         run: cargo build
+
       - name: Run tests
         run: cargo test
+
       - name: Run benches
         run: cargo bench
