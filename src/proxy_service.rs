@@ -1,6 +1,8 @@
 use crate::{
     defaults::{DEFAULT_HEALTH_CHECK_FREQ, HEALTHCHECK_HOST, ROBIN_ROUND_MAX_ITER},
-    proxy_config_file::{EndpointConfig, EndpointsConfig, ListenConfig, ProxyConfigFile},
+    proxy_config_file::{
+        BackEndGroup, EndpointConfig, EndpointsConfig, ListenConfig, ProxyConfigFile,
+    },
     verify_jwt::verify_jwt_token,
     RequestCtx,
 };
@@ -22,7 +24,7 @@ use pingora_load_balancing::{
     Backend, Backends, LoadBalancer,
 };
 use pingora_proxy::Session;
-use std::{hash::Hash, path::Path, sync::Arc, time::Duration};
+use std::{collections::BTreeMap, hash::Hash, path::Path, sync::Arc, time::Duration};
 
 pub struct ProxyService {
     pub hosts: Hosts,
@@ -127,42 +129,41 @@ impl Hosts {
         ctx.filtered = false;
         Ok(false)
     }
-
-    fn take_health_check_tasks(&mut self) -> Vec<Box<dyn Service>> {
-        self.0
-            .iter_mut()
-            .flat_map(|(_, endpoints)| {
-                endpoints
-                    .endpoints
-                    .iter_mut()
-                    .map(|(_, endpoint)| endpoint.health_check_task.take())
-            })
-            .flatten()
-            .collect()
-    }
 }
 
 impl TryFrom<ProxyConfigFile> for ProxyService {
     type Error = String;
 
     fn try_from(conf: ProxyConfigFile) -> Result<Self, Self::Error> {
-        let mut hosts = {
+        // parsing backend
+        let mut health_check_tasks = Vec::with_capacity(conf.backends.len());
+        let mut backends = BTreeMap::new();
+        for (id, backend) in conf.backends {
+            let (backend, health_check) = create_backend(backend)
+                .map_err(|e| format!("error creating backend for {}: {}", id, e))?;
+            if let Some(health_check) = health_check {
+                health_check_tasks.push(health_check);
+            }
+            backends.insert(id, backend);
+        }
+
+        let hosts = {
             let mut hosts = Vec::with_capacity(conf.hosts.len());
             for (host, endpoints) in conf.hosts {
-                let endpoints = EndPoints::try_from(endpoints).map_err(|e| {
+                let endpoints = create_endpoints(endpoints, &backends).map_err(|e| {
                     format!("Error parsing proxy config for host `{}`: {}", host.0, e)
                 })?;
                 hosts.push((host.0, endpoints));
             }
             Hosts(hosts)
         };
+
         let listen = conf.listen.try_into()?;
         let prometheus = conf.prometheus.map(|addr| {
             let mut service = listening::Service::prometheus_http_service();
             service.add_tcp(&addr.to_string());
             service
         });
-        let health_check_tasks = hosts.take_health_check_tasks();
         let sentry = conf.sentry.map(|s| s.0);
         Ok(Self {
             hosts,
@@ -172,6 +173,194 @@ impl TryFrom<ProxyConfigFile> for ProxyService {
             health_check_tasks,
         })
     }
+}
+
+pub struct EndPoints {
+    pub jwt_private_key: Option<DecodingKey>,
+    pub endpoints: Vec<(String, EndPoint)>,
+}
+
+pub struct EndPoint {
+    pub load_balancer: OptionLoadBalancer,
+    pub ip_rate_limiter: Option<RateLimiter>,
+    pub methods_allowed: Option<Vec<Method>>,
+    pub is_public: IsPublic,
+}
+
+pub enum IsPublic {
+    /// the rate limiter by user id
+    Private(Option<RateLimiter>),
+    Public,
+}
+
+#[derive(Clone)]
+pub enum OptionLoadBalancer {
+    Some(Arc<LoadBalancer<RoundRobin>>),
+    None(Backend),
+    Uninit,
+}
+
+impl OptionLoadBalancer {
+    pub fn select(&self) -> Option<Backend> {
+        match self {
+            OptionLoadBalancer::Some(load_balancer) => {
+                load_balancer.select(b"", ROBIN_ROUND_MAX_ITER)
+            }
+            OptionLoadBalancer::None(backend) => Some(backend.clone()),
+            OptionLoadBalancer::Uninit => None,
+        }
+    }
+}
+
+pub struct RateLimiter {
+    rate: Rate,
+    limit: isize,
+}
+
+impl RateLimiter {
+    /// throttle if rate limit of previous second is exceeded
+    /// or if rate limit of current second is exceeded
+    pub fn should_allow<T: Hash>(&self, key: &T) -> bool {
+        self.rate.rate(key) <= self.limit as f64 && self.rate.observe(key, 1) <= self.limit
+    }
+}
+
+fn create_endpoints(
+    conf: EndpointsConfig,
+    backends: &BTreeMap<String, OptionLoadBalancer>,
+) -> Result<EndPoints, String> {
+    let jwt_private_key = match conf.jwt_private_key {
+        None => None,
+        Some(path) => {
+            let key = std::fs::read(&path).map_err(|e| {
+                format!(
+                    "error reading jwt public key from `{}`: {}",
+                    path.display(),
+                    e
+                )
+            })?;
+            let key = DecodingKey::from_ed_pem(&key).map_err(|e| {
+                format!(
+                    "error decoding jwt public key from `{}`: {}",
+                    path.display(),
+                    e
+                )
+            })?;
+            Some(key)
+        }
+    };
+    let mut endpoints = Vec::with_capacity(conf.endpoints.len());
+    for (endpoint_path, endpoint_config) in conf.endpoints {
+        let Some(load_balancer) = backends.get(&endpoint_config.backend) else {
+            return Err(format!(
+                "backend id `{}` not found is backends definition for endpoint {}",
+                endpoint_config.backend, endpoint_path.0
+            ));
+        };
+        let endpoint = create_endpoint(endpoint_config, load_balancer.clone())
+            .map_err(|e| format!("config error for endpoint `{}`: {}", endpoint_path.0, e))?;
+        if matches!(endpoint.is_public, IsPublic::Private(_)) && jwt_private_key.is_none() {
+            return Err(format!(
+                "endpoint `{}` is private but jwt key is missing",
+                endpoint_path.0
+            ));
+        }
+        endpoints.push((endpoint_path.0, endpoint));
+    }
+    Ok(EndPoints {
+        jwt_private_key,
+        endpoints,
+    })
+}
+
+fn create_endpoint(
+    conf: EndpointConfig,
+    load_balancer: OptionLoadBalancer,
+) -> Result<EndPoint, &'static str> {
+    let ip_rate_limiter = create_rate_limiter(conf.ip_rate_limit_per_sec)?;
+
+    let methods_allowed = if conf.methods_allowed.is_empty() {
+        None
+    } else {
+        Some(conf.methods_allowed.into_iter().map(|m| m.0).collect())
+    };
+
+    let is_public = if conf.is_public {
+        IsPublic::Public
+    } else {
+        IsPublic::Private(create_rate_limiter(conf.user_id_rate_limit_per_sec)?)
+    };
+
+    Ok(EndPoint {
+        load_balancer,
+        ip_rate_limiter,
+        methods_allowed,
+        is_public,
+    })
+}
+
+type OptionDynService = Option<Box<dyn Service>>;
+
+fn create_backend(
+    mut backend: BackEndGroup,
+) -> Result<(OptionLoadBalancer, OptionDynService), &'static str> {
+    match backend.up_streams.len() {
+        0 => Err("no upstreams specified"),
+        // No need for load balancing if there is only one upstream.
+        1 => Ok((
+            OptionLoadBalancer::None(Backend {
+                // the unwrap is safe because we checked the length above
+                addr: backend.up_streams.pop().unwrap().addr.0,
+                weight: 1,
+            }),
+            None,
+        )),
+        // We use static discovery. Updating upstreams requires restarting the server.
+        _ => {
+            let discovery = discovery::Static::new(
+                backend
+                    .up_streams
+                    .into_iter()
+                    .map(|up| Backend {
+                        addr: up.addr.0,
+                        weight: up.weight.unwrap_or(1),
+                    })
+                    .collect(),
+            );
+            let mut lb = LoadBalancer::from_backends(Backends::new(discovery));
+            let hc = if let Some(endpoint) = backend.health_check {
+                let mut hc = HttpHealthCheck::new(HEALTHCHECK_HOST, false);
+                hc.req = RequestHeader::build("GET", endpoint.0.as_bytes(), None)
+                    .map_err(|_| "failed to build request")?;
+                Box::new(hc) as Box<dyn HealthCheck + Send + Sync + 'static>
+            } else {
+                TcpHealthCheck::new() as Box<dyn HealthCheck + Send + Sync + 'static>
+            };
+            lb.set_health_check(hc);
+            lb.health_check_frequency = DEFAULT_HEALTH_CHECK_FREQ;
+            let hc = Box::new(background_service("health check", lb));
+            Ok((
+                OptionLoadBalancer::Some(hc.task()),
+                Some(hc as Box<dyn Service>),
+            ))
+        }
+    }
+}
+
+fn create_rate_limiter(rate_per_src: Option<isize>) -> Result<Option<RateLimiter>, &'static str> {
+    let rate_limiter = match rate_per_src {
+        Some(limit) => {
+            if limit <= 0 {
+                return Err("rate limit config should be positive");
+            }
+            Some(RateLimiter {
+                rate: Rate::new(Duration::from_secs(1)),
+                limit,
+            })
+        }
+        None => None,
+    };
+    Ok(rate_limiter)
 }
 
 impl TryFrom<ListenConfig> for Listen {
@@ -218,185 +407,6 @@ impl TryFrom<ListenConfig> for Listen {
         };
         Ok(listen)
     }
-}
-
-pub struct EndPoints {
-    pub jwt_private_key: Option<DecodingKey>,
-    pub endpoints: Vec<(String, EndPoint)>,
-}
-
-impl TryFrom<EndpointsConfig> for EndPoints {
-    type Error = String;
-
-    fn try_from(conf: EndpointsConfig) -> Result<Self, Self::Error> {
-        let jwt_private_key = match conf.jwt_private_key {
-            None => None,
-            Some(path) => {
-                let key = std::fs::read(&path).map_err(|e| {
-                    format!(
-                        "error reading jwt public key from `{}`: {}",
-                        path.display(),
-                        e
-                    )
-                })?;
-                let key = DecodingKey::from_ed_pem(&key).map_err(|e| {
-                    format!(
-                        "error decoding jwt public key from `{}`: {}",
-                        path.display(),
-                        e
-                    )
-                })?;
-                Some(key)
-            }
-        };
-        let mut endpoints = Vec::with_capacity(conf.endpoints.len());
-        for (endpoint_path, endpoint_config) in conf.endpoints {
-            let endpoint = EndPoint::try_from(endpoint_config)
-                .map_err(|e| format!("config error for endpoint `{}`: {}", endpoint_path.0, e))?;
-            if matches!(endpoint.is_public, IsPublic::Private(_)) && jwt_private_key.is_none() {
-                return Err(format!(
-                    "endpoint `{}` is private but jwt key is missing",
-                    endpoint_path.0
-                ));
-            }
-            endpoints.push((endpoint_path.0, endpoint));
-        }
-        Ok(Self {
-            jwt_private_key,
-            endpoints,
-        })
-    }
-}
-
-pub struct EndPoint {
-    pub load_balancer: OptionLoadBalancer,
-    pub health_check_task: Option<Box<dyn Service>>,
-    pub ip_rate_limiter: Option<RateLimiter>,
-    pub methods_allowed: Option<Vec<Method>>,
-    pub is_public: IsPublic,
-}
-
-pub enum IsPublic {
-    /// the rate limiter by user id
-    Private(Option<RateLimiter>),
-    Public,
-}
-
-#[derive(Clone)]
-pub enum OptionLoadBalancer {
-    Some(Arc<LoadBalancer<RoundRobin>>),
-    None(Backend),
-    Uninit,
-}
-
-impl OptionLoadBalancer {
-    pub fn select(&self) -> Option<Backend> {
-        match self {
-            OptionLoadBalancer::Some(load_balancer) => {
-                load_balancer.select(b"", ROBIN_ROUND_MAX_ITER)
-            }
-            OptionLoadBalancer::None(backend) => Some(backend.clone()),
-            OptionLoadBalancer::Uninit => None,
-        }
-    }
-}
-
-pub struct RateLimiter {
-    rate: Rate,
-    limit: isize,
-}
-
-impl RateLimiter {
-    /// throttle if rate limit of previous second is exceeded
-    /// or if rate limit of current second is exceeded
-    pub fn should_allow<T: Hash>(&self, key: &T) -> bool {
-        self.rate.rate(key) <= self.limit as f64 && self.rate.observe(key, 1) <= self.limit
-    }
-}
-
-impl TryFrom<EndpointConfig> for EndPoint {
-    type Error = &'static str;
-
-    fn try_from(mut conf: EndpointConfig) -> Result<Self, Self::Error> {
-        let (load_balancer, health_check_task) = match conf.up_streams.len() {
-            0 => return Err("no upstreams specified"),
-            // No need for load balancing if there is only one upstream.
-            1 => (
-                OptionLoadBalancer::None(Backend {
-                    // the unwrap is safe because we checked the length above
-                    addr: conf.up_streams.pop().unwrap().addr.0,
-                    weight: 1,
-                }),
-                None,
-            ),
-            // We use static discovery. Updating upstreams requires restarting the server.
-            _ => {
-                let discovery = discovery::Static::new(
-                    conf.up_streams
-                        .into_iter()
-                        .map(|up| Backend {
-                            addr: up.addr.0,
-                            weight: up.weight.unwrap_or(1),
-                        })
-                        .collect(),
-                );
-                let mut lb = LoadBalancer::from_backends(Backends::new(discovery));
-                let hc = if let Some(endpoint) = conf.health_check {
-                    let mut hc = HttpHealthCheck::new(HEALTHCHECK_HOST, false);
-                    hc.req = RequestHeader::build("GET", endpoint.0.as_bytes(), None)
-                        .map_err(|_| "failed to build request")?;
-                    Box::new(hc) as Box<dyn HealthCheck + Send + Sync + 'static>
-                } else {
-                    TcpHealthCheck::new() as Box<dyn HealthCheck + Send + Sync + 'static>
-                };
-                lb.set_health_check(hc);
-                lb.health_check_frequency = DEFAULT_HEALTH_CHECK_FREQ;
-                let hc = Box::new(background_service("health check", lb));
-                (
-                    OptionLoadBalancer::Some(hc.task()),
-                    Some(hc as Box<dyn Service>),
-                )
-            }
-        };
-
-        let ip_rate_limiter = create_rate_limiter(conf.ip_rate_limit_per_sec)?;
-
-        let methods_allowed = if conf.methods_allowed.is_empty() {
-            None
-        } else {
-            Some(conf.methods_allowed.into_iter().map(|m| m.0).collect())
-        };
-
-        let is_public = if conf.is_public {
-            IsPublic::Public
-        } else {
-            IsPublic::Private(create_rate_limiter(conf.user_id_rate_limit_per_sec)?)
-        };
-
-        Ok(Self {
-            load_balancer,
-            health_check_task,
-            ip_rate_limiter,
-            methods_allowed,
-            is_public,
-        })
-    }
-}
-
-fn create_rate_limiter(rate_per_src: Option<isize>) -> Result<Option<RateLimiter>, &'static str> {
-    let rate_limiter = match rate_per_src {
-        Some(limit) => {
-            if limit <= 0 {
-                return Err("rate limit config should be positive");
-            }
-            Some(RateLimiter {
-                rate: Rate::new(Duration::from_secs(1)),
-                limit,
-            })
-        }
-        None => None,
-    };
-    Ok(rate_limiter)
 }
 
 trait VecGet<V> {

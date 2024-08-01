@@ -8,14 +8,41 @@ use std::{
     str::FromStr,
 };
 
+#[derive(Deserialize)]
+pub struct BackEndGroup {
+    /// Load balancing if there are multiple upstreams.
+    /// This list cannot be empty.
+    /// The addresses support both tcp socksts and unix sockets.
+    /// Example: unix:/tmp/server.socket, /tmp/server2.socket, 127.0.0.1:8080.
+    /// Required.
+    pub up_streams: Vec<UpStream>,
+    /// Health check endpoint for the upstreams.
+    /// Examples: /_health.
+    /// Default: None.
+    pub health_check: Option<EndpointPath>,
+}
+
+#[derive(Deserialize)]
+pub struct UpStream {
+    pub addr: SocketAddrConfig,
+    #[serde(default = "default_weight")]
+    pub weight: Option<usize>,
+}
+
 /// Configuration for proxy settings, including host mappings and endpoint definitions.
 #[derive(Deserialize)]
 pub struct ProxyConfigFile {
+    /// The mapping from a string identifier
+    /// to the upstream backends.
+    /// Required.
+    pub backends: BTreeMap<String, BackEndGroup>,
     /// The list of hosts and their endpoints.
     /// Host name should be pure domain name without scheme, port, path or query.
+    /// Required.
     pub hosts: BTreeMap<Host, EndpointsConfig>,
     /// Tls and listening address configuration.
     /// When no tls is specified, the address can be unix socket.
+    /// Required.
     pub listen: ListenConfig,
     /// Prometheus metrics scraping address.
     pub prometheus: Option<std::net::SocketAddr>,
@@ -147,19 +174,12 @@ impl TryFrom<&str> for EndpointPath {
 /// Configuration for individual endpoint, including load balancing and rate limits.
 #[derive(Deserialize)]
 pub struct EndpointConfig {
-    /// Enable load balancing if there are multiple upstreams.
-    /// This list cannot be empty.
-    /// The addresses support both tcp socksts and unix sockets.
-    /// Example: unix:/tmp/server.socket, /tmp/server2.socket, 127.0.0.1:8080.
-    pub up_streams: Vec<UpStream>,
+    /// The identifier of the backend as defined in the backends section.
+    pub backend: String,
     /// Methods allowed.
     /// Empty list means all methods are allowed.
     /// Example: ["GET", "POST"].
     pub methods_allowed: HashSet<Method>,
-    /// Health check endpoint for the upstreams.
-    /// Examples: /_health.
-    /// Default: None.
-    pub health_check: Option<EndpointPath>,
     /// Rate limit for the endpoint in requests per second by ip.
     /// You may want to raise this higher for private APIs.
     /// Note that this sums up all methods allowed.
@@ -175,13 +195,6 @@ pub struct EndpointConfig {
     /// Default: false.
     #[serde(default = "default_is_public")]
     pub is_public: bool,
-}
-
-#[derive(Deserialize)]
-pub struct UpStream {
-    pub addr: SocketAddrConfig,
-    #[serde(default = "default_weight")]
-    pub weight: Option<usize>,
 }
 
 fn default_weight() -> Option<usize> {

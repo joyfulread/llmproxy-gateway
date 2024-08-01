@@ -1,10 +1,4 @@
 # Proxy Configuration File Example
-#
-# This configuration defines the necessary settings for the proxy,
-# including host mappings, endpoints, TLS configurations, Prometheus metrics,
-# and Sentry error reporting.
-# Note: Replace mock paths and URLs with actual values as needed.
-# When some endpoints are private (require authentication), `jwt_private_key` must be provided.
 
 # hosts:
 #
@@ -21,34 +15,21 @@ hosts:
     endpoints:
       # Endpoint configuration for the root path
       "/":
-        # List of upstream addresses for load balancing. At least one upstream is required.
-        # Note: No load balancing is done if the list contains only one upstream.
-        # Required fields: true
-        up_streams:
-          - { addr: "127.0.0.1:8001", weight: 1 }
-          - { addr: "unix:/tmp/server.socket", weight: 2 }
-
+        # Backend identifier as in the backends section
+        backend: "example_root_backend"
         # HTTP methods allowed for this endpoint. An empty list allows all methods.
         # Required fields: true
         methods_allowed: ["GET", "POST"]
-
-        # Health check endpoint for the upstreams. If not specified, default TCP health check is used.
-        # Required fields: false
-        # Default: None
-        health_check: "/_health"
-
         # Rate limit for the endpoint in requests per second by IP address.
         # Note: This is used only when the endpoint requires authentication.
         # Required fields: false
         # Default: 5
         ip_rate_limit_per_sec: 10
-
         # Rate limit for the endpoint in requests per second by user ID.
         # Note: This is used only when the endpoint requires authentication.
         # Required fields: false
         # Default: 5
         user_id_rate_limit_per_sec: 15
-
         # Flag indicating whether the endpoint is public and does not require authentication.
         # Required fields: false
         # Default: false
@@ -56,22 +37,40 @@ hosts:
 
       # Endpoint configuration for a specific path "/api"
       "/api":
-        # Example upstream addresses for the API endpoint
-        up_streams:
-          - { "addr": "tcp://127.0.0.1:8002" }
-
+        # Backend identifier as in the backends section
+        backend: "example_api_backend"
         # Allow all HTTP methods
         methods_allowed: []
-
-        # Default health check endpoint
-        health_check: "/_api_health"
-
         # Example rate limits
         ip_rate_limit_per_sec: 20
         user_id_rate_limit_per_sec: 30
-
         # This endpoint requires authentication
         is_public: false
+
+# backends:
+#
+# Define the upstream addresses for the backends. Each backend should have at least one upstream address.
+backends:
+  example_root_backend:
+    # List of upstream addresses for load balancing. At least one upstream is required.
+    # Note: No load balancing is done if the list contains only one upstream.
+    # Required fields: true
+    up_streams:
+      - addr: "127.0.0.1:8001"
+        weight: 1
+      - addr: "unix:/tmp/server.socket"
+        weight: 2
+    # Health check endpoint for the upstreams. If not specified, default TCP health check is used.
+    # Required fields: false
+    # Default: None
+    health_check: "/_health"
+
+  example_api_backend:
+    # Example upstream address for the API backend
+    up_streams:
+      - addr: "tcp://127.0.0.1:8002"
+    # Default health check endpoint
+    health_check: "/_api_health"
 
 # listen:
 #
