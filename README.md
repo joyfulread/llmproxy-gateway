@@ -10,7 +10,7 @@ systemctl reload llmproxy-gateway.service
 ```
 
 llmproxy-gateway.service:
-```toml
+```
 [Service]
 Type=forking
 PIDFile=/run/llmproxy-gateway.pid
