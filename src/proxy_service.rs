@@ -409,6 +409,9 @@ impl TryFrom<ListenConfig> for Listen {
     }
 }
 
+/// Extension trait for Vec to facilitate linear search for a key.
+/// For cases where we have fewer than 100 keys,
+/// linear search performs significantly faster than maps.
 trait VecGet<V> {
     fn get(&self, k: &str) -> Option<&V>;
 }

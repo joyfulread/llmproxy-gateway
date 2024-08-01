@@ -4,6 +4,10 @@
 #
 # A collection of host configurations, each specified by a pure domain name without scheme, port, path, or query.
 # Each host maps to a set of endpoint configurations.
+#
+# Note that we do not expect over 100 hosts or over 100 endpoints per host
+# as our algorithm uses linear search (which is significantly faster than
+# hashmap, tree, or binary search for small datasets).
 hosts:
   # Example host configuration for "example.com"
   example.com:

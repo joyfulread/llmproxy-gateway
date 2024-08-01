@@ -101,6 +101,38 @@ fn bench_vec_not_found_large(c: &mut Criterion) {
     });
 }
 
+fn bench_vec_binary_search_not_found(c: &mut Criterion) {
+    let mut map = Vec::new();
+    map.push(("/".to_string(), "root".to_string()));
+    map.push(("/app".to_string(), "app_dir".to_string()));
+    map.push(("/auth".to_string(), "auth_service".to_string()));
+    c.bench_function("bench_vec_binary_search_miss", |b| {
+        b.iter(|| {
+            std::hint::black_box(for _ in 1..=100 {
+                map.binary_search_by(|(k, _)| k.as_str().cmp("/not_found"))
+                    .ok();
+            });
+        });
+    });
+}
+
+fn bench_vec_binary_search_not_found_large(c: &mut Criterion) {
+    let mut map = Vec::new();
+    map.push(("/".to_string(), "root".to_string()));
+    for _ in 0..100 {
+        map.push(("/app".to_string(), "app_dir".to_string()));
+    }
+    map.push(("/auth".to_string(), "auth_service".to_string()));
+    c.bench_function("bench_vec_binary_search_miss_large", |b| {
+        b.iter(|| {
+            std::hint::black_box(for _ in 1..=100 {
+                map.binary_search_by(|(k, _)| k.as_str().cmp("/not_found"))
+                    .ok();
+            });
+        });
+    });
+}
+
 criterion_group!(
     benches,
     bench_hash_map_found,
@@ -109,6 +141,8 @@ criterion_group!(
     bench_btree_map_not_found,
     bench_vec_found,
     bench_vec_not_found,
-    bench_vec_not_found_large
+    bench_vec_not_found_large,
+    bench_vec_binary_search_not_found,
+    bench_vec_binary_search_not_found_large
 );
 criterion_main!(benches);
