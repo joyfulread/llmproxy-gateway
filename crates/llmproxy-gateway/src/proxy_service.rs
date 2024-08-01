@@ -3,10 +3,9 @@ use crate::{
     proxy_config_file::{
         BackEndGroup, EndpointConfig, EndpointsConfig, ListenConfig, ProxyConfigFile,
     },
-    verify_jwt::verify_jwt_token,
     RequestCtx,
 };
-use http::{Method, StatusCode};
+use http::{header::AUTHORIZATION, Method, StatusCode};
 use jsonwebtoken::DecodingKey;
 use pingora_core::{
     apps::prometheus_http_app::PrometheusServer,
@@ -91,7 +90,15 @@ impl Hosts {
 
         // Authentication required
         if let IsPublic::Private(user_id_rate_limiter) = &endpoint.is_public {
-            let Some(jwt_private_key) = &endpoints.jwt_private_key else {
+            let Some(token) = session
+                .get_header(AUTHORIZATION)
+                .and_then(|value| value.to_str().ok())
+            else {
+                // no authorization header
+                return Self::reject(StatusCode::FORBIDDEN, session, ctx).await;
+            };
+
+            let Some(jwt_public_key) = &endpoints.jwt_public_key else {
                 // JWT private key missing, this should never happen
                 return Err(Error::create(
                     ErrorType::InternalError,
@@ -101,7 +108,8 @@ impl Hosts {
                 ));
             };
 
-            let Some(user_id) = verify_jwt_token(session, jwt_private_key) else {
+            let Some(user_id) = auth::decode_claims(token, jwt_public_key) else {
+                // invalid jwt
                 return Self::reject(StatusCode::FORBIDDEN, session, ctx).await;
             };
 
@@ -176,7 +184,7 @@ impl TryFrom<ProxyConfigFile> for ProxyService {
 }
 
 pub struct EndPoints {
-    pub jwt_private_key: Option<DecodingKey>,
+    pub jwt_public_key: Option<DecodingKey>,
     pub endpoints: Vec<(String, EndPoint)>,
 }
 
@@ -229,25 +237,9 @@ fn create_endpoints(
     conf: EndpointsConfig,
     backends: &BTreeMap<String, OptionLoadBalancer>,
 ) -> Result<EndPoints, String> {
-    let jwt_private_key = match conf.jwt_private_key {
+    let jwt_public_key = match conf.jwt_public_key {
         None => None,
-        Some(path) => {
-            let key = std::fs::read(&path).map_err(|e| {
-                format!(
-                    "error reading jwt public key from `{}`: {}",
-                    path.display(),
-                    e
-                )
-            })?;
-            let key = DecodingKey::from_ed_pem(&key).map_err(|e| {
-                format!(
-                    "error decoding jwt public key from `{}`: {}",
-                    path.display(),
-                    e
-                )
-            })?;
-            Some(key)
-        }
+        Some(path) => Some(auth::load_decoding_key(path)?),
     };
     let mut endpoints = Vec::with_capacity(conf.endpoints.len());
     for (endpoint_path, endpoint_config) in conf.endpoints {
@@ -259,7 +251,7 @@ fn create_endpoints(
         };
         let endpoint = create_endpoint(endpoint_config, load_balancer.clone())
             .map_err(|e| format!("config error for endpoint `{}`: {}", endpoint_path.0, e))?;
-        if matches!(endpoint.is_public, IsPublic::Private(_)) && jwt_private_key.is_none() {
+        if matches!(endpoint.is_public, IsPublic::Private(_)) && jwt_public_key.is_none() {
             return Err(format!(
                 "endpoint `{}` is private but jwt key is missing",
                 endpoint_path.0
@@ -268,7 +260,7 @@ fn create_endpoints(
         endpoints.push((endpoint_path.0, endpoint));
     }
     Ok(EndPoints {
-        jwt_private_key,
+        jwt_public_key,
         endpoints,
     })
 }

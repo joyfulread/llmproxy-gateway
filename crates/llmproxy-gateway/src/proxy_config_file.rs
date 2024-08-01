@@ -31,7 +31,10 @@ pub struct UpStream {
 
 /// Configuration for proxy settings, including host mappings and endpoint definitions.
 #[derive(Deserialize)]
+#[allow(dead_code)]
 pub struct ProxyConfigFile {
+    /// config file version
+    pub version: u32,
     /// The mapping from a string identifier
     /// to the upstream backends.
     /// Required.
@@ -134,7 +137,7 @@ impl TryFrom<&str> for Host {
 #[derive(Deserialize)]
 pub struct EndpointsConfig {
     /// jwt public key path for verifying jwt token.
-    pub jwt_private_key: Option<PathBuf>,
+    pub jwt_public_key: Option<PathBuf>,
     /// list of endpoints for the host.
     pub endpoints: BTreeMap<EndpointPath, EndpointConfig>,
 }
