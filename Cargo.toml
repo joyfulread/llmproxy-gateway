@@ -21,8 +21,8 @@ pingora-proxy = { version = "0.3.0", default-features = false, features = [
 ] }
 prometheus = "0.13"
 serde = "1.0"
-toml = { version = "0.8", default-features = false, features = ["parse"] }
 log = "0.4"
+serde_yml = "0.0.11"
 
 [dev-dependencies]
 criterion = "0.5.1"

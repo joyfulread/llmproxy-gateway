@@ -92,7 +92,7 @@ fn bench_vec_not_found_large(c: &mut Criterion) {
         map.push(("/app".to_string(), "app_dir".to_string()));
     }
     map.push(("/auth".to_string(), "auth_service".to_string()));
-    c.bench_function("bench_vec_miss", |b| {
+    c.bench_function("bench_vec_miss_large", |b| {
         b.iter(|| {
             std::hint::black_box(for _ in 1..=100 {
                 map.iter().find(|(k, _)| k == "/not_found");

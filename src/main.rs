@@ -159,17 +159,28 @@ impl ProxyHttp for GateWay {
     }
 }
 
-// TODO: config template
 // TODO: zero-down upgrade script
 // TODO: tests
 
 fn main() {
     // load configurations
     let opt = Opt::parse();
-    let proxy_service = ProxyService::load(&opt.proxy_conf).unwrap();
+    let proxy_service = match ProxyService::load(&opt.proxy_conf) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("Failed to load proxy_config: {}", e);
+            return;
+        }
+    };
 
     // create server and bootstrap
-    let mut server = Server::new(opt).unwrap();
+    let mut server = match Server::new(opt) {
+        Ok(server) => server,
+        Err(e) => {
+            eprintln!("Failed to create server: {}", e);
+            return;
+        }
+    };
     server.bootstrap();
 
     // add auxiliary services: health check, prometheus, sentry

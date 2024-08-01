@@ -324,7 +324,7 @@ impl TryFrom<EndpointConfig> for EndPoint {
             1 => (
                 OptionLoadBalancer::None(Backend {
                     // the unwrap is safe because we checked the length above
-                    addr: conf.up_streams.pop().unwrap().0,
+                    addr: conf.up_streams.pop().unwrap().addr.0,
                     weight: 1,
                 }),
                 None,
@@ -334,16 +334,17 @@ impl TryFrom<EndpointConfig> for EndPoint {
                 let discovery = discovery::Static::new(
                     conf.up_streams
                         .into_iter()
-                        .map(|addr| Backend {
-                            addr: addr.0,
-                            weight: 1,
+                        .map(|up| Backend {
+                            addr: up.addr.0,
+                            weight: up.weight.unwrap_or(1),
                         })
                         .collect(),
                 );
                 let mut lb = LoadBalancer::from_backends(Backends::new(discovery));
                 let hc = if let Some(endpoint) = conf.health_check {
                     let mut hc = HttpHealthCheck::new(HEALTHCHECK_HOST, false);
-                    hc.req = RequestHeader::build("GET", endpoint.0.as_bytes(), None).unwrap();
+                    hc.req = RequestHeader::build("GET", endpoint.0.as_bytes(), None)
+                        .map_err(|_| "failed to build request")?;
                     Box::new(hc) as Box<dyn HealthCheck + Send + Sync + 'static>
                 } else {
                     TcpHealthCheck::new() as Box<dyn HealthCheck + Send + Sync + 'static>
