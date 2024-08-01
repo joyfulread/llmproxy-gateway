@@ -86,9 +86,6 @@ impl Hosts {
             }
         }
 
-        // Assign load balancer
-        ctx.load_balancer = endpoint.load_balancer.clone();
-
         // Authentication required
         if let IsPublic::Private(user_id_rate_limiter) = &endpoint.is_public {
             let Some(token) = session
@@ -124,19 +121,15 @@ impl Hosts {
             ctx.user_id = Some(user_id);
         }
 
-        Self::accept(session, ctx)
+        ctx.load_balancer = endpoint.load_balancer.clone();
+        ctx.filtered = false;
+        Ok(false)
     }
 
     async fn reject(code: StatusCode, session: &mut Session, ctx: &mut RequestCtx) -> Result<bool> {
         session.respond_error(code.as_u16()).await.ok();
         ctx.filtered = true;
         Ok(true)
-    }
-
-    #[inline]
-    fn accept(_session: &mut Session, ctx: &mut RequestCtx) -> Result<bool> {
-        ctx.filtered = false;
-        Ok(false)
     }
 }
 
