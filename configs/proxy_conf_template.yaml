@@ -10,9 +10,6 @@
 #
 # A collection of host configurations, each specified by a pure domain name without scheme, port, path, or query.
 # Each host maps to a set of endpoint configurations.
-#
-# Required fields: false
-# Default values: None
 hosts:
   # Example host configuration for "example.com"
   example.com:
@@ -26,7 +23,7 @@ hosts:
       "/":
         # List of upstream addresses for load balancing. At least one upstream is required.
         # Note: No load balancing is done if the list contains only one upstream.
-        # Required fields: false
+        # Required fields: true
         up_streams:
           - { addr: "127.0.0.1:8001", weight: 1 }
           - { addr: "unix:/tmp/server.socket", weight: 2 }
@@ -82,7 +79,6 @@ hosts:
 #
 # Note: Use either NoTls or Tls configuration.
 # Required fields: true
-# Default values: None
 
 # For TCP or Unix socket without TLS
 listen:
