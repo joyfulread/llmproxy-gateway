@@ -20,8 +20,6 @@ pub async fn client() -> reqwest::Client {
 // TODO: debug unix socks axum server error
 // TODO: load balancing
 // TODO: other tests
-// TODO: ci update
-// TODO: clippy everything
 
 // ### 1. Basic Connectivity
 // - **Test that the server starts and listens on the specified non-TLS address.**

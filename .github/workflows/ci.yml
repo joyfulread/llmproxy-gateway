@@ -40,6 +40,7 @@ jobs:
       - name: Build auth-py
         run: |
           cd crates/auth-py
+          cargo clippy
           source ../../venv/bin/activate
           maturin develop --release --verbose
 
@@ -53,12 +54,12 @@ jobs:
         run: cargo clippy
 
       - name: Build
-        run: cargo build
+        run: cargo build --release --all-targets
 
       - name: Run tests
         run: |
-          ./scripts/gen_key.sh mock keys
-          cargo test
+          cargo test --release -p llmproxy-gateway --lib
+          python3 ./crates/llmproxy-gateway/tests/integration_tests.py
 
       - name: Run benches
         run: cargo bench
