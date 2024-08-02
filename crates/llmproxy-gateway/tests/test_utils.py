@@ -65,6 +65,7 @@ def run_tests(test_name: str):
     subprocess.Popen([
         "cargo",
         "test",
+        "--release",
         "-p",
         "llmproxy-gateway",
         "--test",

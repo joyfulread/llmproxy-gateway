@@ -61,6 +61,6 @@ openssl req -new -key "$DOMAIN_KEY" -out "$DOMAIN_CSR" -config "$DOMAIN_CONFIG"
 
 # Generate domain cert signed by CA
 echo "Generating domain cert signed by CA..."
-openssl x509 -req -in "$DOMAIN_CSR" -CA "$CA_CERT" -CAkey "$CA_KEY" -CAcreateserial -out "$DOMAIN_CERT" -days 500 -sha256 -extfile "$DOMAIN_CONFIG" -extensions req_ext
+openssl x509 -req -in "$DOMAIN_CSR" -CA "$CA_CERT" -CAkey "$CA_KEY" -CAcreateserial -out "$DOMAIN_CERT" -days 365 -sha256 -extfile "$DOMAIN_CONFIG" -extensions req_ext
 
 echo "Certificates generated successfully at $OUTPUT_PATH"

@@ -5,6 +5,7 @@ use std::{fs, path::Path};
 fn parse_valid_configuration() {
     let config_path = Path::new("configs/proxy_conf_template.yaml");
     let result = ProxyService::load(config_path);
+    println!("{:?}", result);
     assert!(result.is_ok());
 }
 

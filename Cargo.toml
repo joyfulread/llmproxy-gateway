@@ -19,5 +19,4 @@ jsonwebtoken = "9.3"
 http = "1.1"
 serde = "1.0"
 tokio = { version = "1.39", features = ["full"] }
-reqwest = "0.12"
 axum = "0.7.5"

@@ -16,15 +16,9 @@ async-trait = "0.1"
 clap = { version = "4.5", features = ["derive"] }
 pingora-http = "0.3.0"
 pingora-limits = "0.3.0"
-pingora-core = { version = "0.3.0", default-features = false, features = [
-    "boringssl",
-] }
-pingora-load-balancing = { version = "0.3.0", default-features = false, features = [
-    "boringssl",
-] }
-pingora-proxy = { version = "0.3.0", default-features = false, features = [
-    "boringssl",
-] }
+pingora-core = "0.3.0"
+pingora-load-balancing = "0.3.0"
+pingora-proxy = "0.3.0"
 prometheus = "0.13"
 log = "0.4"
 serde_yml = "0.0.11"
@@ -38,7 +32,9 @@ env_logger = "0.11.5"
 [dev-dependencies]
 criterion = "0.5.1"
 tokio.workspace = true
-reqwest.workspace = true
+reqwest = { version = "0.12", default-features = false, features = [
+    "rustls-tls-manual-roots",
+] }
 
 [[bench]]
 name = "string_map"
