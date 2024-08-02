@@ -516,7 +516,7 @@ backends:
 listen:
   addr: "127.0.0.1:8080"
 "#;
-    let result = load_invalid_config("invalid_upstream_address_format.yaml", yaml);
+    let result = load_invalid_config("invalid_upstream_address_format_temp.yaml", yaml);
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("invalid socket address"));
 }
