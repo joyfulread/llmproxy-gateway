@@ -46,9 +46,8 @@ jobs:
       # Run Python tests
       - name: Run Python tests
         run: |
-          cd crates/auth-py
-          source ../../venv/bin/activate
-          python -m unittest discover -v
+          source ./venv/bin/activate
+          python3 -m unittest crates.auth-py.tests.TestAuthPyModule -v
 
       - name: Check Clippy
         run: cargo clippy

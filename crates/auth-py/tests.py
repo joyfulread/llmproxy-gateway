@@ -23,7 +23,7 @@ class TestAuthPyModule(unittest.TestCase):
     @staticmethod
     def _generate_keys(output_directory):
         """Generate RSA key pairs using the gen_key.sh script."""
-        subprocess.run(['../../scripts/gen_key.sh', 'test', output_directory], check=True)
+        subprocess.run(['./scripts/gen_key.sh', 'test', output_directory], check=True)
 
     def test_decoding_key_initialization(self):
         """Test initializing DecodingKey with valid path."""
