@@ -34,7 +34,7 @@ def cargo_build_release():
     subprocess.Popen([
         "cargo",
         "build",
-        "--release"
+        "--release",
         "--all-targets"
     ]).wait()
 
