@@ -1,43 +1,66 @@
 #!/bin/bash
 
-# Check if the required domain and output path is provided
+# Verify input arguments
 if [ "$#" -ne 2 ]; then
     echo "Usage: $0 <domain> <output_path>"
     echo "Example: $0 example.com ./certs"
     exit 1
 fi
 
+# Assign input arguments to variables
 DOMAIN=$1
 OUTPUT_PATH=$2
 
 # Create the output directory if it doesn't exist
 mkdir -p "$OUTPUT_PATH"
 
-# Generate CA private key
-CA_KEY="${OUTPUT_PATH}/ca.key"
-openssl genrsa -out "$CA_KEY" 2048
+# Define file paths for CA certs and domain certs
+CA_KEY="$OUTPUT_PATH/ca.key"
+CA_CERT="$OUTPUT_PATH/ca.crt"
+DOMAIN_KEY="$OUTPUT_PATH/$DOMAIN.key"
+DOMAIN_CSR="$OUTPUT_PATH/$DOMAIN.csr"
+DOMAIN_CERT="$OUTPUT_PATH/$DOMAIN.crt"
+DOMAIN_CONFIG="$OUTPUT_PATH/$DOMAIN.cnf"
 
-# Generate CA certificate
-CA_CERT="${OUTPUT_PATH}/ca.crt"
-openssl req -x509 -new -nodes -key "$CA_KEY" -sha256 -days 365 -out "$CA_CERT" -subj "/C=US/ST=State/L=City/O=My Certificate Authority/CN=My CA"
+# Check if CA certs already exist, and generate them if they don't
+if [ ! -f "$CA_KEY" ] || [ ! -f "$CA_CERT" ]; then
+    echo "Generating CA certs..."
+    openssl genpkey -algorithm RSA -out "$CA_KEY" -pkeyopt rsa_keygen_bits:2048
+    openssl req -x509 -new -nodes -key "$CA_KEY" -sha256 -days 1024 -out "$CA_CERT" -subj "/C=US/ST=State/L=City/O=Organization/OU=OrgUnit/CN=example.com"
+else
+    echo "Reusing existing CA certs..."
+fi
 
-# Generate server private key
-SERVER_KEY="${OUTPUT_PATH}/$DOMAIN.key"
-openssl genrsa -out "$SERVER_KEY" 2048
+# Create a configuration file for the domain
+echo "Creating configuration file for the domain..."
+cat > "$DOMAIN_CONFIG" <<EOL
+[ req ]
+prompt = no
+distinguished_name = dn
+req_extensions = req_ext
 
-# Generate a certificate signing request (CSR) for the server
-SERVER_CSR="${OUTPUT_PATH}/$DOMAIN.csr"
-openssl req -new -key "$SERVER_KEY" -out "$SERVER_CSR" -subj "/C=US/ST=State/L=City/O=Organization/CN=$DOMAIN"
+[ dn ]
+C = US
+ST = State
+L = City
+O = Organization
+OU = OrgUnit
+CN = $DOMAIN
 
-# Generate a self-signed certificate using CA to sign the server certificate
-SERVER_CERT="${OUTPUT_PATH}/$DOMAIN.crt"
-openssl x509 -req -in "$SERVER_CSR" -CA "$CA_CERT" -CAkey "$CA_KEY" -CAcreateserial -out "$SERVER_CERT" -days 365 -sha256
+[ req_ext ]
+subjectAltName = @alt_names
 
-# Clean up the CSR if desired
-rm -f "$SERVER_CSR"
+[ alt_names ]
+DNS.1 = $DOMAIN
+EOL
 
-echo "Generated TLS certificate for $DOMAIN:"
-echo "  CA Key: $CA_KEY"
-echo "  CA Certificate: $CA_CERT"
-echo "  Server Key: $SERVER_KEY"
-echo "  Server Certificate: $SERVER_CERT"
+# Generate domain key and CSR using the config
+echo "Generating domain key and CSR..."
+openssl genpkey -algorithm RSA -out "$DOMAIN_KEY" -pkeyopt rsa_keygen_bits:2048
+openssl req -new -key "$DOMAIN_KEY" -out "$DOMAIN_CSR" -config "$DOMAIN_CONFIG"
+
+# Generate domain cert signed by CA
+echo "Generating domain cert signed by CA..."
+openssl x509 -req -in "$DOMAIN_CSR" -CA "$CA_CERT" -CAkey "$CA_KEY" -CAcreateserial -out "$DOMAIN_CERT" -days 500 -sha256 -extfile "$DOMAIN_CONFIG" -extensions req_ext
+
+echo "Certificates generated successfully at $OUTPUT_PATH"

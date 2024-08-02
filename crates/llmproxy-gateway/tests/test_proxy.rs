@@ -1,19 +1,5 @@
-use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
-
-const GATEWAY_ADDR: SocketAddr =
-    SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::new(127, 0, 0, 1), 8080));
-const CA_CERT: &str = "../../certs/ca.crt";
-
-async fn client() -> reqwest::Client {
-    let cert_bytes = tokio::fs::read(CA_CERT).await.unwrap();
-    let cert = reqwest::Certificate::from_pem(&cert_bytes).unwrap();
-    reqwest::ClientBuilder::new()
-        .resolve("example.com", GATEWAY_ADDR)
-        .add_root_certificate(cert)
-        .no_proxy()
-        .build()
-        .unwrap()
-}
+mod common;
+use common::*;
 
 #[tokio::test]
 async fn test_basic_connectivity() {

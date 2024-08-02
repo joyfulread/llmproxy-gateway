@@ -4,6 +4,7 @@ import shutil
 import subprocess
 from auth_py import DecodingKey, EncodingKey, UserIdClaims, KeyLoadException, EncodeException
 
+
 class TestAuthPyModule(unittest.TestCase):
 
     @classmethod
@@ -69,6 +70,7 @@ class TestAuthPyModule(unittest.TestCase):
         claims = decoding_key.decode_user_id(token)
         self.assertIn('UserIdClaims(sub=', repr(claims))
         self.assertIn('sub: 1234 and exp:', str(claims))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -10,6 +10,10 @@ def main():
     run_gateway(PINGORA_CONFIG, BASIC_CONFIG)
     time.sleep(1)
     run_tests("test_proxy")
+    kill_processes([BASIC_CONFIG])
+    time.sleep(1)
+    run_gateway(PINGORA_CONFIG, TLS_CONFIG)
+    run_tests("test_proxy_tls")
 
 
 if __name__ == "__main__":

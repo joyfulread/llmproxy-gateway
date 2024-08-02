@@ -17,7 +17,7 @@ __all__ = [
     "run_mock_server",
     "run_gateway",
     "run_tests",
-    "kill_process",
+    "kill_processes",
     "cargo_build_release"
 ]
 
@@ -33,9 +33,9 @@ API_BACKEND_ADDR = "127.0.0.1:8002"
 def cargo_build_release():
     subprocess.Popen([
         "cargo",
-        "build"
+        "build",
         "--release"
-    ])
+    ]).wait()
 
 
 
@@ -72,11 +72,12 @@ def run_tests(test_name: str):
     ]).wait()
 
 
-def kill_process(key: str):
-    p = PROCESSES.get(key)
-    if p:
-        p.terminate()
-        del PROCESSES[key]
+def kill_processes(keys: list[str]):
+    for key in keys:
+        p = PROCESSES.get(key)
+        if p:
+            p.terminate()
+            del PROCESSES[key]
 
 
 def kill_all():
