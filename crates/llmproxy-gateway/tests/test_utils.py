@@ -35,6 +35,7 @@ def cargo_build_release():
         "cargo",
         "build",
         "--release"
+        "--all-targets"
     ]).wait()
 
 
