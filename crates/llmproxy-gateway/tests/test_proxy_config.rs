@@ -4,7 +4,8 @@ use std::{fs, path::Path};
 #[test]
 fn parse_valid_configuration() {
     let config_path = Path::new("configs/proxy_conf_template.yaml");
-    assert!(ProxyService::load(config_path).is_ok());
+    let result = ProxyService::load(config_path);
+    assert!(result.is_ok());
 }
 
 #[test]
@@ -495,4 +496,27 @@ sentry: "ftp://invalid@sentry.io/1234"
     assert!(result
         .unwrap_err()
         .contains("Sentry uri should be `https://`"));
+}
+
+#[test]
+fn invalid_upstream_address_format() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams:
+      - addr: "invalid_address"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("invalid_upstream_address_format.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("invalid socket address"));
 }

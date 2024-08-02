@@ -209,10 +209,21 @@ fn default_weight() -> Option<usize> {
 pub struct SocketAddrConfig(pub SocketAddr);
 
 impl TryFrom<&str> for SocketAddrConfig {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
-        let inner = SocketAddr::from_str(value).map_err(|_| "invalid socket/uds address")?;
+        let inner = if value.starts_with("unix:") {
+            // format unix:/tmp/server.socket
+            let path = value.trim_start_matches("unix:");
+            let uds_socket = std::os::unix::net::SocketAddr::from_pathname(path)
+                .map_err(|e| format!("invalid unix socket path: {e}"))?;
+            SocketAddr::Unix(uds_socket)
+        } else {
+            let addr = std::net::SocketAddr::from_str(value)
+                .map_err(|e| format!("invalid socket address: {e}"))?;
+            SocketAddr::Inet(addr)
+        };
+
         Ok(SocketAddrConfig(inner))
     }
 }

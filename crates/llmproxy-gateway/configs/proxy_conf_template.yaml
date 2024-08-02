@@ -63,6 +63,7 @@ backends:
     # Note: No load balancing is done if the list contains only one upstream.
     # Required fields: true
     up_streams:
+      # address format: either "host:port" or "unix:/path/to/socket"
       - addr: "127.0.0.1:8001"
         weight: 1
       - addr: "unix:/tmp/server.socket"
@@ -75,7 +76,7 @@ backends:
   example_api_backend:
     # Example upstream address for the API backend
     up_streams:
-      - addr: "tcp://127.0.0.1:8002"
+      - addr: "127.0.0.1:8002"
     # Default health check endpoint
     health_check: "/_api_health"
 
@@ -92,7 +93,7 @@ listen:
 
 # To use TLS, uncomment the following lines
 # listen:
-#   addr: "127.0.0.1:8443"  # TCP address for TLS
+#   addr: "127.0.0.1:8443"  # Only allow TCP address for TLS
 #   cert_path: "/mock/path/to/cert.pem"   # TLS certificate chain path
 #   key_path: "/mock/path/to/key.pem"     # TLS private key path
 
