@@ -11,9 +11,11 @@ use http::{
     header::{ALT_SVC, AUTHORIZATION},
     StatusCode,
 };
+pub use pingora_core::protocols::l4::socket::SocketAddr;
 use pingora_core::{prelude::*, upstreams::peer::Scheme};
 use pingora_http::{RequestHeader, ResponseHeader};
 use pingora_proxy::{ProxyHttp, Session};
+pub use proxy_config_file::SocketAddrConfig;
 use proxy_service::{Hosts, OptionLoadBalancer};
 
 pub struct GateWay {
@@ -110,6 +112,7 @@ impl ProxyHttp for GateWay {
             .response_written()
             .map_or(StatusCode::PROCESSING, |resp| resp.status);
 
+        // log error
         if let Some(e) = e {
             GATEWAY_ERROR_COUNT.inc();
             log::warn!(
@@ -117,12 +120,6 @@ impl ProxyHttp for GateWay {
                 self.request_summary(session, ctx),
                 response_code.as_u16(),
                 e
-            );
-        } else {
-            log::info!(
-                "{} response code: {}",
-                self.request_summary(session, ctx),
-                response_code.as_u16()
             );
         }
 
@@ -145,6 +142,12 @@ impl ProxyHttp for GateWay {
             } else {
                 GATEWAY_REQUESTS_PUBLIC.inc();
             }
+            // log accepted requests
+            log::info!(
+                "{} response code: {}",
+                self.request_summary(session, ctx),
+                response_code.as_u16()
+            );
         }
     }
 }

@@ -19,12 +19,11 @@ pub const ROBIN_ROUND_MAX_ITER: usize = 64;
 /// Default upstream tcp stream PeerOptions.
 pub fn peer_options() -> PeerOptions {
     let mut peer_options = PeerOptions::new();
-    peer_options.alpn = ALPN::H2H1;
+    peer_options.alpn = ALPN::H1;
     peer_options.tcp_keepalive = Some(TcpKeepalive {
         idle: Duration::from_secs(2 * 60 * 60), // 2 hours
         interval: Duration::from_secs(60),      // 1 minute
         count: 5,
     });
-    peer_options.max_h2_streams = 20;
     peer_options
 }

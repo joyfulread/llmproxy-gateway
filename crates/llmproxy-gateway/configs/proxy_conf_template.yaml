@@ -28,15 +28,15 @@ hosts:
         # Required fields: true
         methods_allowed: ["GET", "POST"]
         # Rate limit for the endpoint in requests per second by IP address.
-        # Note: This is used only when the endpoint requires authentication.
+        # Note: This is always checked, even before decoding jwt (auth or not).
         # Required fields: false
         # Default: 5
-        ip_rate_limit_per_sec: 10
+        ip_rate_limit_per_sec: 15
         # Rate limit for the endpoint in requests per second by user ID.
         # Note: This is used only when the endpoint requires authentication.
         # Required fields: false
         # Default: 5
-        user_id_rate_limit_per_sec: 15
+        user_id_rate_limit_per_sec: 10
         # Flag indicating whether the endpoint is public and does not require authentication.
         # Required fields: false
         # Default: false
@@ -49,8 +49,8 @@ hosts:
         # Allow all HTTP methods
         methods_allowed: []
         # Example rate limits
-        ip_rate_limit_per_sec: 20
-        user_id_rate_limit_per_sec: 30
+        ip_rate_limit_per_sec: 30
+        user_id_rate_limit_per_sec: 20
         # This endpoint requires authentication
         is_public: false
 

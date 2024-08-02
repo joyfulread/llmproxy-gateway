@@ -1,0 +1,87 @@
+import subprocess
+import atexit
+
+GATEWAY_BIN = "target/release/llmproxy-gateway"
+MOCK_SERVER_BIN = "target/release/mock-server"
+TEST_CONFIG = "crates/llmproxy-gateway/tests/test_configs/"
+
+PROCESSES: dict[str, subprocess.Popen] = {}
+
+__all__ = [
+    "PINGORA_CONFIG",
+    "BASIC_CONFIG",
+    "TLS_CONFIG",
+    "ROOT_BACKEND_ADDR0",
+    "ROOT_BACKEND_ADDR1",
+    "API_BACKEND_ADDR",
+    "run_mock_server",
+    "run_gateway",
+    "run_tests",
+    "kill_process",
+    "cargo_build_release"
+]
+
+PINGORA_CONFIG = TEST_CONFIG + "pingora_config.yaml"
+BASIC_CONFIG = TEST_CONFIG + "basic_config.yaml"
+TLS_CONFIG = TEST_CONFIG + "tls_config.yaml"
+
+ROOT_BACKEND_ADDR0 = "127.0.0.1:8001"
+ROOT_BACKEND_ADDR1 = "unix:/tmp/llmgateway/test.socket"
+API_BACKEND_ADDR = "127.0.0.1:8002"
+
+
+def cargo_build_release():
+    subprocess.Popen([
+        "cargo",
+        "build"
+        "--release"
+    ])
+
+
+
+def run_mock_server(listen: str):
+    """listen address as key"""
+    PROCESSES[listen] = subprocess.Popen([
+        MOCK_SERVER_BIN,
+        listen
+    ])
+
+
+def run_gateway(
+    pingora_config_path: str,
+    proxy_config_path: str
+):
+    """proxy_config_path as key"""
+    PROCESSES[proxy_config_path] = subprocess.Popen([
+        GATEWAY_BIN,
+        "-c",
+        pingora_config_path,
+        "-p",
+        proxy_config_path
+    ])
+
+
+def run_tests(test_name: str):
+    subprocess.Popen([
+        "cargo",
+        "test",
+        "-p",
+        "llmproxy-gateway",
+        "--test",
+        test_name
+    ]).wait()
+
+
+def kill_process(key: str):
+    p = PROCESSES.get(key)
+    if p:
+        p.terminate()
+        del PROCESSES[key]
+
+
+def kill_all():
+    for _, p in PROCESSES.items():
+        p.terminate()
+
+
+atexit.register(kill_all)

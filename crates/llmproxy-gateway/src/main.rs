@@ -5,25 +5,16 @@ use gateway::GateWay;
 use pingora_core::server::Server;
 use pingora_proxy::http_proxy_service;
 
-fn main() {
+fn main() -> Result<(), String> {
+    env_logger::init();
+
     // load configurations
     let opt = Opt::parse();
-    let proxy_service = match ProxyService::load(&opt.proxy_conf) {
-        Ok(p) => p,
-        Err(e) => {
-            eprintln!("Failed to load proxy_config: {}", e);
-            return;
-        }
-    };
+    let proxy_service = ProxyService::load(&opt.proxy_conf)
+        .map_err(|e| format!("Failed to load proxy_config: {}", e))?;
 
     // create server and bootstrap
-    let mut server = match Server::new(opt) {
-        Ok(server) => server,
-        Err(e) => {
-            eprintln!("Failed to create server: {}", e);
-            return;
-        }
-    };
+    let mut server = Server::new(opt).map_err(|e| format!("Failed to create server: {}", e))?;
     server.bootstrap();
 
     // add auxiliary services: health check, prometheus, sentry

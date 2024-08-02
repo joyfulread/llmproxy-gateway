@@ -33,9 +33,12 @@ auth.workspace = true
 http.workspace = true
 jsonwebtoken.workspace = true
 serde.workspace = true
+env_logger = "0.11.5"
 
 [dev-dependencies]
 criterion = "0.5.1"
+tokio.workspace = true
+reqwest.workspace = true
 
 [[bench]]
 name = "string_map"

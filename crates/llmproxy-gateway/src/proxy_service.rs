@@ -5,7 +5,10 @@ use crate::{
     },
     RequestCtx,
 };
-use http::{header::AUTHORIZATION, Method, StatusCode};
+use http::{
+    header::{AUTHORIZATION, HOST},
+    Method, StatusCode, Uri,
+};
 use jsonwebtoken::DecodingKey;
 use pingora_core::{
     apps::prometheus_http_app::PrometheusServer,
@@ -23,7 +26,10 @@ use pingora_load_balancing::{
     Backend, Backends, LoadBalancer,
 };
 use pingora_proxy::Session;
-use std::{collections::BTreeMap, fmt::Debug, hash::Hash, path::Path, sync::Arc, time::Duration};
+use std::{
+    collections::BTreeMap, fmt::Debug, hash::Hash, path::Path, str::FromStr, sync::Arc,
+    time::Duration,
+};
 
 pub struct ProxyService {
     pub hosts: Hosts,
@@ -55,7 +61,11 @@ impl Hosts {
         session: &mut Session,
         ctx: &mut RequestCtx,
     ) -> Result<bool> {
-        let Some(host) = session.req_header().uri.host() else {
+        let host_uri = session
+            .get_header(HOST)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|host_uri| Uri::from_str(host_uri).ok());
+        let Some(host) = host_uri.as_ref().and_then(|host_uri| host_uri.host()) else {
             // HOST missing
             return Self::reject(StatusCode::BAD_REQUEST, session, ctx).await;
         };
@@ -389,12 +399,11 @@ impl TryFrom<ListenConfig> for Listen {
                 let key_path = key_path
                     .to_str()
                     .map_or_else(|| Err("bad key path".to_string()), Ok)?;
-                let mut tls = TlsSettings::intermediate(cert_path, key_path).map_err(|e| {
+                let tls = TlsSettings::intermediate(cert_path, key_path).map_err(|e| {
                     format!(
                         "Error loading tls settings (cert_path: {cert_path}, key_path: {key_path}): {e}"
                     )
                 })?;
-                tls.enable_h2();
                 let addr = addr.to_string();
                 Listen::Tls { addr, tls }
             }
