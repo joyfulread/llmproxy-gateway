@@ -57,7 +57,9 @@ jobs:
         run: cargo build
 
       - name: Run tests
-        run: cargo test
+        run: |
+          ./scripts/gen_key.sh mock keys
+          cargo test
 
       - name: Run benches
         run: cargo bench
