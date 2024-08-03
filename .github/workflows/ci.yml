@@ -38,7 +38,7 @@ jobs:
       - name: Build auth-py
         run: |
           cd crates/auth-py
-          cargo clippy
+          cargo clippy -- -D warnings
           source ../../venv/bin/activate
           maturin develop --release
 
@@ -48,7 +48,7 @@ jobs:
           python3 -m unittest crates.auth-py.tests.TestAuthPyModule -v
 
       - name: Check Clippy
-        run: cargo clippy
+        run: cargo clippy -- -D warnings
 
       - name: Build
         run: cargo build --release --all-targets
