@@ -16,6 +16,7 @@ fn client() -> reqwest::Client {
     let cert = reqwest::Certificate::from_pem(&cert_bytes).unwrap();
     reqwest::ClientBuilder::new()
         .resolve("example.com", GATEWAY_ADDR)
+        .resolve("www.example.com", GATEWAY_ADDR)
         .tls_built_in_root_certs(false)
         .add_root_certificate(cert)
         .no_proxy()
@@ -32,6 +33,18 @@ fn gen_jwt() -> String {
         &auth::UserIdClaims {
             sub: USERT_ID,
             exp: jsonwebtoken::get_current_timestamp() + 60 * 60,
+        },
+        &encoding_key,
+    )
+    .unwrap()
+}
+
+pub fn expired_jwt() -> String {
+    let encoding_key = auth::load_encoding_key(ENCODING_KEY).unwrap();
+    auth::encode_claims(
+        &auth::UserIdClaims {
+            sub: USERT_ID,
+            exp: jsonwebtoken::get_current_timestamp() - 120,
         },
         &encoding_key,
     )

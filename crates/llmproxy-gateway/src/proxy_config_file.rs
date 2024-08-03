@@ -38,10 +38,12 @@ pub struct ProxyConfigFile {
     /// The mapping from a string identifier
     /// to the upstream backends.
     /// Required.
+    #[serde(with = "serde_with::rust::maps_duplicate_key_is_error")]
     pub backends: BTreeMap<String, BackEndGroup>,
     /// The list of hosts and their endpoints.
     /// Host name should be pure domain name without scheme, port, path or query.
     /// Required.
+    #[serde(with = "serde_with::rust::maps_duplicate_key_is_error")]
     pub hosts: BTreeMap<Host, EndpointsConfig>,
     /// Tls and listening address configuration.
     /// When no tls is specified, the address can be unix socket.
@@ -139,6 +141,7 @@ pub struct EndpointsConfig {
     /// jwt public key path for verifying jwt token.
     pub jwt_public_key: Option<PathBuf>,
     /// list of endpoints for the host.
+    #[serde(with = "serde_with::rust::maps_duplicate_key_is_error")]
     pub endpoints: BTreeMap<EndpointPath, EndpointConfig>,
 }
 
