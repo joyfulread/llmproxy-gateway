@@ -41,9 +41,9 @@ pub static GATEWAY_REQUESTS_SERVICE_UNAVAILABLE: LazyLock<IntCounter> = LazyLock
     .unwrap()
 });
 
-pub static GATEWAY_REQUESTS_FORBIDDEN: LazyLock<IntCounter> = LazyLock::new(|| {
+pub static GATEWAY_REQUESTS_UNAUTHORIZED: LazyLock<IntCounter> = LazyLock::new(|| {
     register_int_counter!(
-        "gateway_requests_forbidden",
+        "gateway_requests_unauthorized",
         "This metric measures the number of requests failed by authentication",
     )
     .unwrap()

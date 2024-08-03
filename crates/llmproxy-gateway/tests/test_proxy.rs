@@ -1,6 +1,6 @@
 mod common;
 use common::*;
-use http::{header::AUTHORIZATION, Method};
+use http::{header::AUTHORIZATION, Method, StatusCode};
 
 const URL: &str = "http://example.com:8080";
 const URL_API: &str = "http://example.com:8080/api";
@@ -27,6 +27,23 @@ async fn request_api(method: Method, expect: &str) {
         .unwrap();
     assert_eq!(auth, "666");
     assert_eq!(response.text().await.unwrap(), expect);
+}
+
+async fn request_api_no_auth(method: Method) {
+    let response = CLIENT.request(method, URL_API).send().await.unwrap();
+    assert!(response.status().is_client_error());
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+async fn request_api_invalid_auth(method: Method) {
+    let response = CLIENT
+        .request(method, URL_API)
+        .header(AUTHORIZATION, "bad-token")
+        .send()
+        .await
+        .unwrap();
+    assert!(response.status().is_client_error());
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
@@ -63,11 +80,12 @@ async fn test_02_api_authentication() {
     request_api(Method::GET, "2").await;
 }
 
-// ### 1. Basic Connectivity
-// - **Test that the server starts and listens on the specified non-TLS address.**
-// - **Test that the server starts and listens on the specified TLS address.**
-// - **Verify root endpoint ("/") routes to the correct backend and returns the expected response.**
-// - **Verify API endpoint ("/api") routes to the correct backend and returns the expected response.**
+#[tokio::test]
+async fn test_03_api_invalid_authentication() {
+    request_api_no_auth(Method::GET).await;
+    request_api_invalid_auth(Method::GET).await;
+}
+
 //
 // ### 3. Allowed Methods
 // - **Test that the root endpoint ("/") allows only GET and POST methods.**
@@ -80,13 +98,5 @@ async fn test_02_api_authentication() {
 // - **Test IP rate limits for the API endpoint ("/api")—should be 20 requests per second per IP.**
 // - **Test user ID rate limits for the API endpoint ("/api")—should be 30 requests per second per user.**
 //
-// ### 5. Authentication
-// - **Verify that the root endpoint ("/") does not require JWT authentication.**
-// - **Verify that the API endpoint ("/api") requires JWT authentication.**
-//     - **Test access with a valid JWT token.**
-//     - **Test access with an invalid JWT token.**
-//     - **Test access without any JWT token.**
-//
 // ### 7. Load Balancing
-// - **Verify that requests to the root endpoint ("/") are distributed across the configured upstreams according to their weights.**
 // - **Test that if one of the root upstreams fails, requests are still routed to the remaining healthy upstreams.**

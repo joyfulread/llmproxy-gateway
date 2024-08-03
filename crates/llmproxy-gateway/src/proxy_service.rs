@@ -103,7 +103,7 @@ impl Hosts {
                 .and_then(|value| value.to_str().ok())
             else {
                 // no authorization header
-                return Self::reject(StatusCode::FORBIDDEN, session, ctx).await;
+                return Self::reject(StatusCode::UNAUTHORIZED, session, ctx).await;
             };
 
             let Some(jwt_public_key) = &endpoints.jwt_public_key else {
@@ -118,7 +118,7 @@ impl Hosts {
 
             let Some(user_id) = auth::decode_claims(token, jwt_public_key) else {
                 // invalid jwt
-                return Self::reject(StatusCode::FORBIDDEN, session, ctx).await;
+                return Self::reject(StatusCode::UNAUTHORIZED, session, ctx).await;
             };
 
             if let Some(rate_limiter) = user_id_rate_limiter {
