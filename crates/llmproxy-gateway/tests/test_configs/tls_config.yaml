@@ -13,6 +13,7 @@ hosts:
       "/api":
         backend: "example_api_backend"
         methods_allowed: []
+        alternative_paths: ["/api/"]
         ip_rate_limit_per_sec: 30
         user_id_rate_limit_per_sec: 20
         is_public: false

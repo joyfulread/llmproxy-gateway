@@ -1,7 +1,7 @@
 use crate::{
     defaults::{DEFAULT_HEALTH_CHECK_FREQ, HEALTHCHECK_HOST, ROBIN_ROUND_MAX_ITER},
     proxy_config_file::{
-        BackEndGroup, EndpointConfig, EndpointsConfig, ListenConfig, ProxyConfigFile,
+        BackEndGroup, EndpointConfig, EndpointPath, EndpointsConfig, ListenConfig, ProxyConfigFile,
     },
     RequestCtx,
 };
@@ -132,6 +132,7 @@ impl Hosts {
         }
 
         ctx.load_balancer = endpoint.load_balancer.clone();
+        ctx.rewrite_to = endpoint.rewrite_to.clone();
         ctx.filtered = false;
         Ok(false)
     }
@@ -198,18 +199,22 @@ pub struct EndPoints {
     pub endpoints: Vec<(String, EndPoint)>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct EndPoint {
+    /// the endpoint path to look up
+    pub endpoint_path: String,
+    /// rewrite the request uri if any
+    pub rewrite_to: Option<Uri>,
     pub load_balancer: OptionLoadBalancer,
-    pub ip_rate_limiter: Option<RateLimiter>,
+    pub ip_rate_limiter: Option<Arc<RateLimiter>>,
     pub methods_allowed: Option<Vec<Method>>,
     pub is_public: IsPublic,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum IsPublic {
     /// the rate limiter by user id
-    Private(Option<RateLimiter>),
+    Private(Option<Arc<RateLimiter>>),
     Public,
 }
 
@@ -253,7 +258,7 @@ fn create_endpoints(
         None => None,
         Some(path) => Some(auth::load_decoding_key(path)?),
     };
-    let mut endpoints = Vec::with_capacity(conf.endpoints.len());
+    let mut endpoints = BTreeMap::new();
     for (endpoint_path, endpoint_config) in conf.endpoints {
         let Some(load_balancer) = backends.get(&endpoint_config.backend) else {
             return Err(format!(
@@ -261,16 +266,28 @@ fn create_endpoints(
                 endpoint_config.backend, endpoint_path.0
             ));
         };
-        let endpoint = create_endpoint(endpoint_config, load_balancer.clone())
-            .map_err(|e| format!("config error for endpoint `{}`: {}", endpoint_path.0, e))?;
-        if matches!(endpoint.is_public, IsPublic::Private(_)) && jwt_public_key.is_none() {
-            return Err(format!(
-                "endpoint `{}` is private but jwt key is missing",
-                endpoint_path.0
-            ));
+        let endpoint = create_endpoint(
+            endpoint_path.clone(),
+            endpoint_config,
+            load_balancer.clone(),
+        )
+        .map_err(|e| format!("config error for endpoint `{}`: {}", endpoint_path.0, e))?;
+        for alt in endpoint {
+            if matches!(alt.is_public, IsPublic::Private(_)) && jwt_public_key.is_none() {
+                return Err(format!(
+                    "endpoint `{}` is private but jwt key is missing",
+                    endpoint_path.0
+                ));
+            }
+            if endpoints
+                .insert(alt.endpoint_path.clone(), alt.clone())
+                .is_some()
+            {
+                return Err(format!("duplicated endpoint path `{}`", endpoint_path.0));
+            }
         }
-        endpoints.push((endpoint_path.0, endpoint));
     }
+    let endpoints = endpoints.into_iter().collect();
     Ok(EndPoints {
         jwt_public_key,
         endpoints,
@@ -278,9 +295,10 @@ fn create_endpoints(
 }
 
 fn create_endpoint(
+    endpoint_path: EndpointPath,
     conf: EndpointConfig,
     load_balancer: OptionLoadBalancer,
-) -> Result<EndPoint, &'static str> {
+) -> Result<Vec<EndPoint>, &'static str> {
     let ip_rate_limiter = create_rate_limiter(conf.ip_rate_limit_per_sec)?;
 
     let methods_allowed = if conf.methods_allowed.is_empty() {
@@ -295,12 +313,30 @@ fn create_endpoint(
         IsPublic::Private(create_rate_limiter(conf.user_id_rate_limit_per_sec)?)
     };
 
-    Ok(EndPoint {
-        load_balancer,
-        ip_rate_limiter,
-        methods_allowed,
-        is_public,
-    })
+    let mut endpoints = Vec::with_capacity(1 + conf.alternative_paths.len());
+    endpoints.push(EndPoint {
+        endpoint_path: endpoint_path.0.clone(),
+        load_balancer: load_balancer.clone(),
+        ip_rate_limiter: ip_rate_limiter.clone(),
+        methods_allowed: methods_allowed.clone(),
+        is_public: is_public.clone(),
+        rewrite_to: None,
+    });
+
+    // prepare alternative paths
+    let canonical = Uri::from_str(&endpoint_path.0).ok();
+    for alt in conf.alternative_paths {
+        endpoints.push(EndPoint {
+            endpoint_path: alt.0,
+            load_balancer: load_balancer.clone(),
+            ip_rate_limiter: ip_rate_limiter.clone(),
+            methods_allowed: methods_allowed.clone(),
+            is_public: is_public.clone(),
+            rewrite_to: canonical.clone(),
+        });
+    }
+
+    Ok(endpoints)
 }
 
 type OptionDynService = Option<Box<dyn Service>>;
@@ -351,16 +387,18 @@ fn create_backend(
     }
 }
 
-fn create_rate_limiter(rate_per_src: Option<isize>) -> Result<Option<RateLimiter>, &'static str> {
+fn create_rate_limiter(
+    rate_per_src: Option<isize>,
+) -> Result<Option<Arc<RateLimiter>>, &'static str> {
     let rate_limiter = match rate_per_src {
         Some(limit) => {
             if limit <= 0 {
                 return Err("rate limit config should be positive");
             }
-            Some(RateLimiter {
+            Some(Arc::new(RateLimiter {
                 rate: Rate::new(Duration::from_secs(1)),
                 limit,
-            })
+            }))
         }
         None => None,
     };

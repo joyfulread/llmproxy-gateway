@@ -143,7 +143,7 @@ pub struct EndpointsConfig {
 }
 
 /// Represents a path for an endpoint in the proxy configuration.
-#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord, Debug)]
+#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord, Clone, Debug)]
 #[serde(try_from = "&str")]
 pub struct EndpointPath(pub String);
 
@@ -183,6 +183,10 @@ pub struct EndpointConfig {
     /// Empty list means all methods are allowed.
     /// Example: ["GET", "POST"].
     pub methods_allowed: HashSet<Method>,
+    /// Alternative paths to the endpoint.
+    /// Useful for dealing with trailing slash.
+    #[serde(default)]
+    pub alternative_paths: Vec<EndpointPath>,
     /// Rate limit for the endpoint in requests per second by ip.
     /// You may want to raise this higher for private APIs.
     /// Note that this sums up all methods allowed.

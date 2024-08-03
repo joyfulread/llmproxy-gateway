@@ -48,6 +48,10 @@ hosts:
         backend: "example_api_backend"
         # Allow all HTTP methods
         methods_allowed: []
+        # Alternative paths, useful for dealing with trailing slash
+        # Note that the paths will be rewritten to the canonical path,
+        # in this case `/api`.
+        alternative_paths: ["/api/"]
         # Example rate limits
         ip_rate_limit_per_sec: 30
         user_id_rate_limit_per_sec: 20

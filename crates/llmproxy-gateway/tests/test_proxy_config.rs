@@ -5,7 +5,6 @@ use std::{fs, path::Path};
 fn parse_valid_configuration() {
     let config_path = Path::new("configs/proxy_conf_template.yaml");
     let result = ProxyService::load(config_path);
-    println!("{:?}", result);
     assert!(result.is_ok());
 }
 
@@ -68,7 +67,6 @@ listen:
 "#;
     let result = load_invalid_config("invalid_ip_limit_temp.yaml", yaml);
     assert!(result.is_err());
-    println!("{:?}", result);
     assert!(result
         .unwrap_err()
         .contains("rate limit config should be positive"));
@@ -95,7 +93,6 @@ listen:
 "#;
     let result = load_invalid_config("invalid_user_id_limit_temp.yaml", yaml);
     assert!(result.is_err());
-    println!("{:?}", result);
     assert!(result
         .unwrap_err()
         .contains("rate limit config should be positive"));
@@ -520,4 +517,34 @@ listen:
     let result = load_invalid_config("invalid_upstream_address_format_temp.yaml", yaml);
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("invalid socket address"));
+}
+
+#[test]
+fn duplicated_alt_paths() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+      "/b":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+        alternative_paths: ["/aa"]
+      "/aa":
+        backend: "example_backend"
+        methods_allowed: ["GET"]
+backends:
+  example_backend:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("duplicated_alt_paths_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("duplicated endpoint path"));
 }

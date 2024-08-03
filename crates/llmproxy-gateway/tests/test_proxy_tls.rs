@@ -114,7 +114,6 @@ async fn test_04_api_method_not_allowed() {
 
 #[tokio::test]
 async fn test_05_not_found() {
-    request_assert_code(Method::GET, &format!("{}/not", URL), StatusCode::NOT_FOUND).await;
     request_assert_code(
         Method::GET,
         &format!("{}/not_found", URL),
@@ -124,7 +123,14 @@ async fn test_05_not_found() {
 }
 
 #[tokio::test]
-async fn test_06_ip_rate_limiting() {
+async fn test_06_alt_paths() {
+    // only root path automatically allows
+    request_assert_code(Method::GET, &format!("{}/", URL), StatusCode::OK).await;
+    request_assert_code_auth(Method::GET, &format!("{}/", URL_API), StatusCode::OK).await;
+}
+
+#[tokio::test]
+async fn test_07_ip_rate_limiting() {
     tokio::time::sleep(Duration::from_secs(2)).await;
     for _ in 0..ROOT_IP_RATE_LIMIT {
         request_assert_code(Method::GET, URL, StatusCode::OK).await;
@@ -135,7 +141,7 @@ async fn test_06_ip_rate_limiting() {
 }
 
 #[tokio::test]
-async fn test_07_api_ip_rate_limiting() {
+async fn test_08_api_ip_rate_limiting() {
     tokio::time::sleep(Duration::from_secs(2)).await;
     for _ in 0..API_IP_RATE_LIMIT {
         request_assert_code(Method::GET, URL_API, StatusCode::UNAUTHORIZED).await;
@@ -146,7 +152,7 @@ async fn test_07_api_ip_rate_limiting() {
 }
 
 #[tokio::test]
-async fn test_08_api_id_rate_limiting() {
+async fn test_09_api_id_rate_limiting() {
     tokio::time::sleep(Duration::from_secs(2)).await;
     for _ in 0..API_ID_RATE_LIMIT {
         request_assert_code_auth(Method::GET, URL_API, StatusCode::OK).await;

@@ -9,7 +9,7 @@ use auth::UserIdClaims;
 use counters::*;
 use http::{
     header::{ALT_SVC, AUTHORIZATION},
-    StatusCode,
+    StatusCode, Uri,
 };
 pub use pingora_core::protocols::l4::socket::SocketAddr;
 use pingora_core::{prelude::*, upstreams::peer::Scheme};
@@ -27,6 +27,8 @@ pub struct RequestCtx {
     user_id: Option<UserIdClaims>,
     /// caching the load balancer.
     load_balancer: OptionLoadBalancer,
+    /// whether should rewrite the path
+    rewrite_to: Option<Uri>,
     /// whether the request is barred by `request_filter`.
     filtered: bool,
 }
@@ -38,6 +40,7 @@ impl ProxyHttp for GateWay {
         RequestCtx {
             user_id: None,
             load_balancer: OptionLoadBalancer::Uninit,
+            rewrite_to: None,
             filtered: false,
         }
     }
@@ -84,6 +87,10 @@ impl ProxyHttp for GateWay {
         if let Some(user_id) = &ctx.user_id {
             // authorized connections read userid from authorization headers
             upstream_request.insert_header(AUTHORIZATION, user_id.sub)?;
+        }
+        if let Some(uri) = &ctx.rewrite_to {
+            // rewrite uri as required
+            upstream_request.set_uri(uri.clone());
         }
         Ok(())
     }
