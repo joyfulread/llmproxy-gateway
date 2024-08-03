@@ -1,9 +1,13 @@
 mod common;
 use common::*;
 use http::{header::AUTHORIZATION, Method, StatusCode};
+use std::time::Duration;
 
 const URL: &str = "http://example.com:8080";
 const URL_API: &str = "http://example.com:8080/api";
+const ROOT_IP_RATE_LIMIT: usize = 20;
+const API_IP_RATE_LIMIT: usize = 30;
+const API_ID_RATE_LIMIT: usize = 20;
 
 async fn request_root(method: Method, expect: &str) {
     let response = CLIENT.request(method, URL).send().await.unwrap();
@@ -48,6 +52,16 @@ async fn request_api_invalid_auth(method: Method) {
 
 async fn request_assert_code(method: Method, url: &str, code: StatusCode) {
     let response = CLIENT.request(method, url).send().await.unwrap();
+    assert_eq!(response.status(), code);
+}
+
+async fn request_assert_code_auth(method: Method, url: &str, code: StatusCode) {
+    let response = CLIENT
+        .request(method, url)
+        .header(AUTHORIZATION, JWT.as_str())
+        .send()
+        .await
+        .unwrap();
     assert_eq!(response.status(), code);
 }
 
@@ -109,12 +123,35 @@ async fn test_05_not_found() {
     .await;
 }
 
-//
-// ### 4. Rate Limits
-// - **Test IP rate limits for the root endpoint ("/")—should be 10 requests per second per IP.**
-// - **Test user ID rate limits for the root endpoint ("/")—should be 15 requests per second per user.**
-// - **Test IP rate limits for the API endpoint ("/api")—should be 20 requests per second per IP.**
-// - **Test user ID rate limits for the API endpoint ("/api")—should be 30 requests per second per user.**
-//
-// ### 7. Load Balancing
-// - **Test that if one of the root upstreams fails, requests are still routed to the remaining healthy upstreams.**
+#[tokio::test]
+async fn test_06_ip_rate_limiting() {
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    for _ in 0..ROOT_IP_RATE_LIMIT {
+        request_assert_code(Method::GET, URL, StatusCode::OK).await;
+    }
+    for _ in 0..5 {
+        request_assert_code(Method::GET, URL, StatusCode::SERVICE_UNAVAILABLE).await;
+    }
+}
+
+#[tokio::test]
+async fn test_07_api_ip_rate_limiting() {
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    for _ in 0..API_IP_RATE_LIMIT {
+        request_assert_code(Method::GET, URL_API, StatusCode::UNAUTHORIZED).await;
+    }
+    for _ in 0..5 {
+        request_assert_code(Method::GET, URL_API, StatusCode::SERVICE_UNAVAILABLE).await;
+    }
+}
+
+#[tokio::test]
+async fn test_08_api_id_rate_limiting() {
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    for _ in 0..API_ID_RATE_LIMIT {
+        request_assert_code_auth(Method::GET, URL_API, StatusCode::OK).await;
+    }
+    for _ in 0..5 {
+        request_assert_code_auth(Method::GET, URL_API, StatusCode::SERVICE_UNAVAILABLE).await;
+    }
+}

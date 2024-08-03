@@ -1,9 +1,13 @@
 mod common;
 use common::*;
-use http::{header::AUTHORIZATION, Method};
+use http::{header::AUTHORIZATION, Method, StatusCode};
+use std::time::Duration;
 
 const URL: &str = "https://example.com:8080";
 const URL_API: &str = "https://example.com:8080/api";
+const ROOT_IP_RATE_LIMIT: usize = 20;
+const API_IP_RATE_LIMIT: usize = 30;
+const API_ID_RATE_LIMIT: usize = 20;
 
 async fn request_root(method: Method, expect: &str) {
     let response = CLIENT.request(method, URL).send().await.unwrap();
@@ -29,6 +33,38 @@ async fn request_api(method: Method, expect: &str) {
     assert_eq!(response.text().await.unwrap(), expect);
 }
 
+async fn request_api_no_auth(method: Method) {
+    let response = CLIENT.request(method, URL_API).send().await.unwrap();
+    assert!(response.status().is_client_error());
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+async fn request_api_invalid_auth(method: Method) {
+    let response = CLIENT
+        .request(method, URL_API)
+        .header(AUTHORIZATION, "bad-token")
+        .send()
+        .await
+        .unwrap();
+    assert!(response.status().is_client_error());
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+async fn request_assert_code(method: Method, url: &str, code: StatusCode) {
+    let response = CLIENT.request(method, url).send().await.unwrap();
+    assert_eq!(response.status(), code);
+}
+
+async fn request_assert_code_auth(method: Method, url: &str, code: StatusCode) {
+    let response = CLIENT
+        .request(method, url)
+        .header(AUTHORIZATION, JWT.as_str())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), code);
+}
+
 #[tokio::test]
 async fn test_00_basic_connectivity() {
     request_root(Method::GET, "0").await
@@ -38,27 +74,84 @@ async fn test_00_basic_connectivity() {
 #[tokio::test]
 async fn test_01_load_balancing() {
     request_root(Method::GET, "0").await;
-    request_root(Method::GET, "1").await;
+    request_root(Method::POST, "1").await;
 
     request_root(Method::GET, "1").await;
 
     request_root(Method::GET, "2").await;
-    request_root(Method::GET, "3").await;
+    request_root(Method::POST, "3").await;
 
     request_root(Method::GET, "2").await;
 
-    request_root(Method::GET, "4").await;
+    request_root(Method::POST, "4").await;
     request_root(Method::GET, "5").await;
 
     request_root(Method::GET, "3").await;
 
-    request_root(Method::GET, "6").await;
-    request_root(Method::GET, "7").await;
+    request_root(Method::POST, "6").await;
+    request_root(Method::POST, "7").await;
 }
 
 #[tokio::test]
 async fn test_02_api_authentication() {
     request_api(Method::GET, "0").await;
-    request_api(Method::GET, "1").await;
-    request_api(Method::GET, "2").await;
+    request_api(Method::PUT, "1").await;
+    request_api(Method::POST, "2").await;
+}
+
+#[tokio::test]
+async fn test_03_api_invalid_authentication() {
+    request_api_no_auth(Method::GET).await;
+    request_api_invalid_auth(Method::GET).await;
+}
+
+#[tokio::test]
+async fn test_04_api_method_not_allowed() {
+    request_assert_code(Method::DELETE, URL, StatusCode::METHOD_NOT_ALLOWED).await;
+    request_assert_code(Method::PUT, URL, StatusCode::METHOD_NOT_ALLOWED).await;
+    request_assert_code(Method::TRACE, URL, StatusCode::METHOD_NOT_ALLOWED).await;
+}
+
+#[tokio::test]
+async fn test_05_not_found() {
+    request_assert_code(Method::GET, &format!("{}/not", URL), StatusCode::NOT_FOUND).await;
+    request_assert_code(
+        Method::GET,
+        &format!("{}/not_found", URL),
+        StatusCode::NOT_FOUND,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn test_06_ip_rate_limiting() {
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    for _ in 0..ROOT_IP_RATE_LIMIT {
+        request_assert_code(Method::GET, URL, StatusCode::OK).await;
+    }
+    for _ in 0..5 {
+        request_assert_code(Method::GET, URL, StatusCode::SERVICE_UNAVAILABLE).await;
+    }
+}
+
+#[tokio::test]
+async fn test_07_api_ip_rate_limiting() {
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    for _ in 0..API_IP_RATE_LIMIT {
+        request_assert_code(Method::GET, URL_API, StatusCode::UNAUTHORIZED).await;
+    }
+    for _ in 0..5 {
+        request_assert_code(Method::GET, URL_API, StatusCode::SERVICE_UNAVAILABLE).await;
+    }
+}
+
+#[tokio::test]
+async fn test_08_api_id_rate_limiting() {
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    for _ in 0..API_ID_RATE_LIMIT {
+        request_assert_code_auth(Method::GET, URL_API, StatusCode::OK).await;
+    }
+    for _ in 0..5 {
+        request_assert_code_auth(Method::GET, URL_API, StatusCode::SERVICE_UNAVAILABLE).await;
+    }
 }
