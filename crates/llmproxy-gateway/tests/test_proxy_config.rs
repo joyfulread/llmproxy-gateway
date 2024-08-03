@@ -548,3 +548,32 @@ listen:
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("duplicated endpoint path"));
 }
+
+#[test]
+fn duplicate_endpoint_paths() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend1"
+        methods_allowed: ["GET"]
+      "/":
+        backend: "example_backend2"
+        methods_allowed: ["POST"]
+backends:
+  example_backend1:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+  example_backend2:
+    up_streams:
+      - addr: "127.0.0.1:8002"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("duplicate_endpoint_paths_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("found duplicate key"));
+}

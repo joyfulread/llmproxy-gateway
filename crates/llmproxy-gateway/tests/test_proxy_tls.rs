@@ -161,3 +161,15 @@ async fn test_09_api_id_rate_limiting() {
         request_assert_code_auth(Method::GET, URL_API, StatusCode::SERVICE_UNAVAILABLE).await;
     }
 }
+
+#[tokio::test]
+async fn test_10_expired_jwt() {
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let response = CLIENT
+        .request(Method::GET, URL_API)
+        .header(AUTHORIZATION, expired_jwt())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
