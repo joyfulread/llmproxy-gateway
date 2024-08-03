@@ -5,6 +5,8 @@ use std::time::Duration;
 
 const URL: &str = "https://example.com:8080";
 const URL_API: &str = "https://example.com:8080/api";
+const URL_ALT: &str = "https://www.example.com:8080";
+const URL_API_ALT: &str = "https://www.example.com:8080/api";
 const ROOT_IP_RATE_LIMIT: usize = 20;
 const API_IP_RATE_LIMIT: usize = 30;
 const API_ID_RATE_LIMIT: usize = 20;
@@ -172,4 +174,19 @@ async fn test_10_expired_jwt() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn test_11_multiple_hosts() {
+    request_assert_code(Method::GET, URL_ALT, StatusCode::OK).await;
+    request_assert_code_auth(Method::GET, URL_API_ALT, StatusCode::OK).await;
+}
+
+#[tokio::test]
+async fn test_99_http_request_invalid() {
+    let result = CLIENT
+        .request(Method::GET, "http://example.com:8080")
+        .send()
+        .await;
+    assert!(result.is_err())
 }
