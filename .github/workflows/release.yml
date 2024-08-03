@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install rust
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+          profile: minimal
+          override: true
+
+      - name: Set up Python 3.9
+        uses: actions/setup-python@v4
+        with:
+          python-version: 3.9
+
+      - name: Install maturin and other dependencies
+        run: |
+          python -m venv venv
+          source venv/bin/activate
+          pip install maturin
+
+      - name: Build auth-py
+        run: |
+          cd crates/auth-py
+          cargo clippy
+          source ../../venv/bin/activate
+          maturin develop --release
+
+      - name: Run Python tests
+        run: |
+          source ./venv/bin/activate
+          python3 -m unittest crates.auth-py.tests.TestAuthPyModule -v
+
+      - name: Check Clippy
+        run: cargo clippy
+
+      - name: Build
+        run: cargo build --release --all-targets
+
+      - name: Run tests
+        run: |
+          cargo test --release -p llmproxy-gateway --lib
+          python3 ./crates/llmproxy-gateway/tests/integration_tests.py
+
+      - name: Run benches
+        run: cargo bench
+
+      - name: Upload artifact for workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: llmproxy-gateway
+          path: target/release/llmproxy-gateway
+
+      - name: Upload release asset
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ github.event.release.upload_url }}
+          asset_path: target/release/llmproxy-gateway
+          asset_name: llmproxy-gateway-linux-x86_64
+          asset_content_type: application/octet-stream
