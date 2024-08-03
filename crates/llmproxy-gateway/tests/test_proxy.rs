@@ -46,6 +46,11 @@ async fn request_api_invalid_auth(method: Method) {
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
+async fn request_assert_code(method: Method, url: &str, code: StatusCode) {
+    let response = CLIENT.request(method, url).send().await.unwrap();
+    assert_eq!(response.status(), code);
+}
+
 #[tokio::test]
 async fn test_00_basic_connectivity() {
     request_root(Method::GET, "0").await
@@ -55,29 +60,29 @@ async fn test_00_basic_connectivity() {
 #[tokio::test]
 async fn test_01_load_balancing() {
     request_root(Method::GET, "0").await;
-    request_root(Method::GET, "1").await;
+    request_root(Method::POST, "1").await;
 
     request_root(Method::GET, "1").await;
 
     request_root(Method::GET, "2").await;
-    request_root(Method::GET, "3").await;
+    request_root(Method::POST, "3").await;
 
     request_root(Method::GET, "2").await;
 
-    request_root(Method::GET, "4").await;
+    request_root(Method::POST, "4").await;
     request_root(Method::GET, "5").await;
 
     request_root(Method::GET, "3").await;
 
-    request_root(Method::GET, "6").await;
-    request_root(Method::GET, "7").await;
+    request_root(Method::POST, "6").await;
+    request_root(Method::POST, "7").await;
 }
 
 #[tokio::test]
 async fn test_02_api_authentication() {
     request_api(Method::GET, "0").await;
-    request_api(Method::GET, "1").await;
-    request_api(Method::GET, "2").await;
+    request_api(Method::PUT, "1").await;
+    request_api(Method::POST, "2").await;
 }
 
 #[tokio::test]
@@ -86,11 +91,24 @@ async fn test_03_api_invalid_authentication() {
     request_api_invalid_auth(Method::GET).await;
 }
 
-//
-// ### 3. Allowed Methods
-// - **Test that the root endpoint ("/") allows only GET and POST methods.**
-// - **Test that other methods (e.g., PUT, DELETE) on the root endpoint ("/") return a 405 Method Not Allowed.**
-// - **Test that the API endpoint ("/api") allows all HTTP methods.**
+#[tokio::test]
+async fn test_04_api_method_not_allowed() {
+    request_assert_code(Method::DELETE, URL, StatusCode::METHOD_NOT_ALLOWED).await;
+    request_assert_code(Method::PUT, URL, StatusCode::METHOD_NOT_ALLOWED).await;
+    request_assert_code(Method::TRACE, URL, StatusCode::METHOD_NOT_ALLOWED).await;
+}
+
+#[tokio::test]
+async fn test_05_not_found() {
+    request_assert_code(Method::GET, &format!("{}/not", URL), StatusCode::NOT_FOUND).await;
+    request_assert_code(
+        Method::GET,
+        &format!("{}/not_found", URL),
+        StatusCode::NOT_FOUND,
+    )
+    .await;
+}
+
 //
 // ### 4. Rate Limits
 // - **Test IP rate limits for the root endpoint ("/")—should be 10 requests per second per IP.**
