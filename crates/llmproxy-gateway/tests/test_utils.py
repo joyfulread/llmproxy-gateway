@@ -18,7 +18,9 @@ __all__ = [
     "run_gateway",
     "run_tests",
     "kill_processes",
-    "cargo_build_release"
+    "cargo_build_release",
+    "gen_key",
+    "gen_certs",
 ]
 
 PINGORA_CONFIG = TEST_CONFIG + "pingora_config.yaml"
@@ -28,6 +30,22 @@ TLS_CONFIG = TEST_CONFIG + "tls_config.yaml"
 ROOT_BACKEND_ADDR0 = "127.0.0.1:8001"
 ROOT_BACKEND_ADDR1 = "unix:/tmp/llmgateway/test.socket"
 API_BACKEND_ADDR = "127.0.0.1:8002"
+
+
+def gen_certs(domain: str, dir: str):
+    subprocess.Popen([
+        "./scripts/gen_certs.sh",
+        domain,
+        dir
+    ]).wait()
+
+
+def gen_key(name: str, dir: str):
+    subprocess.Popen([
+        "./scripts/gen_key.sh",
+        name,
+        dir
+    ]).wait()
 
 
 def cargo_build_release():
@@ -63,7 +81,7 @@ def run_gateway(
 
 
 def run_tests(test_name: str):
-    subprocess.Popen([
+    code = subprocess.Popen([
         "cargo",
         "test",
         "--release",
@@ -72,6 +90,9 @@ def run_tests(test_name: str):
         "--test",
         test_name
     ]).wait()
+    if code != 0:
+        print(f"Test {test_name} failed")
+        exit(code)
 
 
 def kill_processes(keys: list[str]):
