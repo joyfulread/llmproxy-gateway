@@ -60,3 +60,9 @@ jobs:
 
       - name: Run benches
         run: cargo bench
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: llmproxy-gateway
+          path: target/release/llmproxy-gateway
