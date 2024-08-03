@@ -7,8 +7,7 @@ hosts:
       "/":
         backend: "example_root_backend"
         methods_allowed: ["GET", "POST"]
-        ip_rate_limit_per_sec: 15
-        user_id_rate_limit_per_sec: 10
+        ip_rate_limit_per_sec: 20
         is_public: true
 
       "/api":

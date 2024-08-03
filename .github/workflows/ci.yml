@@ -24,7 +24,6 @@ jobs:
           profile: minimal
           override: true
 
-      # Install Python and setup virtual environment
       - name: Set up Python 3.9
         uses: actions/setup-python@v4
         with:
@@ -36,15 +35,13 @@ jobs:
           source venv/bin/activate
           pip install maturin
 
-      # Build and develop the auth-py crate
       - name: Build auth-py
         run: |
           cd crates/auth-py
           cargo clippy
           source ../../venv/bin/activate
-          maturin develop --release --verbose
+          maturin develop --release
 
-      # Run Python tests
       - name: Run Python tests
         run: |
           source ./venv/bin/activate

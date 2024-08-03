@@ -5,4 +5,7 @@ develop:
     cd crates/auth-py && unset CONDA_PREFIX && maturin develop --release --verbose
 
 test:
-    cd crates/auth-py && python -m unittest discover -v
+    cargo test --release -p llmproxy-gateway --lib
+    python3 ./crates/llmproxy-gateway/tests/integration_tests.py
+    just develop
+    python3 -m unittest crates.auth-py.tests.TestAuthPyModule -v

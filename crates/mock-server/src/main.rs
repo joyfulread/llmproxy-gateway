@@ -62,9 +62,9 @@ struct AppState {
 }
 
 impl AppState {
-    fn inc(&self) {
+    fn inc(&self) -> u64 {
         self.request_count
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     }
 }
 
@@ -131,12 +131,9 @@ async fn main() -> Result<(), String> {
                             tower_service.clone().call(request)
                         });
 
-                    if let Err(err) = server::conn::auto::Builder::new(TokioExecutor::new())
+                    let _ = server::conn::auto::Builder::new(TokioExecutor::new())
                         .serve_connection_with_upgrades(socket, hyper_service)
-                        .await
-                    {
-                        eprintln!("failed to serve connection: {err:#}");
-                    }
+                        .await;
                 });
             }
         }
@@ -147,33 +144,16 @@ async fn main() -> Result<(), String> {
     Ok(())
 }
 
-async fn handler_root(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
-    state.inc();
-
-    let auth_header = headers
-        .get(AUTHORIZATION)
-        .and_then(|header| header.to_str().ok());
-
-    let mut response = "hello world".into_response();
-    if let Some(auth) = auth_header {
-        response
-            .headers_mut()
-            .insert(AUTHORIZATION, HeaderValue::from_str(auth).unwrap());
-    } else {
-        response.headers_mut().remove(AUTHORIZATION);
-    }
-    response
+async fn handler_root(State(state): State<AppState>) -> impl IntoResponse {
+    state.inc().to_string().into_response()
 }
 
 async fn handler_api(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
-    state.inc();
-
-    let auth_header = headers
+    let mut response = state.inc().to_string().into_response();
+    if let Some(auth) = headers
         .get(AUTHORIZATION)
-        .and_then(|header| header.to_str().ok());
-
-    let mut response = "hello world".into_response();
-    if let Some(auth) = auth_header {
+        .and_then(|header| header.to_str().ok())
+    {
         response
             .headers_mut()
             .insert(AUTHORIZATION, HeaderValue::from_str(auth).unwrap());

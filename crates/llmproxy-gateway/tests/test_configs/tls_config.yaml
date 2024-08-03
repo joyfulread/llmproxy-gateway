@@ -7,15 +7,14 @@ hosts:
       "/":
         backend: "example_root_backend"
         methods_allowed: ["GET", "POST"]
-        ip_rate_limit_per_sec: 10
-        user_id_rate_limit_per_sec: 15
+        ip_rate_limit_per_sec: 20
         is_public: true
 
       "/api":
         backend: "example_api_backend"
         methods_allowed: []
-        ip_rate_limit_per_sec: 20
-        user_id_rate_limit_per_sec: 30
+        ip_rate_limit_per_sec: 30
+        user_id_rate_limit_per_sec: 20
         is_public: false
 
 backends:
