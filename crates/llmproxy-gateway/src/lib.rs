@@ -5,11 +5,10 @@ pub(crate) mod proxy_config_file;
 pub mod proxy_service;
 
 use async_trait::async_trait;
-use auth::UserIdClaims;
 use counters::*;
 use http::{
-    header::{ALT_SVC, AUTHORIZATION},
-    StatusCode, Uri,
+    header::{AUTHORIZATION, STRICT_TRANSPORT_SECURITY},
+    HeaderValue, StatusCode, Uri,
 };
 pub use pingora_core::protocols::l4::socket::SocketAddr;
 use pingora_core::{prelude::*, upstreams::peer::Scheme};
@@ -18,13 +17,17 @@ use pingora_proxy::{ProxyHttp, Session};
 pub use proxy_config_file::SocketAddrConfig;
 use proxy_service::{Hosts, OptionLoadBalancer};
 
+const HSTS_STR: &str = "max-age=31536000; includeSubDomains; preload";
+const HSTS: HeaderValue = HeaderValue::from_static(HSTS_STR);
+
 pub struct GateWay {
     pub hosts: Hosts,
+    pub tls: bool,
 }
 
 pub struct RequestCtx {
     /// authentication information.
-    user_id: Option<UserIdClaims>,
+    claims: Option<String>,
     /// caching the load balancer.
     load_balancer: OptionLoadBalancer,
     /// whether should rewrite the path
@@ -38,7 +41,7 @@ impl ProxyHttp for GateWay {
     type CTX = RequestCtx;
     fn new_ctx(&self) -> Self::CTX {
         RequestCtx {
-            user_id: None,
+            claims: None,
             load_balancer: OptionLoadBalancer::Uninit,
             rewrite_to: None,
             filtered: false,
@@ -84,9 +87,9 @@ impl ProxyHttp for GateWay {
     where
         Self::CTX: Send + Sync,
     {
-        if let Some(user_id) = &ctx.user_id {
+        if let Some(claims) = &ctx.claims {
             // authorized connections read userid from authorization headers
-            upstream_request.insert_header(AUTHORIZATION, user_id.sub)?;
+            upstream_request.insert_header(AUTHORIZATION, claims)?;
         }
         if let Some(uri) = &ctx.rewrite_to {
             // rewrite uri as required
@@ -104,8 +107,9 @@ impl ProxyHttp for GateWay {
     where
         Self::CTX: Send + Sync,
     {
-        // because we don't support h3
-        upstream_response.remove_header(&ALT_SVC);
+        if self.tls {
+            upstream_response.insert_header(STRICT_TRANSPORT_SECURITY, HSTS)?;
+        }
         Ok(())
     }
 
@@ -144,7 +148,7 @@ impl ProxyHttp for GateWay {
             }
         } else {
             // request accepted
-            if ctx.user_id.is_some() {
+            if ctx.claims.is_some() {
                 GATEWAY_REQUESTS_PRIVATE.inc();
             } else {
                 GATEWAY_REQUESTS_PUBLIC.inc();

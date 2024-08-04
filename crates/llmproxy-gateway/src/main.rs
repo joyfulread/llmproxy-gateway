@@ -35,6 +35,7 @@ fn main() -> Result<(), String> {
         &server.configuration,
         GateWay {
             hosts: proxy_service.hosts,
+            tls: matches!(proxy_service.listen, proxy_service::Listen::Tls { .. }),
         },
     );
     match proxy_service.listen {

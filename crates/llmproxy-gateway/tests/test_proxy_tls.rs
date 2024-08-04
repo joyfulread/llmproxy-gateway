@@ -31,7 +31,8 @@ async fn request_api(method: Method, expect: &str) {
         .unwrap()
         .to_str()
         .unwrap();
-    assert_eq!(auth, "666");
+    let access_token = auth::decode_payload::<auth::AccessToken>(auth).unwrap();
+    assert_eq!(access_token.sub, 666);
     assert_eq!(response.text().await.unwrap(), expect);
 }
 

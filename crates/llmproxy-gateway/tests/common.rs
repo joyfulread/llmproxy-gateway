@@ -30,9 +30,10 @@ const ENCODING_KEY: &str = "../../keys/eddsa_mock_private.pem";
 fn gen_jwt() -> String {
     let encoding_key = auth::load_encoding_key(ENCODING_KEY).unwrap();
     auth::encode_claims(
-        &auth::UserIdClaims {
+        &auth::Claims {
             sub: USERT_ID,
             exp: jsonwebtoken::get_current_timestamp() + 60 * 60,
+            ext: auth::NoExtension {},
         },
         &encoding_key,
     )
@@ -42,9 +43,10 @@ fn gen_jwt() -> String {
 pub fn expired_jwt() -> String {
     let encoding_key = auth::load_encoding_key(ENCODING_KEY).unwrap();
     auth::encode_claims(
-        &auth::UserIdClaims {
+        &auth::Claims {
             sub: USERT_ID,
             exp: jsonwebtoken::get_current_timestamp() - 120,
+            ext: auth::NoExtension {},
         },
         &encoding_key,
     )

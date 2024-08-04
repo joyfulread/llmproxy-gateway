@@ -117,19 +117,21 @@ impl Hosts {
                 ));
             };
 
-            let Some(user_id) = auth::decode_claims(token, jwt_public_key) else {
+            let Some((claims, payload)) =
+                auth::decode_claims::<auth::Claims>(token, jwt_public_key)
+            else {
                 // invalid jwt
                 return Self::reject(StatusCode::UNAUTHORIZED, session, ctx).await;
             };
 
             if let Some(rate_limiter) = user_id_rate_limiter {
-                if !rate_limiter.should_allow(&user_id) {
+                if !rate_limiter.should_allow(&claims.sub) {
                     // Rate limit exceeded
                     return Self::reject(StatusCode::SERVICE_UNAVAILABLE, session, ctx).await;
                 }
             }
 
-            ctx.user_id = Some(user_id);
+            ctx.claims = Some(payload.to_string());
         }
 
         ctx.load_balancer = endpoint.load_balancer.clone();

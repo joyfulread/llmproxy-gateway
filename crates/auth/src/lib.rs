@@ -1,3 +1,4 @@
+use base64::prelude::*;
 use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, Validation};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::{path::Path, sync::LazyLock};
@@ -6,13 +7,34 @@ const ALGO: Algorithm = Algorithm::EdDSA;
 static VALIDATION: LazyLock<Validation> = LazyLock::new(|| Validation::new(ALGO));
 static HEADER: LazyLock<Header> = LazyLock::new(|| Header::new(ALGO));
 
-/// User id claims.
+/// The basic claim for verification.
+pub type Claims = JWTClaims<NoExtension>;
+
+/// Access Token type.
+pub type AccessToken = JWTClaims<AccessExtension>;
+
+/// Refresh Token type.
+pub type RefreshToken = JWTClaims<RefreshExtension>;
+
 #[derive(Serialize, Deserialize, Hash)]
-#[allow(dead_code)]
-pub struct UserIdClaims {
-    /// subject.
+pub struct NoExtension {}
+
+#[derive(Serialize, Deserialize, Hash)]
+pub struct AccessExtension {}
+
+#[derive(Serialize, Deserialize, Hash)]
+pub struct RefreshExtension {
+    /// The unique identifier of the refresh token,
+    /// for logging out.
+    pub jti: String,
+}
+
+#[derive(Serialize, Deserialize, Hash)]
+pub struct JWTClaims<Extension> {
     pub sub: u64,
     pub exp: u64,
+    #[serde(flatten)]
+    pub ext: Extension,
 }
 
 /// Load a jwt public key from a file.
@@ -53,9 +75,28 @@ pub fn load_encoding_key<P: AsRef<Path>>(path: P) -> Result<EncodingKey, String>
     Ok(key)
 }
 
-/// Decode a jwt token.
-pub fn decode_claims<T: DeserializeOwned>(token: &str, key: &DecodingKey) -> Option<T> {
-    decode(token, key, &VALIDATION).ok().map(|data| data.claims)
+/// Verify a jwt token, returns the claim and the playload string.
+pub fn decode_claims<'a, T: DeserializeOwned>(
+    token: &'a str,
+    key: &DecodingKey,
+) -> Option<(T, &'a str)> {
+    let Ok(claims) = decode::<T>(token, key, &VALIDATION) else {
+        return None;
+    };
+    let mut iter = token.splitn(3, '.');
+    if let (Some(_), Some(payload), Some(_)) = (iter.next(), iter.next(), iter.next()) {
+        Some((claims.claims, payload))
+    } else {
+        unreachable!("verified token should have the right format")
+    }
+}
+
+/// Decode the payload of a jwt (no verification).
+pub fn decode_payload<T: DeserializeOwned>(payload: &str) -> Result<T, String> {
+    let payload = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(payload)
+        .map_err(|e| format!("base64 decode error: {e}"))?;
+    serde_json::from_slice(&payload).map_err(|e| format!("json decode error: {e}"))
 }
 
 /// Encode a jwt token.
