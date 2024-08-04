@@ -8,30 +8,10 @@ use std::{
     str::FromStr,
 };
 
-#[derive(Deserialize, Debug)]
-pub struct BackEndGroup {
-    /// Load balancing if there are multiple upstreams.
-    /// This list cannot be empty.
-    /// The addresses support both tcp socksts and unix sockets.
-    /// Example: unix:/tmp/server.socket, /tmp/server2.socket, 127.0.0.1:8080.
-    /// Required.
-    pub up_streams: Vec<UpStream>,
-    /// Health check endpoint for the upstreams.
-    /// Examples: /_health.
-    /// Default: None.
-    pub health_check: Option<EndpointPath>,
-}
-
-#[derive(Deserialize, Debug)]
-pub struct UpStream {
-    pub addr: SocketAddrConfig,
-    #[serde(default = "default_weight")]
-    pub weight: Option<usize>,
-}
-
 /// Configuration for proxy settings, including host mappings and endpoint definitions.
 #[derive(Deserialize, Debug)]
 #[allow(dead_code)]
+#[serde(deny_unknown_fields)]
 pub struct ProxyConfigFile {
     /// config file version
     pub version: u32,
@@ -56,7 +36,31 @@ pub struct ProxyConfigFile {
 }
 
 #[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct BackEndGroup {
+    /// Load balancing if there are multiple upstreams.
+    /// This list cannot be empty.
+    /// The addresses support both tcp socksts and unix sockets.
+    /// Example: unix:/tmp/server.socket, /tmp/server2.socket, 127.0.0.1:8080.
+    /// Required.
+    pub up_streams: Vec<UpStream>,
+    /// Health check endpoint for the upstreams.
+    /// Examples: /_health.
+    /// Default: None.
+    pub health_check: Option<EndpointPath>,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct UpStream {
+    pub addr: SocketAddrConfig,
+    #[serde(default = "default_weight")]
+    pub weight: Option<usize>,
+}
+
+#[derive(Deserialize, Debug)]
 #[serde(untagged)]
+#[serde(deny_unknown_fields)]
 pub enum ListenConfig {
     Tls {
         /// Tcp address for tls.
@@ -137,6 +141,7 @@ impl TryFrom<&str> for Host {
 
 /// Configuration for endpoints associated with a host.
 #[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
 pub struct EndpointsConfig {
     /// jwt public key path for verifying jwt token.
     pub jwt_public_key: Option<PathBuf>,
@@ -184,6 +189,7 @@ impl TryFrom<&str> for EndpointPath {
 
 /// Configuration for individual endpoint, including load balancing and rate limits.
 #[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
 pub struct EndpointConfig {
     /// The identifier of the backend as defined in the backends section.
     pub backend: String,
