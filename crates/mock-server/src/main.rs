@@ -55,7 +55,7 @@ async fn main() -> std::io::Result<()> {
                         "unix socks address should have path name",
                     ))
                 },
-                |path| Ok(path),
+                Ok,
             )?;
             server.bind_uds(sock_addr)?.run().await
         }
