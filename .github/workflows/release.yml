@@ -30,8 +30,6 @@ jobs:
         with:
           python-version: 3.9
 
-      - uses: Swatinem/rust-cache@v2
-
       - name: Install maturin and other dependencies
         run: |
           python -m venv venv
