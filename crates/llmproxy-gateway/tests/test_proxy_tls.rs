@@ -177,7 +177,7 @@ async fn test_10_expired_jwt() {
 }
 
 #[tokio::test]
-async fn test_11_multiple_hosts() {
+async fn test_11_multiple_or_alter_hosts() {
     request_assert_code(Method::GET, URL_ALT, StatusCode::OK).await;
     request_assert_code_auth(Method::GET, URL_API_ALT, StatusCode::OK).await;
 }

@@ -143,7 +143,12 @@ pub struct EndpointsConfig {
     /// list of endpoints for the host.
     #[serde(with = "serde_with::rust::maps_duplicate_key_is_error")]
     pub endpoints: BTreeMap<EndpointPath, EndpointConfig>,
+    /// alternative hostnames.
+    #[serde(default)]
+    pub alternative_hostnames: Vec<Host>,
 }
+
+// serde_with::rust::sets_duplicate_value_is_error
 
 /// Represents a path for an endpoint in the proxy configuration.
 #[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord, Clone, Debug)]
@@ -259,6 +264,11 @@ fn default_is_public() -> bool {
 #[cfg(test)]
 mod config_tests {
     use super::*;
+
+    #[test]
+    fn test_endpoint_empty() {
+        assert!(EndpointPath::try_from("").is_err());
+    }
 
     #[test]
     fn test_endpoint_root_path() {

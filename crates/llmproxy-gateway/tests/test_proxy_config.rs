@@ -520,7 +520,7 @@ listen:
 }
 
 #[test]
-fn duplicated_alt_paths() {
+fn duplicate_alt_paths() {
     let yaml = r#"
 version: 1
 hosts:
@@ -544,9 +544,9 @@ backends:
 listen:
   addr: "127.0.0.1:8080"
 "#;
-    let result = load_invalid_config("duplicated_alt_paths_temp.yaml", yaml);
+    let result = load_invalid_config("duplicate_alt_paths_temp.yaml", yaml);
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("duplicated endpoint path"));
+    assert!(result.unwrap_err().contains("duplicate endpoint path"));
 }
 
 #[test]
@@ -576,4 +576,33 @@ listen:
     let result = load_invalid_config("duplicate_endpoint_paths_temp.yaml", yaml);
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("found duplicate key"));
+}
+
+#[test]
+fn duplicate_alt_hostnames() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    alternative_hostnames: ["example.com"]
+    endpoints:
+      "/":
+        backend: "example_backend1"
+        methods_allowed: ["GET"]
+backends:
+  example_backend1:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+  example_backend2:
+    up_streams:
+      - addr: "127.0.0.1:8002"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("duplicate_endpoint_paths_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result
+        .unwrap_err()
+        .contains("duplicate alternative hostname"));
 }
