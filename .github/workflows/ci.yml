@@ -58,11 +58,8 @@ jobs:
           cargo test --release -p llmproxy-gateway --lib
           python3 ./crates/llmproxy-gateway/tests/integration_tests.py
 
-      - name: Run benches
-        run: cargo bench
-
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: llmproxy-gateway
+          name: llmproxy-gateway-linux-x86_64-${{ github.event.release.tag_name }}
           path: target/release/llmproxy-gateway
