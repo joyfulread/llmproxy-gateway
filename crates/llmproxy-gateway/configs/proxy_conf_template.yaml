@@ -13,10 +13,17 @@ version: 1
 # hashmap, tree, or binary search for small datasets).
 hosts:
   # Example host configuration for "example.com"
-  example.com:
+  www.example.com:
     # JWT public key path for verifying JWT tokens.
     # Required fields: true if any endpoint requires authentication
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
+
+    # Alternative host names.
+    # These are aliases for the same host configuration.
+    # Required fields: false
+    # Default: []
+    alternative_hostnames:
+      - "example.com"
 
     # Define the endpoints for "example.com"
     endpoints:

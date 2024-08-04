@@ -1,7 +1,8 @@
 use crate::{
     defaults::{DEFAULT_HEALTH_CHECK_FREQ, HEALTHCHECK_HOST, ROBIN_ROUND_MAX_ITER},
     proxy_config_file::{
-        BackEndGroup, EndpointConfig, EndpointPath, EndpointsConfig, ListenConfig, ProxyConfigFile,
+        BackEndGroup, EndpointConfig, EndpointPath, EndpointsConfig, Host, ListenConfig,
+        ProxyConfigFile,
     },
     RequestCtx,
 };
@@ -52,7 +53,7 @@ pub enum Listen {
 }
 
 #[derive(Debug)]
-pub struct Hosts(Vec<(String, EndPoints)>);
+pub struct Hosts(Vec<(String, Arc<EndPoints>)>);
 
 impl Hosts {
     /// Returns true if exit, false if continue
@@ -167,14 +168,22 @@ impl TryFrom<ProxyConfigFile> for ProxyService {
             if conf.hosts.is_empty() {
                 return Err("No hosts defined".into());
             }
-            let mut hosts = Vec::with_capacity(conf.hosts.len());
+            let mut hosts = BTreeMap::new();
             for (host, endpoints) in conf.hosts {
-                let endpoints = create_endpoints(endpoints, &backends).map_err(|e| {
-                    format!("Error parsing proxy config for host `{}`: {}", host.0, e)
-                })?;
-                hosts.push((host.0, endpoints));
+                let (endpoints, alt_names) =
+                    create_endpoints(endpoints, &backends).map_err(|e| {
+                        format!("Error parsing proxy config for host `{}`: {}", host.0, e)
+                    })?;
+                if hosts.insert(host.0.clone(), endpoints.clone()).is_some() {
+                    return Err(format!("duplicate alternative hostname `{}`", host.0));
+                }
+                for alt in alt_names {
+                    if hosts.insert(alt.0, endpoints.clone()).is_some() {
+                        return Err(format!("duplicate alternative hostname `{}`", host.0));
+                    }
+                }
             }
-            Hosts(hosts)
+            Hosts(hosts.into_iter().collect())
         };
 
         let listen = conf.listen.try_into()?;
@@ -253,7 +262,7 @@ impl RateLimiter {
 fn create_endpoints(
     conf: EndpointsConfig,
     backends: &BTreeMap<String, OptionLoadBalancer>,
-) -> Result<EndPoints, String> {
+) -> Result<(Arc<EndPoints>, Vec<Host>), String> {
     let jwt_public_key = match conf.jwt_public_key {
         None => None,
         Some(path) => Some(auth::load_decoding_key(path)?),
@@ -283,15 +292,18 @@ fn create_endpoints(
                 .insert(alt.endpoint_path.clone(), alt.clone())
                 .is_some()
             {
-                return Err(format!("duplicated endpoint path `{}`", endpoint_path.0));
+                return Err(format!("duplicate endpoint path `{}`", endpoint_path.0));
             }
         }
     }
     let endpoints = endpoints.into_iter().collect();
-    Ok(EndPoints {
-        jwt_public_key,
-        endpoints,
-    })
+    Ok((
+        Arc::new(EndPoints {
+            jwt_public_key,
+            endpoints,
+        }),
+        conf.alternative_hostnames,
+    ))
 }
 
 fn create_endpoint(

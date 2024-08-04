@@ -6,7 +6,13 @@ use pingora_core::server::Server;
 use pingora_proxy::http_proxy_service;
 
 fn main() -> Result<(), String> {
-    env_logger::init();
+    env_logger::Builder::from_default_env()
+        .filter(
+            Some("pingora_core::services::listening"),
+            // do not log listening error (such as tls handshake error)
+            log::LevelFilter::Off,
+        )
+        .init();
 
     // load configurations
     let opt = Opt::parse();
