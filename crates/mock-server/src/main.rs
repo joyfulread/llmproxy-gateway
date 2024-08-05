@@ -57,6 +57,10 @@ async fn main() -> std::io::Result<()> {
                 },
                 Ok,
             )?;
+            // if parent directory does not exist, create it
+            if let Some(parent) = sock_addr.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
             server.bind_uds(sock_addr)?.run().await
         }
     }
