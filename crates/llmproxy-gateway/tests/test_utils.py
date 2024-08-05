@@ -1,11 +1,12 @@
 import subprocess
 import atexit
+from typing import Dict, List
 
 GATEWAY_BIN = "target/release/llmproxy-gateway"
 MOCK_SERVER_BIN = "target/release/mock-server"
 TEST_CONFIG = "crates/llmproxy-gateway/tests/test_configs/"
 
-PROCESSES: dict[str, subprocess.Popen] = {}
+PROCESSES: Dict[str, subprocess.Popen] = {}
 
 __all__ = [
     "PINGORA_CONFIG",
@@ -95,7 +96,7 @@ def run_tests(test_name: str):
         exit(code)
 
 
-def kill_processes(keys: list[str]):
+def kill_processes(keys: List[str]):
     for key in keys:
         p = PROCESSES.get(key)
         if p:
