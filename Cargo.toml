@@ -1,22 +1,15 @@
 [workspace]
-members = [
-    "crates/auth",
-    "crates/auth-py",
-    "crates/mock-server",
-    "crates/llmproxy-gateway",
-]
+members = ["crates/auth", "crates/mock-server", "crates/llmproxy-gateway"]
 resolver = "2"
-default-members = [
-    "crates/auth",
-    "crates/llmproxy-gateway",
-    "crates/mock-server",
-]
 
 [workspace.dependencies]
 auth = { path = "crates/auth" }
 llmproxy-gateway = { path = "crates/llmproxy-gateway" }
+
+env_logger = "0.11.5"
 jsonwebtoken = "9.3"
 http = "1.1"
 serde = "1.0"
 tokio = { version = "1.39", features = ["full"] }
-axum = "0.7.5"
+actix-web = { version = "4", default-features = false, features = ["macros"] }
+clap = { version = "4.5", features = ["derive"] }

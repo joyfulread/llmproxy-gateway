@@ -4,14 +4,6 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-axum.workspace = true
-tokio.workspace = true
+actix-web.workspace = true
 llmproxy-gateway.workspace = true
-hyper = "1.4.1"
-hyper-util = "0.1.6"
-tower = "0.4.13"
-http-body-util = "0.1.2"
-
-[features]
-default = ["uds"]
-uds = []
+env_logger.workspace = true

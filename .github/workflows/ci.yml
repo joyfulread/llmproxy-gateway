@@ -11,7 +11,7 @@ env:
 
 jobs:
   ci-check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-20.04
 
     steps:
       - uses: actions/checkout@v4
@@ -24,30 +24,7 @@ jobs:
           profile: minimal
           override: true
 
-      - name: Set up Python 3.9
-        uses: actions/setup-python@v4
-        with:
-          python-version: 3.9
-
       - uses: Swatinem/rust-cache@v2
-
-      - name: Install maturin and other dependencies
-        run: |
-          python -m venv venv
-          source venv/bin/activate
-          pip install maturin
-
-      - name: Build auth-py
-        run: |
-          cd crates/auth-py
-          cargo clippy -- -D warnings
-          source ../../venv/bin/activate
-          maturin develop --release
-
-      - name: Run Python tests
-        run: |
-          source ./venv/bin/activate
-          python3 -m unittest crates.auth-py.tests.TestAuthPyModule -v
 
       - name: Check Clippy
         run: cargo clippy -- -D warnings

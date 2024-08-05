@@ -13,7 +13,6 @@ path = "src/main.rs"
 
 [dependencies]
 async-trait = "0.1"
-clap = { version = "4.5", features = ["derive"] }
 pingora-http = "0.3.0"
 pingora-limits = "0.3.0"
 pingora-core = "0.3.0"
@@ -24,10 +23,11 @@ log = "0.4"
 serde_yml = "0.0.11"
 
 auth.workspace = true
+clap.workspace = true
 http.workspace = true
 jsonwebtoken.workspace = true
 serde.workspace = true
-env_logger = "0.11.5"
+env_logger.workspace = true
 serde_with = "3.9"
 
 [dev-dependencies]
