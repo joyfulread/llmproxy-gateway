@@ -1,40 +1,45 @@
 use base64::prelude::*;
 use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, Validation};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use std::{path::Path, sync::LazyLock};
+use std::{collections::HashSet, path::Path, sync::LazyLock};
 
 const ALGO: Algorithm = Algorithm::EdDSA;
-static VALIDATION: LazyLock<Validation> = LazyLock::new(|| Validation::new(ALGO));
+static VALIDATION: LazyLock<Validation> = LazyLock::new(|| {
+    let mut val = Validation::new(ALGO);
+    // 10 seconds leeway
+    val.leeway = 10;
+    // no required fields for performance
+    val.required_spec_claims = HashSet::with_capacity(0);
+    val
+});
 static HEADER: LazyLock<Header> = LazyLock::new(|| Header::new(ALGO));
 
-/// The basic claim for verification.
-pub type Claims = JWTClaims<NoExtension>;
-
-/// Access Token type.
-pub type AccessToken = JWTClaims<AccessExtension>;
-
-/// Refresh Token type.
-pub type RefreshToken = JWTClaims<RefreshExtension>;
-
-#[derive(Serialize, Deserialize, Hash)]
-pub struct NoExtension {}
-
-#[derive(Serialize, Deserialize, Hash)]
-pub struct AccessExtension {}
-
-#[derive(Serialize, Deserialize, Hash)]
-pub struct RefreshExtension {
-    /// The unique identifier of the refresh token,
-    /// for logging out.
-    pub jti: String,
-}
-
+/// General JWtClaims.
 #[derive(Serialize, Deserialize, Hash)]
 pub struct JWTClaims<Extension> {
     pub sub: u64,
     pub exp: u64,
     #[serde(flatten)]
     pub ext: Extension,
+}
+
+/// The basic claim for verification.
+pub type Claims = JWTClaims<NoExtension>;
+#[derive(Serialize, Deserialize, Hash)]
+pub struct NoExtension {}
+
+/// Access Token type.
+pub type AccessToken = JWTClaims<AccessExtension>;
+#[derive(Serialize, Deserialize, Hash)]
+pub struct AccessExtension {}
+
+/// Refresh Token type.
+pub type RefreshToken = JWTClaims<RefreshExtension>;
+#[derive(Serialize, Deserialize, Hash)]
+pub struct RefreshExtension {
+    /// The unique identifier of the refresh token,
+    /// for logging out.
+    pub jti: String,
 }
 
 /// Load a jwt public key from a file.

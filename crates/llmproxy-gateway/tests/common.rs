@@ -45,7 +45,7 @@ pub fn expired_jwt() -> String {
     auth::encode_claims(
         &auth::Claims {
             sub: USERT_ID,
-            exp: jsonwebtoken::get_current_timestamp() - 120,
+            exp: jsonwebtoken::get_current_timestamp() - 30,
             ext: auth::NoExtension {},
         },
         &encoding_key,
