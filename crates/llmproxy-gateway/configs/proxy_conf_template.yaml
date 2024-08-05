@@ -45,7 +45,9 @@ hosts:
         # Default: 5
         user_id_rate_limit_per_sec: 10
         # The authentication requirement for this endpoint.
-        # Can be `null`, `'header'`, or `cookie: <name>`
+        # Can be `null`, header type auth, or cookie type auth.
+        # See the example below for more details.
+        # Default: header.
         auth: null # public endpoint
 
       # Endpoint configuration for a specific path "/api"
