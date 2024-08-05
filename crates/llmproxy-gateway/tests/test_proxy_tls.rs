@@ -184,6 +184,17 @@ async fn test_11_multiple_or_alter_hosts() {
 }
 
 #[tokio::test]
+async fn test_12_malformed_jwt() {
+    let response = CLIENT
+        .request(Method::GET, URL_API)
+        .header(AUTHORIZATION, mal_formed_jwt())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
 async fn test_99_http_request_invalid() {
     let result = CLIENT
         .request(Method::GET, "http://example.com:8080")

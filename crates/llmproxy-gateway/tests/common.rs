@@ -52,3 +52,13 @@ pub fn expired_jwt() -> String {
     )
     .unwrap()
 }
+
+#[derive(serde::Serialize)]
+struct NoExpClaim {
+    sub: u64,
+}
+
+pub fn mal_formed_jwt() -> String {
+    let encoding_key = auth::load_encoding_key(ENCODING_KEY).unwrap();
+    auth::encode_claims(&NoExpClaim { sub: USERT_ID }, &encoding_key).unwrap()
+}

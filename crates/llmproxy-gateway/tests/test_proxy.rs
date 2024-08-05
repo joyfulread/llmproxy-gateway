@@ -182,3 +182,14 @@ async fn test_11_multiple_or_alter_hosts() {
     request_assert_code(Method::GET, URL_ALT, StatusCode::OK).await;
     request_assert_code_auth(Method::GET, URL_API_ALT, StatusCode::OK).await;
 }
+
+#[tokio::test]
+async fn test_12_malformed_jwt() {
+    let response = CLIENT
+        .request(Method::GET, URL_API)
+        .header(AUTHORIZATION, mal_formed_jwt())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
