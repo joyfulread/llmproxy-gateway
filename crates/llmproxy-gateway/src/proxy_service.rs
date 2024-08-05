@@ -1,13 +1,14 @@
 use crate::{
     defaults::{DEFAULT_HEALTH_CHECK_FREQ, HEALTHCHECK_HOST, ROBIN_ROUND_MAX_ITER},
     proxy_config_file::{
-        BackEndGroup, EndpointConfig, EndpointPath, EndpointsConfig, Host, ListenConfig,
-        ProxyConfigFile,
+        AuthMethod, BackEndGroup, EndpointConfig, EndpointPath, EndpointsConfig, Host,
+        ListenConfig, ProxyConfigFile,
     },
     RequestCtx,
 };
+use cookie::Cookie;
 use http::{
-    header::{AUTHORIZATION, HOST},
+    header::{AUTHORIZATION, COOKIE, HOST},
     Method, StatusCode, Uri,
 };
 use jsonwebtoken::DecodingKey;
@@ -98,16 +99,34 @@ impl Hosts {
         }
 
         // Authentication required
-        if let IsPublic::Private(user_id_rate_limiter) = &endpoint.is_public {
-            let Some(token) = session
-                .get_header(AUTHORIZATION)
-                .and_then(|value| value.to_str().ok())
-            else {
+        if let AuthSettings::Private { rate, auth } = &endpoint.auth {
+            let Some(token) = (match auth {
+                AuthMethod::Cookie { name } => session
+                    .get_header(COOKIE)
+                    .and_then(|value| value.to_str().ok())
+                    .and_then(|value| {
+                        Cookie::split_parse(value).find_map(|cookie| {
+                            if cookie.as_ref().is_ok_and(|cookie| cookie.name() == name) {
+                                cookie.ok().as_ref().and_then(Cookie::value_raw)
+                            } else {
+                                None
+                            }
+                        })
+                    }),
+                AuthMethod::Header => session
+                    .get_header(AUTHORIZATION)
+                    .and_then(|value| value.to_str().ok()),
+            }) else {
                 // no authorization header
                 return Self::reject(StatusCode::UNAUTHORIZED, session, ctx).await;
             };
 
-            let Some(jwt_public_key) = &endpoints.jwt_public_key else {
+            // prioritize endpoint key
+            let Some(jwt_public_key) = endpoint
+                .jwt_public_key
+                .as_ref()
+                .or(endpoints.jwt_public_key.as_ref())
+            else {
                 // JWT private key missing, this should never happen
                 return Err(Error::create(
                     ErrorType::InternalError,
@@ -124,7 +143,7 @@ impl Hosts {
                 return Self::reject(StatusCode::UNAUTHORIZED, session, ctx).await;
             };
 
-            if let Some(rate_limiter) = user_id_rate_limiter {
+            if let Some(rate_limiter) = rate {
                 if !rate_limiter.should_allow(&claims.sub) {
                     // Rate limit exceeded
                     return Self::reject(StatusCode::SERVICE_UNAVAILABLE, session, ctx).await;
@@ -210,7 +229,7 @@ pub struct EndPoints {
     pub endpoints: Vec<(String, EndPoint)>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct EndPoint {
     /// the endpoint path to look up
     pub endpoint_path: String,
@@ -219,13 +238,17 @@ pub struct EndPoint {
     pub load_balancer: OptionLoadBalancer,
     pub ip_rate_limiter: Option<Arc<RateLimiter>>,
     pub methods_allowed: Option<Vec<Method>>,
-    pub is_public: IsPublic,
+    pub auth: AuthSettings,
+    /// override host jwt public key
+    pub jwt_public_key: Option<DecodingKey>,
 }
 
 #[derive(Debug, Clone)]
-pub enum IsPublic {
-    /// the rate limiter by user id
-    Private(Option<Arc<RateLimiter>>),
+pub enum AuthSettings {
+    Private {
+        rate: Option<Arc<RateLimiter>>,
+        auth: AuthMethod,
+    },
     Public,
 }
 
@@ -284,7 +307,10 @@ fn create_endpoints(
         )
         .map_err(|e| format!("config error for endpoint `{}`: {}", endpoint_path.0, e))?;
         for alt in endpoint {
-            if matches!(alt.is_public, IsPublic::Private(_)) && jwt_public_key.is_none() {
+            if matches!(alt.auth, AuthSettings::Private { .. })
+                && jwt_public_key.is_none()
+                && alt.jwt_public_key.is_none()
+            {
                 return Err(format!(
                     "endpoint `{}` is private but jwt key is missing",
                     endpoint_path.0
@@ -312,7 +338,7 @@ fn create_endpoint(
     endpoint_path: EndpointPath,
     conf: EndpointConfig,
     load_balancer: OptionLoadBalancer,
-) -> Result<Vec<EndPoint>, &'static str> {
+) -> Result<Vec<EndPoint>, String> {
     let ip_rate_limiter = create_rate_limiter(conf.ip_rate_limit_per_sec)?;
 
     let methods_allowed = if conf.methods_allowed.is_empty() {
@@ -321,10 +347,17 @@ fn create_endpoint(
         Some(conf.methods_allowed.into_iter().map(|m| m.0).collect())
     };
 
-    let is_public = if conf.is_public {
-        IsPublic::Public
-    } else {
-        IsPublic::Private(create_rate_limiter(conf.user_id_rate_limit_per_sec)?)
+    let auth = match conf.auth {
+        None => AuthSettings::Public,
+        Some(auth) => AuthSettings::Private {
+            rate: create_rate_limiter(conf.user_id_rate_limit_per_sec)?,
+            auth,
+        },
+    };
+
+    let jwt_public_key = match conf.jwt_public_key {
+        None => None,
+        Some(path) => Some(auth::load_decoding_key(path)?),
     };
 
     let mut endpoints = Vec::with_capacity(1 + conf.alternative_paths.len());
@@ -333,8 +366,9 @@ fn create_endpoint(
         load_balancer: load_balancer.clone(),
         ip_rate_limiter: ip_rate_limiter.clone(),
         methods_allowed: methods_allowed.clone(),
-        is_public: is_public.clone(),
+        auth: auth.clone(),
         rewrite_to: None,
+        jwt_public_key: jwt_public_key.clone(),
     });
 
     // prepare alternative paths
@@ -345,8 +379,9 @@ fn create_endpoint(
             load_balancer: load_balancer.clone(),
             ip_rate_limiter: ip_rate_limiter.clone(),
             methods_allowed: methods_allowed.clone(),
-            is_public: is_public.clone(),
+            auth: auth.clone(),
             rewrite_to: canonical.clone(),
+            jwt_public_key: jwt_public_key.clone(),
         });
     }
 
@@ -474,6 +509,19 @@ trait VecGet<V> {
 impl<V> VecGet<V> for Vec<(String, V)> {
     fn get(&self, key: &str) -> Option<&V> {
         self.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+    }
+}
+
+impl Debug for EndPoint {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EndPoint")
+            .field("endpoint_path", &self.endpoint_path)
+            .field("load_balancer", &self.load_balancer)
+            .field("ip_rate_limiter", &self.ip_rate_limiter)
+            .field("methods_allowed", &self.methods_allowed)
+            .field("auth", &self.auth)
+            .field("rewrite_to", &self.rewrite_to)
+            .finish()
     }
 }
 

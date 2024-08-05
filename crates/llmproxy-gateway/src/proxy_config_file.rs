@@ -153,8 +153,6 @@ pub struct EndpointsConfig {
     pub alternative_hostnames: Vec<Host>,
 }
 
-// serde_with::rust::sets_duplicate_value_is_error
-
 /// Represents a path for an endpoint in the proxy configuration.
 #[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord, Clone, Debug)]
 #[serde(try_from = "&str")]
@@ -187,6 +185,18 @@ impl TryFrom<&str> for EndpointPath {
     }
 }
 
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+#[serde(tag = "type")]
+pub enum AuthMethod {
+    /// Authentication by cookie.
+    #[serde(rename = "cookie")]
+    Cookie { name: String },
+    /// By `AUTHENTICATION` header.
+    #[serde(rename = "header")]
+    Header,
+}
+
 /// Configuration for individual endpoint, including load balancing and rate limits.
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
@@ -213,13 +223,13 @@ pub struct EndpointConfig {
     #[serde(default = "default_rate_limit")]
     pub user_id_rate_limit_per_sec: Option<isize>,
     /// Whether the endpoint is public and does not require authentication.
-    /// Default: false.
-    #[serde(default = "default_is_public")]
-    pub is_public: bool,
-}
-
-fn default_weight() -> Option<usize> {
-    Some(1)
+    /// Default: Some(AuthMethod::AuthHeader).
+    #[serde(default = "default_auth")]
+    pub auth: Option<AuthMethod>,
+    /// Override the host level jwt public key.
+    /// Default: None.
+    #[serde(default)]
+    pub jwt_public_key: Option<PathBuf>,
 }
 
 #[derive(Deserialize, Debug)]
@@ -259,12 +269,16 @@ impl TryFrom<&str> for Method {
     }
 }
 
+fn default_weight() -> Option<usize> {
+    Some(1)
+}
+
 fn default_rate_limit() -> Option<isize> {
     DEFAULT_RATE_LIMIT
 }
 
-fn default_is_public() -> bool {
-    false
+fn default_auth() -> Option<AuthMethod> {
+    Some(AuthMethod::Header)
 }
 
 #[cfg(test)]

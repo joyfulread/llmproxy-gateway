@@ -1,10 +1,15 @@
 mod common;
 use common::*;
-use http::{header::AUTHORIZATION, Method, StatusCode};
+use cookie::time;
+use http::{
+    header::{AUTHORIZATION, COOKIE},
+    Method, StatusCode,
+};
 use std::time::Duration;
 
 const URL: &str = "http://example.com:8080";
 const URL_API: &str = "http://example.com:8080/api";
+const URL_REFRESH: &str = "http://example.com:8080/refresh";
 const URL_ALT: &str = "http://www.example.com:8080";
 const URL_API_ALT: &str = "http://www.example.com:8080/api";
 const ROOT_IP_RATE_LIMIT: usize = 20;
@@ -192,4 +197,32 @@ async fn test_12_malformed_jwt() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn test_13_cookie_auth() {
+    let refresh_cookie = cookie::CookieBuilder::new("refresh_token", gen_refresh_token())
+        .expires(time::OffsetDateTime::now_utc().saturating_add(time::Duration::days(30)))
+        .domain(".example.com")
+        .path("/refresh")
+        .secure(true)
+        .http_only(true)
+        .same_site(cookie::SameSite::Strict)
+        .build();
+    let response = CLIENT
+        .request(Method::POST, URL_REFRESH)
+        .header(COOKIE, refresh_cookie.to_string())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let auth = response
+        .headers()
+        .get(AUTHORIZATION)
+        .unwrap()
+        .to_str()
+        .unwrap();
+    let access_token = auth::decode_payload::<auth::RefreshToken>(auth).unwrap();
+    assert_eq!(access_token.sub, 666);
+    assert_eq!(access_token.ext.jti, "refresh-token-id");
 }

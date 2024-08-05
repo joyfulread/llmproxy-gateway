@@ -5,7 +5,7 @@ use std::{fs, path::Path};
 fn parse_valid_configuration() {
     let config_path = Path::new("configs/proxy_conf_template.yaml");
     let result = ProxyService::load(config_path);
-    assert!(result.is_ok());
+    result.unwrap();
 }
 
 #[test]
@@ -628,6 +628,29 @@ listen:
 "#;
     let result = load_invalid_config("invalid_field_temp.yaml", yaml);
     assert!(result.is_err());
-    println!("{:?}", result);
+    assert!(result.unwrap_err().contains("unknown field"));
+}
+
+#[test]
+fn allow_no_host_jwt_public_key() {
+    let yaml = r#"
+version: 1
+invalid_field: 2
+hosts:
+  example.com:
+    endpoints:
+      "/":
+        jwt_public_key: "../../keys/eddsa_mock_public.pem"
+        backend: "example_backend1"
+        methods_allowed: ["GET"]
+backends:
+  example_backend1:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("invalid_field_temp.yaml", yaml);
+    assert!(result.is_err());
     assert!(result.unwrap_err().contains("unknown field"));
 }

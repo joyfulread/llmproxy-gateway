@@ -1,7 +1,7 @@
 use actix_web::{
     get,
     http::header::{HeaderValue, AUTHORIZATION},
-    route, web, App, HttpRequest, HttpResponse, HttpServer,
+    post, route, web, App, HttpRequest, HttpResponse, HttpServer,
 };
 use gateway::SocketAddrConfig;
 use std::{
@@ -41,6 +41,7 @@ async fn main() -> std::io::Result<()> {
             .app_data(web::Data::new(AppState::default()))
             .service(root)
             .service(api)
+            .service(refresh)
             .service(health)
     })
     .workers(1);
@@ -90,6 +91,24 @@ async fn root(state: web::Data<AppState>) -> HttpResponse {
 )]
 async fn api(state: web::Data<AppState>, req: HttpRequest) -> HttpResponse {
     let mut response = HttpResponse::Ok().body(state.inc().to_string());
+
+    if let Some(auth) = req
+        .headers()
+        .get(AUTHORIZATION)
+        .and_then(|header| header.to_str().ok())
+    {
+        response
+            .headers_mut()
+            .insert(AUTHORIZATION, HeaderValue::from_str(auth).unwrap());
+    } else {
+        response.headers_mut().remove(AUTHORIZATION);
+    }
+    response
+}
+
+#[post("/refresh")]
+async fn refresh(req: HttpRequest) -> HttpResponse {
+    let mut response = HttpResponse::Ok().body("");
 
     if let Some(auth) = req
         .headers()

@@ -10,7 +10,7 @@ hosts:
         backend: "example_root_backend"
         methods_allowed: ["GET", "POST"]
         ip_rate_limit_per_sec: 20
-        is_public: true
+        auth: null
 
       "/api":
         backend: "example_api_backend"
@@ -18,7 +18,16 @@ hosts:
         alternative_paths: ["/api/"]
         ip_rate_limit_per_sec: 30
         user_id_rate_limit_per_sec: 20
-        is_public: false
+        auth:
+          type: "header"
+
+      "/refresh":
+        backend: "example_api_backend"
+        methods_allowed: ["POST"]
+        jwt_public_key: "keys/eddsa_mock-refresh_public.pem"
+        auth:
+          type: "cookie"
+          name: "refresh_token"
 
 backends:
   example_root_backend:
