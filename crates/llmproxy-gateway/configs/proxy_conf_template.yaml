@@ -121,9 +121,10 @@ listen:
 
 # To use TLS, uncomment the following lines
 # listen:
-#   addr: "127.0.0.1:8443"  # Only allow TCP address for TLS
-#   cert_path: "/mock/path/to/cert.pem"   # TLS certificate chain path
-#   key_path: "/mock/path/to/key.pem"     # TLS private key path
+#   addr: "127.0.0.1:8443" # Only allow TCP address for TLS
+#   enable_h2: true # Enable HTTP/2, Default: true.
+#   cert_path: "/mock/path/to/cert.pem" # TLS certificate chain path
+#   key_path: "/mock/path/to/key.pem" # TLS private key path
 
 # prometheus:
 #

@@ -13,11 +13,11 @@ path = "src/main.rs"
 
 [dependencies]
 async-trait = "0.1"
-pingora-http = "0.3.0"
-pingora-limits = "0.3.0"
-pingora-core = "0.3.0"
-pingora-load-balancing = "0.3.0"
-pingora-proxy = "0.3.0"
+pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "53e1810a27de581f6d5a9606198d9ac443f4a63c" }
+pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "53e1810a27de581f6d5a9606198d9ac443f4a63c" }
+pingora-core = { git = "https://github.com/Congyuwang/pingora", rev = "53e1810a27de581f6d5a9606198d9ac443f4a63c" }
+pingora-load-balancing = { git = "https://github.com/Congyuwang/pingora", rev = "53e1810a27de581f6d5a9606198d9ac443f4a63c" }
+pingora-proxy = { git = "https://github.com/Congyuwang/pingora", rev = "53e1810a27de581f6d5a9606198d9ac443f4a63c" }
 prometheus = "0.13"
 log = "0.4"
 serde_yml = "0.0.11"
@@ -36,6 +36,7 @@ criterion = "0.5.1"
 tokio.workspace = true
 reqwest = { version = "0.12", default-features = false, features = [
     "rustls-tls-manual-roots",
+    "http2",
 ] }
 
 [[bench]]

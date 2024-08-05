@@ -9,7 +9,7 @@ use crate::{
 use cookie::Cookie;
 use http::{
     header::{AUTHORIZATION, COOKIE, HOST},
-    Method, StatusCode, Uri,
+    Extensions, Method, StatusCode, Uri,
 };
 use jsonwebtoken::DecodingKey;
 use pingora_core::{
@@ -63,11 +63,18 @@ impl Hosts {
         session: &mut Session,
         ctx: &mut RequestCtx,
     ) -> Result<bool> {
+        // get hosts from h2 / http1.1
         let host_uri = session
             .get_header(HOST)
             .and_then(|value| value.to_str().ok())
             .and_then(|host_uri| Uri::from_str(host_uri).ok());
-        let Some(host) = host_uri.as_ref().and_then(|host_uri| host_uri.host()) else {
+        let option_host = if session.is_http2() {
+            session.req_header().uri.host()
+        } else {
+            host_uri.as_ref().and_then(|host_uri| host_uri.host())
+        };
+
+        let Some(host) = option_host else {
             // HOST missing
             return Self::reject(StatusCode::BAD_REQUEST, session, ctx).await;
         };
@@ -401,6 +408,7 @@ fn create_backend(
                 // the unwrap is safe because we checked the length above
                 addr: backend.up_streams.pop().unwrap().addr.0,
                 weight: 1,
+                ext: Extensions::new(),
             }),
             None,
         )),
@@ -413,6 +421,7 @@ fn create_backend(
                     .map(|up| Backend {
                         addr: up.addr.0,
                         weight: up.weight.unwrap_or(1),
+                        ext: Extensions::new(),
                     })
                     .collect(),
             );
@@ -477,6 +486,7 @@ impl TryFrom<ListenConfig> for Listen {
             },
             ListenConfig::Tls {
                 addr,
+                enable_h2,
                 cert_path,
                 key_path,
             } => {
@@ -486,11 +496,14 @@ impl TryFrom<ListenConfig> for Listen {
                 let key_path = key_path
                     .to_str()
                     .map_or_else(|| Err("bad key path".to_string()), Ok)?;
-                let tls = TlsSettings::intermediate(cert_path, key_path).map_err(|e| {
+                let mut tls = TlsSettings::intermediate(cert_path, key_path).map_err(|e| {
                     format!(
                         "Error loading tls settings (cert_path: {cert_path}, key_path: {key_path}): {e}"
                     )
                 })?;
+                if enable_h2 {
+                    tls.enable_h2();
+                }
                 let addr = addr.to_string();
                 Listen::Tls { addr, tls }
             }
