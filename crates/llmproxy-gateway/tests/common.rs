@@ -24,16 +24,32 @@ fn client() -> reqwest::Client {
         .unwrap()
 }
 
-const USERT_ID: u64 = 666;
+const USER_ID: u64 = 666;
 const ENCODING_KEY: &str = "../../keys/eddsa_mock_private.pem";
+const ENCODING_KEY_REFRESH: &str = "../../keys/eddsa_mock-refresh_private.pem";
 
 fn gen_jwt() -> String {
     let encoding_key = auth::load_encoding_key(ENCODING_KEY).unwrap();
     auth::encode_claims(
         &auth::Claims {
-            sub: USERT_ID,
+            sub: USER_ID,
             exp: jsonwebtoken::get_current_timestamp() + 60 * 60,
             ext: auth::NoExtension {},
+        },
+        &encoding_key,
+    )
+    .unwrap()
+}
+
+pub fn gen_refresh_token() -> String {
+    let encoding_key = auth::load_encoding_key(ENCODING_KEY_REFRESH).unwrap();
+    auth::encode_claims(
+        &auth::RefreshToken {
+            sub: USER_ID,
+            exp: jsonwebtoken::get_current_timestamp() + 60 * 60,
+            ext: auth::RefreshExtension {
+                jti: "refresh-token-id".into(),
+            },
         },
         &encoding_key,
     )
@@ -44,7 +60,7 @@ pub fn expired_jwt() -> String {
     let encoding_key = auth::load_encoding_key(ENCODING_KEY).unwrap();
     auth::encode_claims(
         &auth::Claims {
-            sub: USERT_ID,
+            sub: USER_ID,
             exp: jsonwebtoken::get_current_timestamp() - 30,
             ext: auth::NoExtension {},
         },
@@ -60,5 +76,5 @@ struct NoExpClaim {
 
 pub fn mal_formed_jwt() -> String {
     let encoding_key = auth::load_encoding_key(ENCODING_KEY).unwrap();
-    auth::encode_claims(&NoExpClaim { sub: USERT_ID }, &encoding_key).unwrap()
+    auth::encode_claims(&NoExpClaim { sub: USER_ID }, &encoding_key).unwrap()
 }

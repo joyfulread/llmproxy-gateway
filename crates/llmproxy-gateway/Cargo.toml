@@ -21,14 +21,15 @@ pingora-proxy = "0.3.0"
 prometheus = "0.13"
 log = "0.4"
 serde_yml = "0.0.11"
+serde_with = "3.9"
 
 auth.workspace = true
 clap.workspace = true
+cookie.workspace = true
 http.workspace = true
 jsonwebtoken.workspace = true
 serde.workspace = true
 env_logger.workspace = true
-serde_with = "3.9"
 
 [dev-dependencies]
 criterion = "0.5.1"

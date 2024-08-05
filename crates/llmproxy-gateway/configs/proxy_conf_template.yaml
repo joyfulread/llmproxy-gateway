@@ -44,10 +44,9 @@ hosts:
         # Required fields: false
         # Default: 5
         user_id_rate_limit_per_sec: 10
-        # Flag indicating whether the endpoint is public and does not require authentication.
-        # Required fields: false
-        # Default: false
-        is_public: true
+        # The authentication requirement for this endpoint.
+        # Can be `null`, `'header'`, or `cookie: <name>`
+        auth: null # public endpoint
 
       # Endpoint configuration for a specific path "/api"
       "/api":
@@ -62,8 +61,26 @@ hosts:
         # Example rate limits
         ip_rate_limit_per_sec: 30
         user_id_rate_limit_per_sec: 20
-        # This endpoint requires authentication
-        is_public: false
+        # The authentication requirement for this endpoint.
+        # Set to null for public endpoints.
+        auth:
+          # can be `"cookie"` or `"header"`
+          type: "header"
+          # needed when `type` is `"cookie"`
+          name: "refresh_token"
+
+      "/refresh":
+        backend: "example_api_backend"
+        methods_allowed: ["POST"]
+        # override the jwt public key for this endpoint
+        jwt_public_key: "../../keys/eddsa_mock-refresh_public.pem"
+        auth:
+          # Cookie jwt authentication.
+          # After the jwt is verified, the payload will be extracted
+          # and inserted into auth header `Authorization` (base64 encoded json).
+          type: "cookie"
+          # needed when `type` is `"cookie"`
+          name: "refresh_token"
 
 # backends:
 #

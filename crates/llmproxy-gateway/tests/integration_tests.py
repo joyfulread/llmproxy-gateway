@@ -33,6 +33,7 @@ def test_tls():
 def main():
     gen_certs("example.com", "certs")
     gen_key("mock", "keys")
+    gen_key("mock-refresh", "keys")
     cargo_build_release()
     run_tests("test_proxy_config")
     test_no_tls()
