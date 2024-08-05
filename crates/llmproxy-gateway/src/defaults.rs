@@ -1,3 +1,4 @@
+use crate::proxy_config_file::AuthMethod;
 use pingora_core::{
     protocols::{TcpKeepalive, ALPN},
     upstreams::peer::PeerOptions,
@@ -16,10 +17,41 @@ pub const DEFAULT_HEALTH_CHECK_FREQ: Option<Duration> = Some(Duration::from_secs
 /// Robin round parameter.
 pub const ROBIN_ROUND_MAX_ITER: usize = 64;
 
+/// whether enable h2.
+pub fn default_enable_h2() -> bool {
+    true
+}
+
+/// Default load balancing weight.
+pub fn default_load_balancing_weight() -> Option<usize> {
+    Some(1)
+}
+
+/// Default endpoint rate limit.
+pub fn default_rate_limit() -> Option<isize> {
+    DEFAULT_RATE_LIMIT
+}
+
+/// Default authentication method.
+pub fn default_auth() -> Option<AuthMethod> {
+    Some(AuthMethod::Header)
+}
+
 /// Default upstream tcp stream PeerOptions.
 pub fn peer_options() -> PeerOptions {
     let mut peer_options = PeerOptions::new();
-    peer_options.alpn = ALPN::H1;
+    peer_options.alpn = ALPN::H2H1;
+    peer_options.connection_timeout = Some(Duration::from_secs(10));
+    peer_options.total_connection_timeout = Some(Duration::from_secs(30));
+    peer_options.read_timeout = Some(Duration::from_secs(5));
+    peer_options.write_timeout = Some(Duration::from_secs(5));
+    peer_options.verify_cert = true;
+    peer_options.verify_hostname = true;
+    peer_options.h2_ping_interval = Some(Duration::from_secs(60));
+    peer_options.max_h2_streams = 100;
+    peer_options.idle_timeout = Some(Duration::from_secs(60));
+    peer_options.second_keyshare = true;
+    peer_options.tcp_recv_buf = Some(65536);
     peer_options.tcp_keepalive = Some(TcpKeepalive {
         idle: Duration::from_secs(2 * 60 * 60), // 2 hours
         interval: Duration::from_secs(60),      // 1 minute

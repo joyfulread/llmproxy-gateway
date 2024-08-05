@@ -14,7 +14,7 @@ def kill_mock_servers():
 
 def test_no_tls():
     launch_mock_servers()
-    run_gateway(PINGORA_CONFIG, BASIC_CONFIG)
+    run_gateway(PINGORA_CONFIG, BASIC_CONFIG, log_level="info")
     time.sleep(1)
     run_tests("test_proxy")
     kill_processes([BASIC_CONFIG])
@@ -23,7 +23,7 @@ def test_no_tls():
 
 def test_tls():
     launch_mock_servers()
-    run_gateway(PINGORA_CONFIG, TLS_CONFIG)
+    run_gateway(PINGORA_CONFIG, TLS_CONFIG, log_level="info")
     time.sleep(1)
     run_tests("test_proxy_tls")
     kill_processes([TLS_CONFIG])

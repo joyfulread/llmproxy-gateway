@@ -47,7 +47,7 @@ async fn main() -> std::io::Result<()> {
     .workers(1);
 
     match addr.0 {
-        gateway::SocketAddr::Inet(addr) => server.bind(addr)?.run().await,
+        gateway::SocketAddr::Inet(addr) => server.bind_auto_h2c(addr)?.run().await,
         gateway::SocketAddr::Unix(addr) => {
             let sock_addr = addr.as_pathname().map_or_else(
                 || {

@@ -1,6 +1,6 @@
 import subprocess
 import atexit
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 GATEWAY_BIN = "target/release/llmproxy-gateway"
 MOCK_SERVER_BIN = "target/release/mock-server"
@@ -69,16 +69,18 @@ def run_mock_server(listen: str):
 
 def run_gateway(
     pingora_config_path: str,
-    proxy_config_path: str
+    proxy_config_path: str,
+    log_level: Optional[str] = None
 ):
     """proxy_config_path as key"""
+    env = None if log_level == None else {"RUST_LOG": log_level}
     PROCESSES[proxy_config_path] = subprocess.Popen([
         GATEWAY_BIN,
         "-c",
         pingora_config_path,
         "-p",
         proxy_config_path
-    ])
+    ], env = env)
 
 
 def run_tests(test_name: str):

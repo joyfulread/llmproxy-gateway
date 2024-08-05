@@ -1,4 +1,4 @@
-use crate::defaults::DEFAULT_RATE_LIMIT;
+use crate::defaults::*;
 use http::{uri::Scheme, Uri};
 use pingora_core::protocols::l4::socket::SocketAddr;
 use serde::Deserialize;
@@ -54,7 +54,7 @@ pub struct BackEndGroup {
 #[serde(deny_unknown_fields)]
 pub struct UpStream {
     pub addr: SocketAddrConfig,
-    #[serde(default = "default_weight")]
+    #[serde(default = "default_load_balancing_weight")]
     pub weight: Option<usize>,
 }
 
@@ -65,6 +65,9 @@ pub enum ListenConfig {
     Tls {
         /// Tcp address for tls.
         addr: std::net::SocketAddr,
+        /// Whether to enable http2.
+        #[serde(default = "default_enable_h2")]
+        enable_h2: bool,
         /// Tls certificate chain path.
         cert_path: PathBuf,
         /// Tls private key path.
@@ -267,18 +270,6 @@ impl TryFrom<&str> for Method {
         let inner = http::Method::from_str(value).map_err(|_| "invalid method")?;
         Ok(Method(inner))
     }
-}
-
-fn default_weight() -> Option<usize> {
-    Some(1)
-}
-
-fn default_rate_limit() -> Option<isize> {
-    DEFAULT_RATE_LIMIT
-}
-
-fn default_auth() -> Option<AuthMethod> {
-    Some(AuthMethod::Header)
 }
 
 #[cfg(test)]

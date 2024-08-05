@@ -153,9 +153,15 @@ impl ProxyHttp for GateWay {
             } else {
                 GATEWAY_REQUESTS_PUBLIC.inc();
             }
+            let protocal = if session.is_http2() {
+                "HTTP/2"
+            } else {
+                "HTTP/1.x"
+            };
             // log accepted requests
             log::info!(
-                "{} response code: {}",
+                "{} {} response code: {}",
+                protocal,
                 self.request_summary(session, ctx),
                 response_code.as_u16()
             );
