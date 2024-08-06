@@ -1,23 +1,19 @@
-use crate::OPTS;
+use crate::CONF;
 use cookie::time;
 use jsonwebtoken::{get_current_timestamp, EncodingKey};
 use std::sync::LazyLock;
 
 pub static TOKEN_COOKIE_DOMAIN: LazyLock<String> =
-    LazyLock::new(|| OPTS.auth_server_domain.domain().unwrap().to_string());
+    LazyLock::new(|| CONF.auth_server_domain.domain().unwrap().to_string());
 pub static DELETE_COOKIE_REFRESH_TOKEN: LazyLock<String> =
     LazyLock::new(|| delete_cookie_refresh_token(&TOKEN_COOKIE_DOMAIN).to_string());
-
-/// refresh token valid for 30 days.
-const REFRESH_TOKEN_VALID_FOR_DAYS: time::Duration = time::Duration::days(30);
-pub const REFRESH_TOKEN_VALID_FOR: u64 = 30 * 24 * 60 * 60;
-/// access token valid for 15 mins.
-const ACCESS_TOKEN_VALID_FOR: u64 = 15 * 60;
+static REFRESH_TOKEN_VALID_FOR: LazyLock<time::Duration> =
+    LazyLock::new(|| time::Duration::seconds(CONF.refresh_token_valid_for_secs as i64));
 
 pub fn new_access_token(access_private_key: &EncodingKey, sub: u64) -> Result<String, String> {
     let claims = auth::AccessToken {
         sub,
-        exp: get_current_timestamp() + ACCESS_TOKEN_VALID_FOR,
+        exp: get_current_timestamp() + CONF.access_token_valid_for_secs,
         ext: auth::AccessExtension {},
     };
     auth::encode_claims(&claims, access_private_key).map_err(|e| e.to_string())
@@ -30,7 +26,7 @@ pub fn new_refresh_token(
 ) -> Result<String, String> {
     let claims = auth::RefreshToken {
         sub,
-        exp: get_current_timestamp() + REFRESH_TOKEN_VALID_FOR,
+        exp: get_current_timestamp() + CONF.refresh_token_valid_for_secs,
         ext: auth::RefreshExtension { jti },
     };
     auth::encode_claims(&claims, refresh_private_key).map_err(|e| e.to_string())
@@ -38,7 +34,7 @@ pub fn new_refresh_token(
 
 pub fn set_cookie_refresh_token<'a>(refresh_token: &'a str, domain: &'a str) -> cookie::Cookie<'a> {
     cookie::CookieBuilder::new(auth::REFRESH_TOKEN_NAME, refresh_token)
-        .expires(time::OffsetDateTime::now_utc().saturating_add(REFRESH_TOKEN_VALID_FOR_DAYS))
+        .expires(time::OffsetDateTime::now_utc().saturating_add(*REFRESH_TOKEN_VALID_FOR))
         .same_site(cookie::SameSite::Strict)
         .http_only(true)
         .path("/refresh")

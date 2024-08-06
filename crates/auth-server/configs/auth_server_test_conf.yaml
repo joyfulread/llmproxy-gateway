@@ -1,0 +1,10 @@
+bind: "unix:/tmp/auth-server.socks"
+access_private_key: "keys/eddsa_mock_private.pem"
+refresh_private_key: "keys/eddsa_mock-refresh_private.pem"
+auth_server_domain: "https://auth.example.com"
+signup_api: "http://localhost:8001/signup"
+signin_api: "http://localhost:8001/signin"
+redis: "redis://127.0.0.1:6666"
+access_token_valid_for_secs: 10
+refresh_token_valid_for_secs: 60
+workers: 2

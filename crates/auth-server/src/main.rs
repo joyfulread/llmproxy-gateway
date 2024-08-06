@@ -8,21 +8,25 @@ use actix_web::{web, App, HttpServer};
 use app::{health, refresh, signin, signout, signup, AuthApp};
 use clap::Parser as _;
 use keystore::KeyStore;
-use opts::Opts;
+use opts::{Config, Opts};
 use rand::{rngs::StdRng, SeedableRng};
 use std::sync::{LazyLock, Mutex};
 
-pub static OPTS: LazyLock<Opts> = LazyLock::new(Opts::parse);
+pub static CONF: LazyLock<Config> = LazyLock::new(|| {
+    let opts = Opts::parse();
+    let conf_file = std::fs::read(opts.config_file).unwrap();
+    serde_yml::from_slice(&conf_file).unwrap()
+});
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
     env_logger::init();
 
-    let access_private_key = auth::load_encoding_key(&OPTS.access_private_key)
+    let access_private_key = auth::load_encoding_key(&CONF.access_private_key)
         .expect("Failed to load access private key");
-    let refresh_private_key = auth::load_encoding_key(&OPTS.refresh_private_key)
+    let refresh_private_key = auth::load_encoding_key(&CONF.refresh_private_key)
         .expect("Failed to load refresh private key");
-    let key_store = KeyStore::new(&OPTS.redis)
+    let key_store = KeyStore::new(&CONF.redis)
         .await
         .expect("Failed to connect to Redis");
     let client = reqwest::ClientBuilder::new()
@@ -33,8 +37,8 @@ async fn main() -> std::io::Result<()> {
         access_private_key,
         refresh_private_key,
         key_store,
-        signup_api: OPTS.signup_api.clone(),
-        signin_api: OPTS.signin_api.clone(),
+        signup_api: CONF.signup_api.clone(),
+        signin_api: CONF.signin_api.clone(),
         client,
         rng: Mutex::new(StdRng::from_entropy()),
     });
@@ -48,9 +52,9 @@ async fn main() -> std::io::Result<()> {
             .service(signup)
             .service(health)
     })
-    .workers(OPTS.workers);
+    .workers(CONF.workers);
 
-    match &OPTS.bind_address {
+    match &CONF.bind.0 {
         gateway::SocketAddr::Inet(addr) => server.bind_auto_h2c(addr)?.run().await,
         gateway::SocketAddr::Unix(addr) => {
             let uds_path = addr.as_pathname().map_or_else(
