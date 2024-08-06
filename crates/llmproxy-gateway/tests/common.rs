@@ -40,7 +40,7 @@ fn gen_jwt() -> String {
         &encoding_key,
     )
     .unwrap();
-    format!("Bearer {}", jwt)
+    format!("bearer {}", jwt)
 }
 
 fn gen_refresh_token() -> String {
