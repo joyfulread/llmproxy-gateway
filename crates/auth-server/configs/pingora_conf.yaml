@@ -1,0 +1,39 @@
+# Example YAML configuration for pingora server
+
+# Version of the configuration
+# This should be incremented whenever the configuration schema changes
+version: 1
+
+# Enable or disable daemon mode
+# When true, the server runs in the background
+daemon: false
+
+# Path to the error log file
+# If not specified, the errors will be logged to StdErr
+error_log: "/var/log/pingora_error.log"
+
+# Path to the PID file for the server
+# This file will be created when running in the background
+pid_file: "/var/run/pingora.pid"
+
+# Path to the upgrade socket for zero downtime restarts
+upgrade_sock: "/tmp/pingora_upgrade.sock"
+
+# Number of threads each service should use
+# This impacts the number of concurrent requests the server can handle
+threads: 4
+
+# Allow work stealing between threads of the same service
+# Setting this to false may improve performance in some workloads
+work_stealing: true
+
+# Grace period in seconds before starting the final step of graceful shutdown
+# This allows existing connections to finish before shutdown
+grace_period_seconds: 10
+
+# Timeout in seconds for the final step of graceful shutdown
+# After this time, the server will forcefully shut down
+graceful_shutdown_timeout_seconds: 5
+
+# Keepalive pool size for client connections to upstream services
+upstream_keepalive_pool_size: 128

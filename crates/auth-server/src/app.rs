@@ -1,5 +1,5 @@
 use actix_web::{
-    delete,
+    delete, get,
     http::{
         header::{AUTHORIZATION, SET_COOKIE},
         StatusCode,
@@ -14,7 +14,7 @@ use reqwest::{Client, Url};
 use std::sync::Mutex;
 
 use crate::{
-    accounts::{check_signin, check_signup, AccountBody, AccountBodyOwned},
+    accounts::{check_signin, check_signup, AccountBody},
     keystore::KeyStore,
     tokens::{
         new_access_token, new_refresh_token, set_cookie_refresh_token, DELETE_COOKIE_REFRESH_TOKEN,
@@ -67,14 +67,15 @@ impl AuthApp {
         }
     }
 
-    async fn check_signup(
-        &self,
-        account_info: &AccountBodyOwned,
-    ) -> Result<u64, (StatusCode, String)> {
-        check_signup(&self.client, &self.signup_api, account_info).await
+    async fn check_signup(&self, credentials: &Credentials) -> Result<u64, (StatusCode, String)> {
+        let account_body = AccountBody {
+            email: &credentials.user_id,
+            password: &credentials.password,
+        };
+        check_signup(&self.client, &self.signup_api, &account_body).await
     }
 
-    async fn check_signin_credentials(&self, credentials: &Credentials) -> Result<u64, StatusCode> {
+    async fn check_signin(&self, credentials: &Credentials) -> Result<u64, StatusCode> {
         let account_body = AccountBody {
             email: &credentials.user_id,
             password: &credentials.password,
@@ -84,11 +85,18 @@ impl AuthApp {
 }
 
 #[post("/signup")]
-pub async fn signup(
-    secrets: web::Data<AuthApp>,
-    account_info: web::Json<AccountBodyOwned>,
-) -> impl Responder {
-    let sub = match secrets.check_signup(&account_info).await {
+pub async fn signup(secrets: web::Data<AuthApp>, req: HttpRequest) -> impl Responder {
+    let auth_header = req
+        .headers()
+        .get(AUTHORIZATION)
+        .and_then(|value| value.to_str().ok());
+
+    let Some(credentials) = auth_header.and_then(|value| Credentials::from_header(value).ok())
+    else {
+        return HttpResponse::Unauthorized().body("");
+    };
+
+    let sub = match secrets.check_signup(&credentials).await {
         Ok(sub) => sub,
         Err((status, body)) => return HttpResponseBuilder::new(status).body(body),
     };
@@ -120,7 +128,7 @@ pub async fn signin(secrets: web::Data<AuthApp>, req: HttpRequest) -> impl Respo
         return HttpResponse::Unauthorized().body("");
     };
 
-    let sub = match secrets.check_signin_credentials(&credentials).await {
+    let sub = match secrets.check_signin(&credentials).await {
         Ok(sub) => sub,
         Err(status) => return HttpResponseBuilder::new(status).body(""),
     };
@@ -196,4 +204,9 @@ pub async fn refresh(secrets: web::Data<AuthApp>, req: HttpRequest) -> impl Resp
     } else {
         HttpResponse::Unauthorized().body("")
     }
+}
+
+#[get("/_health")]
+pub async fn health() -> HttpResponse {
+    HttpResponse::Ok().body("")
 }

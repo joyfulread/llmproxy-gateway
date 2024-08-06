@@ -323,6 +323,11 @@ fn create_endpoints(
                     "endpoint `{}` is private but jwt key is missing",
                     endpoint_path.0
                 ));
+            } else if matches!(alt.auth, AuthSettings::Public) && alt.jwt_public_key.is_some() {
+                return Err(format!(
+                    "endpoint `{}` is public but jwt key is provided",
+                    endpoint_path.0
+                ));
             }
             if endpoints
                 .insert(alt.endpoint_path.clone(), alt.clone())

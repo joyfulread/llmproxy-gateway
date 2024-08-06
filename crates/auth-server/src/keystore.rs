@@ -1,4 +1,4 @@
-use crate::{app::JTIBytes, tokens::REFRESH_TOKEN_VALID_FOR};
+use crate::{app::JTIBytes, CONF};
 
 use redis::{aio::MultiplexedConnection, AsyncCommands, RedisError};
 use reqwest::Url;
@@ -30,7 +30,7 @@ impl KeyStore {
         let result: Result<(), RedisError> = self
             .conn
             .clone()
-            .set_ex(jti, b"", REFRESH_TOKEN_VALID_FOR)
+            .set_ex(jti, b"", CONF.refresh_token_valid_for_secs)
             .await;
         match result {
             Ok(_) => true,

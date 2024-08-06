@@ -1,6 +1,6 @@
 use actix_web::http::StatusCode;
 use reqwest::{Client, Url};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 #[derive(Serialize)]
 pub struct AccountBody<'a> {
@@ -8,26 +8,17 @@ pub struct AccountBody<'a> {
     pub password: &'a str,
 }
 
-#[derive(Serialize, Deserialize)]
-pub struct AccountBodyOwned {
-    pub email: String,
-    pub password: String,
-}
-
-pub async fn check_signup(
+pub async fn check_signup<'a>(
     client: &Client,
     signup_api: &Url,
-    account_info: &AccountBodyOwned,
+    account_body: &AccountBody<'a>,
 ) -> Result<u64, (StatusCode, String)> {
-    let body = match serde_json::to_string(account_info) {
-        Ok(body) => body,
-        Err(e) => {
-            log::error!("error serializing AccountBody (should NEVER happen): {}", e);
-            return Err((StatusCode::INTERNAL_SERVER_ERROR, "".into()));
-        }
-    };
-
-    let response = match client.post(signup_api.clone()).body(body).send().await {
+    let response = match client
+        .post(signup_api.clone())
+        .json(account_body)
+        .send()
+        .await
+    {
         Ok(rsp) => rsp,
         Err(e) => {
             log::warn!("signup api request error: {}", e);
@@ -65,15 +56,12 @@ pub async fn check_signin<'a>(
     signin_api: &Url,
     account_info: &AccountBody<'a>,
 ) -> Result<u64, StatusCode> {
-    let body = match serde_json::to_string(account_info) {
-        Ok(body) => body,
-        Err(e) => {
-            log::error!("error serializing AccountBody (should NEVER happen): {}", e);
-            return Err(StatusCode::INTERNAL_SERVER_ERROR);
-        }
-    };
-
-    let response = match client.post(signin_api.clone()).body(body).send().await {
+    let response = match client
+        .post(signin_api.clone())
+        .json(account_info)
+        .send()
+        .await
+    {
         Ok(rsp) => rsp,
         Err(e) => {
             log::warn!("signin api request error: {}", e);

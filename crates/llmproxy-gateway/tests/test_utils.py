@@ -1,6 +1,7 @@
 import subprocess
 import atexit
 from typing import Dict, List, Optional
+import os
 
 GATEWAY_BIN = "target/release/llmproxy-gateway"
 MOCK_SERVER_BIN = "target/release/mock-server"
@@ -34,6 +35,9 @@ API_BACKEND_ADDR = "127.0.0.1:8002"
 
 
 def gen_certs(domain: str, dir: str):
+    # skip if dir exists
+    if os.path.exists(dir):
+        return
     subprocess.Popen([
         "./scripts/gen_certs.sh",
         domain,

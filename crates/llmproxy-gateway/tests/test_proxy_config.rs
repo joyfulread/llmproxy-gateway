@@ -632,6 +632,55 @@ listen:
 }
 
 #[test]
+fn invalid_method() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+    endpoints:
+      "/":
+        backend: "example_backend1"
+        methods_allowed: ["GET, POST"]
+backends:
+  example_backend1:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("invalid_method_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("invalid method"));
+}
+
+#[test]
+fn invalid_jwt_for_public() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    endpoints:
+      "/":
+        backend: "example_backend1"
+        methods_allowed: ["GET", "POST"]
+        jwt_public_key: "../../keys/eddsa_mock_public.pem"
+        auth: null
+backends:
+  example_backend1:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
+"#;
+    let result = load_invalid_config("invalid_jwt_for_public_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result
+        .unwrap_err()
+        .contains("public but jwt key is provided"));
+}
+
+#[test]
 fn allow_no_host_jwt_public_key() {
     let yaml = r#"
 version: 1

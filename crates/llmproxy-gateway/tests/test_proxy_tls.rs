@@ -7,11 +7,11 @@ use http::{
 };
 use std::time::Duration;
 
-const URL: &str = "https://example.com:8080";
-const URL_API: &str = "https://example.com:8080/api";
-const URL_REFRESH: &str = "https://example.com:8080/refresh";
-const URL_ALT: &str = "https://www.example.com:8080";
-const URL_API_ALT: &str = "https://www.example.com:8080/api";
+const URL: &str = "https://example.com:8443";
+const URL_API: &str = "https://example.com:8443/api";
+const URL_REFRESH: &str = "https://example.com:8443/refresh";
+const URL_ALT: &str = "https://www.example.com:8443";
+const URL_API_ALT: &str = "https://www.example.com:8443/api";
 const ROOT_IP_RATE_LIMIT: usize = 20;
 const API_IP_RATE_LIMIT: usize = 30;
 const API_ID_RATE_LIMIT: usize = 20;
@@ -230,7 +230,7 @@ async fn test_13_cookie_auth() {
 #[tokio::test]
 async fn test_99_http_request_invalid() {
     let result = CLIENT
-        .request(Method::GET, "http://example.com:8080")
+        .request(Method::GET, "http://example.com:8443")
         .send()
         .await;
     assert!(result.is_err())

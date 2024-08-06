@@ -4,14 +4,23 @@ use actix_web::{
     post, route, web, App, HttpRequest, HttpResponse, HttpServer,
 };
 use gateway::SocketAddrConfig;
+use regex::Regex;
+use serde::Deserialize;
 use std::{
+    collections::HashMap,
     env::args,
-    sync::{atomic::AtomicU64, Arc},
+    fmt::Display,
+    sync::{atomic::AtomicU64, LazyLock, Mutex},
 };
 
-#[derive(Default, Clone)]
+static EMAIL_REGEX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$").unwrap());
+
+#[derive(Default)]
 struct AppState {
-    request_count: Arc<AtomicU64>,
+    request_count: AtomicU64,
+    user_count: AtomicU64,
+    mock_accounts: Mutex<HashMap<String, (String, u64)>>,
 }
 
 impl AppState {
@@ -36,9 +45,12 @@ async fn main() -> std::io::Result<()> {
     let addr = SocketAddrConfig::try_from(args[1].as_str())
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
 
-    let server = HttpServer::new(|| {
+    let data = web::Data::new(AppState::default());
+    let server = HttpServer::new(move || {
         App::new()
-            .app_data(web::Data::new(AppState::default()))
+            .app_data(data.clone())
+            .service(signup)
+            .service(signin)
             .service(root)
             .service(api)
             .service(refresh)
@@ -122,6 +134,132 @@ async fn refresh(req: HttpRequest) -> HttpResponse {
         response.headers_mut().remove(AUTHORIZATION);
     }
     response
+}
+
+fn is_valid_email(email: &str) -> bool {
+    // Check if the email matches the regex
+    EMAIL_REGEX.is_match(email)
+}
+
+#[derive(Deserialize)]
+pub struct AccountBodyOwned {
+    pub email: String,
+    pub password: String,
+}
+
+enum PasswordError {
+    InvalidLength,
+    MissingUppercase,
+    MissingLowercase,
+    MissingDigit,
+    MissingSpecial,
+    IllegalCharacter,
+}
+
+impl Display for PasswordError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            PasswordError::InvalidLength => {
+                write!(f, "Password must be between 8 and 64 characters")
+            }
+            PasswordError::MissingUppercase => {
+                write!(f, "Password must contain at least one uppercase letter")
+            }
+            PasswordError::MissingLowercase => {
+                write!(f, "Password must contain at least one lowercase letter")
+            }
+            PasswordError::MissingDigit => write!(f, "Password must contain at least one digit"),
+            PasswordError::MissingSpecial => {
+                write!(f, "Password must contain at least one special character")
+            }
+            PasswordError::IllegalCharacter => write!(f, "Password contains illegal characters"),
+        }
+    }
+}
+
+/// at least one uppercase letter
+/// at least one lowercase letter
+/// at least one digit
+/// at least one special character "!@#$%^&*()-_+=~`[]{}|;:,.<>?"
+/// at most 64 characters
+/// at least 8 characters
+/// no whitespace or other illegal characters
+fn is_valid_pswd(password: &str) -> Result<(), PasswordError> {
+    // length between 8 and 64
+    if password.len() < 8 || password.len() > 64 {
+        return Err(PasswordError::InvalidLength);
+    }
+    const SPECIAL_CHARS: &str = "!@#$%^&*()-_+=~`[]{}|;:,.<>?";
+    let mut has_upper = false;
+    let mut has_lower = false;
+    let mut has_digit = false;
+    let mut has_special = false;
+    for c in password.chars() {
+        if c.is_ascii_uppercase() {
+            has_upper = true;
+        } else if c.is_ascii_lowercase() {
+            has_lower = true;
+        } else if c.is_ascii_digit() {
+            has_digit = true;
+        } else if SPECIAL_CHARS.contains(c) {
+            has_special = true;
+        } else {
+            // invalid character
+            return Err(PasswordError::IllegalCharacter);
+        }
+    }
+    if !has_upper {
+        return Err(PasswordError::MissingUppercase);
+    }
+    if !has_lower {
+        return Err(PasswordError::MissingLowercase);
+    }
+    if !has_digit {
+        return Err(PasswordError::MissingDigit);
+    }
+    if !has_special {
+        return Err(PasswordError::MissingSpecial);
+    }
+    Ok(())
+}
+
+#[post("/signup")]
+async fn signup(state: web::Data<AppState>, account: web::Json<AccountBodyOwned>) -> HttpResponse {
+    let account = account.0;
+    if !is_valid_email(&account.email) {
+        return HttpResponse::UnprocessableEntity().body("invalid email");
+    }
+
+    if let Err(e) = is_valid_pswd(&account.password) {
+        return HttpResponse::UnprocessableEntity().body(format!("invalid password: {e}"));
+    }
+
+    match state.mock_accounts.lock().unwrap().entry(account.email) {
+        std::collections::hash_map::Entry::Occupied(_) => {
+            HttpResponse::UnprocessableEntity().body("account exists")
+        }
+        std::collections::hash_map::Entry::Vacant(slot) => {
+            let user_id = state
+                .user_count
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            slot.insert((account.password, user_id));
+            HttpResponse::Ok().body(user_id.to_string())
+        }
+    }
+}
+
+#[post("/signin")]
+async fn signin(state: web::Data<AppState>, account: web::Json<AccountBodyOwned>) -> HttpResponse {
+    match state.mock_accounts.lock().unwrap().get(&account.email) {
+        Some((password, id)) => {
+            if password == &account.password {
+                HttpResponse::Ok().body(id.to_string())
+            } else {
+                HttpResponse::Unauthorized().body("")
+            }
+        }
+        None => HttpResponse::Unauthorized().body(""),
+    }
 }
 
 #[get("/_health")]
