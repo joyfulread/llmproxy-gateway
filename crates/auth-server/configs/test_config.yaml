@@ -1,0 +1,32 @@
+version: 1
+
+hosts:
+  auth.example.com:
+    endpoints:
+      "/refresh":
+        backend: "auth_backend"
+        methods_allowed: ["POST", "DELETE"]
+        jwt_public_key: "keys/eddsa_mock-refresh_public.pem"
+        auth:
+          type: "cookie"
+          name: "refresh_token"
+      "/signup":
+        backend: "auth_backend"
+        methods_allowed: ["POST"]
+        auth: null
+      "/signin":
+        backend: "auth_backend"
+        methods_allowed: ["POST"]
+        auth: null
+
+backends:
+  auth_backend:
+    up_streams:
+      - addr: "unix:/tmp/auth-server.socks"
+    health_check: "/_health"
+
+listen:
+  addr: "127.0.0.1:8080"
+  enable_h2: true
+  cert_path: "./certs/example.com.crt"
+  key_path: "./certs/example.com.key"

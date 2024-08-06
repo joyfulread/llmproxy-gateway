@@ -20,9 +20,9 @@ pub struct Opts {
     /// Path to the refresh private key.
     #[clap(short, long)]
     pub refresh_private_key: PathBuf,
-    /// cookie domain.
+    /// auth_server_domain.
     #[clap(short, long)]
-    pub token_cookie_domain: Url,
+    pub auth_server_domain: Url,
     /// sign up api Url.
     #[clap(long)]
     pub signup_api: Url,
@@ -32,4 +32,7 @@ pub struct Opts {
     /// redis for k-v store.
     #[clap(long)]
     pub redis: Url,
+    #[clap(long)]
+    #[clap(default_value = "2")]
+    pub workers: usize,
 }

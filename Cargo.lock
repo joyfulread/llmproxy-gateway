@@ -1754,6 +1754,8 @@ dependencies = [
  "actix-web",
  "env_logger",
  "llmproxy-gateway",
+ "regex",
+ "serde",
 ]
 
 [[package]]

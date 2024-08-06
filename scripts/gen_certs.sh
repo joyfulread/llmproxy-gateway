@@ -53,6 +53,7 @@ subjectAltName = @alt_names
 [ alt_names ]
 DNS.1 = $DOMAIN
 DNS.2 = www.$DOMAIN
+DNS.3 = auth.$DOMAIN
 EOL
 
 # Generate domain key and CSR using the config

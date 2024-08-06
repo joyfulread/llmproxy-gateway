@@ -4,15 +4,27 @@ use jsonwebtoken::{get_current_timestamp, EncodingKey};
 use std::sync::LazyLock;
 
 pub static TOKEN_COOKIE_DOMAIN: LazyLock<String> =
-    LazyLock::new(|| OPTS.token_cookie_domain.domain().unwrap().to_string());
+    LazyLock::new(|| OPTS.auth_server_domain.domain().unwrap().to_string());
 pub static DELETE_COOKIE_REFRESH_TOKEN: LazyLock<String> =
     LazyLock::new(|| delete_cookie_refresh_token(&TOKEN_COOKIE_DOMAIN).to_string());
 
 /// refresh token valid for 30 days.
-pub const REFRESH_TOKEN_VALID_FOR: u64 = 30 * 24 * 60 * 60;
 const REFRESH_TOKEN_VALID_FOR_DAYS: time::Duration = time::Duration::days(30);
+pub const REFRESH_TOKEN_VALID_FOR: u64 = const {
+    if cfg!(test) {
+        5
+    } else {
+        30 * 24 * 60 * 60 // 30 days
+    }
+};
 /// access token valid for 15 mins.
-const ACCESS_TOKEN_VALID_FOR: u64 = 15 * 60;
+const ACCESS_TOKEN_VALID_FOR: u64 = const {
+    if cfg!(test) {
+        1
+    } else {
+        15 * 60 // 15 mins
+    }
+};
 
 pub fn new_access_token(access_private_key: &EncodingKey, sub: u64) -> Result<String, String> {
     let claims = auth::AccessToken {

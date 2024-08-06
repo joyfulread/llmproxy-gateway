@@ -5,7 +5,7 @@ pub mod opts;
 pub mod tokens;
 
 use actix_web::{web, App, HttpServer};
-use app::{refresh, signin, signout, signup, AuthApp};
+use app::{health, refresh, signin, signout, signup, AuthApp};
 use clap::Parser as _;
 use keystore::KeyStore;
 use opts::Opts;
@@ -25,7 +25,10 @@ async fn main() -> std::io::Result<()> {
     let key_store = KeyStore::new(&OPTS.redis)
         .await
         .expect("Failed to connect to Redis");
-    let client = reqwest::Client::new();
+    let client = reqwest::ClientBuilder::new()
+        .no_proxy()
+        .build()
+        .expect("Failed to build reqwest client");
     let app_data = web::Data::new(AuthApp {
         access_private_key,
         refresh_private_key,
@@ -43,7 +46,9 @@ async fn main() -> std::io::Result<()> {
             .service(signin)
             .service(signout)
             .service(signup)
-    });
+            .service(health)
+    })
+    .workers(OPTS.workers);
 
     match &OPTS.bind_address {
         gateway::SocketAddr::Inet(addr) => server.bind_auto_h2c(addr)?.run().await,
