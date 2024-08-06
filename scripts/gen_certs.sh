@@ -26,7 +26,7 @@ DOMAIN_CONFIG="$OUTPUT_PATH/$DOMAIN.cnf"
 if [ ! -f "$CA_KEY" ] || [ ! -f "$CA_CERT" ]; then
     echo "Generating CA certs..."
     openssl genpkey -algorithm RSA -out "$CA_KEY" -pkeyopt rsa_keygen_bits:2048
-    openssl req -x509 -new -nodes -key "$CA_KEY" -sha256 -days 1024 -out "$CA_CERT" -subj "/C=US/ST=State/L=City/O=Organization/OU=OrgUnit/CN=example.com"
+    openssl req -x509 -new -nodes -key "$CA_KEY" -sha256 -days 1024 -out "$CA_CERT" -subj "/C=US/ST=State/L=City/O=Organization/OU=OrgUnit/CN=certificate.com"
 else
     echo "Reusing existing CA certs..."
 fi
@@ -52,8 +52,7 @@ subjectAltName = @alt_names
 
 [ alt_names ]
 DNS.1 = $DOMAIN
-DNS.2 = www.$DOMAIN
-DNS.3 = auth.$DOMAIN
+DNS.2 = *.$DOMAIN
 EOL
 
 # Generate domain key and CSR using the config

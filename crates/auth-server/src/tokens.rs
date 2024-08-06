@@ -10,21 +10,9 @@ pub static DELETE_COOKIE_REFRESH_TOKEN: LazyLock<String> =
 
 /// refresh token valid for 30 days.
 const REFRESH_TOKEN_VALID_FOR_DAYS: time::Duration = time::Duration::days(30);
-pub const REFRESH_TOKEN_VALID_FOR: u64 = const {
-    if cfg!(test) {
-        5
-    } else {
-        30 * 24 * 60 * 60 // 30 days
-    }
-};
+pub const REFRESH_TOKEN_VALID_FOR: u64 = 30 * 24 * 60 * 60;
 /// access token valid for 15 mins.
-const ACCESS_TOKEN_VALID_FOR: u64 = const {
-    if cfg!(test) {
-        1
-    } else {
-        15 * 60 // 15 mins
-    }
-};
+const ACCESS_TOKEN_VALID_FOR: u64 = 15 * 60;
 
 pub fn new_access_token(access_private_key: &EncodingKey, sub: u64) -> Result<String, String> {
     let claims = auth::AccessToken {

@@ -44,7 +44,7 @@ backends:
     health_check: "/_health"
 
 listen:
-  addr: "127.0.0.1:8080"
+  addr: "127.0.0.1:8443"
   enable_h2: true
   cert_path: "./certs/example.com.crt"
   key_path: "./certs/example.com.key"
