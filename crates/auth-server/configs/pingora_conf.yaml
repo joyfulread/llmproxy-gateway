@@ -19,14 +19,6 @@ pid_file: "/var/run/pingora.pid"
 # Path to the upgrade socket for zero downtime restarts
 upgrade_sock: "/tmp/pingora_upgrade.sock"
 
-# User to run the server as after daemonization
-# Leave as null to run under the current user
-user: "nobody"
-
-# Group to run the server as after daemonization
-# Leave as null to run under the current group
-group: "nogroup"
-
 # Number of threads each service should use
 # This impacts the number of concurrent requests the server can handle
 threads: 4
