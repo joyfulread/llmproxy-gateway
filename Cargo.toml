@@ -1,19 +1,28 @@
 [workspace]
-members = ["crates/auth", "crates/mock-server", "crates/llmproxy-gateway"]
+members = [
+    "crates/auth",
+    "crates/mock-server",
+    "crates/llmproxy-gateway",
+    "crates/auth-server",
+]
 resolver = "2"
 
 [workspace.dependencies]
 auth = { path = "crates/auth" }
 llmproxy-gateway = { path = "crates/llmproxy-gateway" }
 
-env_logger = "0.11.5"
-jsonwebtoken = "9.3"
-http = "1.1"
-serde = "1.0"
-tokio = { version = "1.39", features = ["full"] }
 actix-web = { version = "4", default-features = false, features = [
     "macros",
     "http2",
 ] }
+base64 = "0.22"
 clap = { version = "4.5", features = ["derive"] }
 cookie = "0.18"
+env_logger = "0.11.5"
+http = "1.1"
+jsonwebtoken = "9.3"
+log = "0.4"
+redis = { version = "0.26.1", features = ["tokio-comp"] }
+serde = "1.0"
+serde_json = "1.0"
+tokio = { version = "1.39", features = ["full"] }

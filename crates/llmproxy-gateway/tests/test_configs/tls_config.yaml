@@ -19,7 +19,7 @@ hosts:
         ip_rate_limit_per_sec: 30
         user_id_rate_limit_per_sec: 20
         auth:
-          type: "header"
+          type: "bearer"
 
       "/refresh":
         backend: "example_api_backend"

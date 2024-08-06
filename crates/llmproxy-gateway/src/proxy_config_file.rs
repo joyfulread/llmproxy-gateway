@@ -196,8 +196,8 @@ pub enum AuthMethod {
     #[serde(rename = "cookie")]
     Cookie { name: String },
     /// By `AUTHENTICATION` header.
-    #[serde(rename = "header")]
-    Header,
+    #[serde(rename = "bearer")]
+    Bearer,
 }
 
 /// Configuration for individual endpoint, including load balancing and rate limits.

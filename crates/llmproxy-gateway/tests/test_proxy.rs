@@ -201,7 +201,7 @@ async fn test_12_malformed_jwt() {
 
 #[tokio::test]
 async fn test_13_cookie_auth() {
-    let refresh_cookie = cookie::CookieBuilder::new("refresh_token", gen_refresh_token())
+    let refresh_cookie = cookie::CookieBuilder::new("refresh_token", &*REFRESH_TOKEN)
         .expires(time::OffsetDateTime::now_utc().saturating_add(time::Duration::days(30)))
         .domain(".example.com")
         .path("/refresh")

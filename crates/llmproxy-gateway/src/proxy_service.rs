@@ -120,9 +120,10 @@ impl Hosts {
                             }
                         })
                     }),
-                AuthMethod::Header => session
+                AuthMethod::Bearer => session
                     .get_header(AUTHORIZATION)
-                    .and_then(|value| value.to_str().ok()),
+                    .and_then(|value| value.to_str().ok())
+                    .and_then(|value| auth::extract_bearer_jwt(value)),
             }) else {
                 // no authorization header
                 return Self::reject(StatusCode::UNAUTHORIZED, session, ctx).await;
