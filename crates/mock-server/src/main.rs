@@ -236,7 +236,7 @@ async fn signup(state: web::Data<AppState>, account: web::Json<AccountBodyOwned>
 
     match state.mock_accounts.lock().unwrap().entry(account.email) {
         std::collections::hash_map::Entry::Occupied(_) => {
-            HttpResponse::UnprocessableEntity().body(format!("account exists"))
+            HttpResponse::UnprocessableEntity().body("account exists")
         }
         std::collections::hash_map::Entry::Vacant(slot) => {
             let user_id = state
