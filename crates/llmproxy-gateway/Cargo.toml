@@ -19,7 +19,6 @@ pingora-core = { git = "https://github.com/Congyuwang/pingora", rev = "53e1810a2
 pingora-load-balancing = { git = "https://github.com/Congyuwang/pingora", rev = "53e1810a27de581f6d5a9606198d9ac443f4a63c" }
 pingora-proxy = { git = "https://github.com/Congyuwang/pingora", rev = "53e1810a27de581f6d5a9606198d9ac443f4a63c" }
 prometheus = "0.13"
-log = "0.4"
 serde_yml = "0.0.11"
 serde_with = "3.9"
 
@@ -30,6 +29,7 @@ http.workspace = true
 jsonwebtoken.workspace = true
 serde.workspace = true
 env_logger.workspace = true
+log.workspace = true
 
 [dev-dependencies]
 criterion = "0.5.1"

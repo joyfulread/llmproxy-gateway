@@ -10,6 +10,7 @@ const GATEWAY_ADDR: SocketAddr =
 const CA_CERT: &str = "../../certs/ca.crt";
 pub static CLIENT: LazyLock<Client> = LazyLock::new(|| client());
 pub static JWT: LazyLock<String> = LazyLock::new(|| gen_jwt());
+pub static REFRESH_TOKEN: LazyLock<String> = LazyLock::new(|| gen_refresh_token());
 
 fn client() -> reqwest::Client {
     let cert_bytes = std::fs::read(CA_CERT).unwrap();
@@ -30,7 +31,7 @@ const ENCODING_KEY_REFRESH: &str = "../../keys/eddsa_mock-refresh_private.pem";
 
 fn gen_jwt() -> String {
     let encoding_key = auth::load_encoding_key(ENCODING_KEY).unwrap();
-    auth::encode_claims(
+    let jwt = auth::encode_claims(
         &auth::Claims {
             sub: USER_ID,
             exp: jsonwebtoken::get_current_timestamp() + 60 * 60,
@@ -38,10 +39,11 @@ fn gen_jwt() -> String {
         },
         &encoding_key,
     )
-    .unwrap()
+    .unwrap();
+    format!("Bearer {}", jwt)
 }
 
-pub fn gen_refresh_token() -> String {
+fn gen_refresh_token() -> String {
     let encoding_key = auth::load_encoding_key(ENCODING_KEY_REFRESH).unwrap();
     auth::encode_claims(
         &auth::RefreshToken {
@@ -58,7 +60,7 @@ pub fn gen_refresh_token() -> String {
 
 pub fn expired_jwt() -> String {
     let encoding_key = auth::load_encoding_key(ENCODING_KEY).unwrap();
-    auth::encode_claims(
+    let jwt = auth::encode_claims(
         &auth::Claims {
             sub: USER_ID,
             exp: jsonwebtoken::get_current_timestamp() - 30,
@@ -66,7 +68,8 @@ pub fn expired_jwt() -> String {
         },
         &encoding_key,
     )
-    .unwrap()
+    .unwrap();
+    format!("Bearer {}", jwt)
 }
 
 #[derive(serde::Serialize)]
@@ -76,5 +79,8 @@ struct NoExpClaim {
 
 pub fn mal_formed_jwt() -> String {
     let encoding_key = auth::load_encoding_key(ENCODING_KEY).unwrap();
-    auth::encode_claims(&NoExpClaim { sub: USER_ID }, &encoding_key).unwrap()
+    format!(
+        "Bearer {}",
+        auth::encode_claims(&NoExpClaim { sub: USER_ID }, &encoding_key).unwrap()
+    )
 }

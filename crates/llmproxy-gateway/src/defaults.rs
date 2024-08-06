@@ -34,7 +34,7 @@ pub fn default_rate_limit() -> Option<isize> {
 
 /// Default authentication method.
 pub fn default_auth() -> Option<AuthMethod> {
-    Some(AuthMethod::Header)
+    Some(AuthMethod::Bearer)
 }
 
 /// Default upstream tcp stream PeerOptions.

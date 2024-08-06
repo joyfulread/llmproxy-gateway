@@ -45,9 +45,9 @@ hosts:
         # Default: 5
         user_id_rate_limit_per_sec: 10
         # The authentication requirement for this endpoint.
-        # Can be `null`, header type auth, or cookie type auth.
+        # Can be `null`, `bearer` type auth, or `cookie` type auth.
         # See the example below for more details.
-        # Default: header.
+        # Default: bearer.
         auth: null # public endpoint
 
       # Endpoint configuration for a specific path "/api"
@@ -66,8 +66,8 @@ hosts:
         # The authentication requirement for this endpoint.
         # Set to null for public endpoints.
         auth:
-          # can be `"cookie"` or `"header"`
-          type: "header"
+          # can be `"cookie"` or `"bearer"`
+          type: "bearer"
 
       "/refresh":
         backend: "example_api_backend"
