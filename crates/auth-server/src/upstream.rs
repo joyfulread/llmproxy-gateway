@@ -11,7 +11,7 @@ pub async fn check_credentials(
     let response = match client.post(api.clone()).json(code).send().await {
         Ok(rsp) => rsp,
         Err(e) => {
-            log::warn!("credential api {} request error: {}", api, e);
+            log::error!("credential api {} request error: {}", api, e);
             return Err(StatusCode::INTERNAL_SERVER_ERROR);
         }
     };

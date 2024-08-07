@@ -43,7 +43,7 @@ hosts:
 backends:
   auth_backend:
     up_streams:
-      - addr: "unix:/tmp/auth-server.socks"
+      - addr: "127.0.0.1:8002"
     health_check: "/_health"
   front:
     up_streams:
