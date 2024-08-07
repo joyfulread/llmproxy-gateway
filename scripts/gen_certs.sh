@@ -35,19 +35,17 @@ fi
 echo "Creating configuration file for the domain..."
 cat > "$DOMAIN_CONFIG" <<EOL
 [ req ]
+default_md = sha256
 prompt = no
-distinguished_name = dn
 req_extensions = req_ext
-
-[ dn ]
-C = US
-ST = State
-L = City
-O = Organization
-OU = OrgUnit
-CN = $DOMAIN
-
+distinguished_name = req_distinguished_name
+[ req_distinguished_name ]
+commonName = $DOMAIN
+countryName = US
 [ req_ext ]
+keyUsage=critical,digitalSignature
+extendedKeyUsage=serverAuth
+basicConstraints=critical,CA:false
 subjectAltName = @alt_names
 
 [ alt_names ]
