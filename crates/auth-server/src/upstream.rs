@@ -1,17 +1,28 @@
 use auth::SigninChallengeToken;
 use axum::http::StatusCode;
-use reqwest::{Client, Url};
+use isahc::HttpClient;
 
 /// The credential api should check whether the code exists.
 pub async fn check_credentials(
-    client: &Client,
-    api: &Url,
+    client: &HttpClient,
+    api_path: &str,
     code: &SigninChallengeToken,
 ) -> Result<(), StatusCode> {
-    let response = match client.post(api.clone()).json(code).send().await {
+    let Ok(code) = serde_json::to_string(code) else {
+        return Err(StatusCode::INTERNAL_SERVER_ERROR);
+    };
+    let Ok(req) = isahc::Request::builder()
+        .method(isahc::http::Method::POST)
+        .uri(api_path)
+        .header(isahc::http::header::CONTENT_TYPE, "application/json")
+        .body(code)
+    else {
+        return Err(StatusCode::INTERNAL_SERVER_ERROR);
+    };
+    let response = match client.send_async(req).await {
         Ok(rsp) => rsp,
         Err(e) => {
-            log::error!("credential api {} request error: {}", api, e);
+            log::error!("credential api {} request error: {}", api_path, e);
             return Err(StatusCode::INTERNAL_SERVER_ERROR);
         }
     };

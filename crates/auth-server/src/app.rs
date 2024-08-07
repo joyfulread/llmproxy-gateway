@@ -9,15 +9,15 @@ use axum::{
     response::IntoResponse,
 };
 use base64::{prelude::BASE64_STANDARD, Engine as _};
+use isahc::HttpClient;
 use rand::rngs::StdRng;
-use reqwest::{Client, Url};
 use std::sync::{Arc, Mutex};
 
+use crate::CONF;
 use crate::{
     keystore::KeyStore,
     tokens::{
         new_access_token, new_refresh_token, set_cookie_refresh_token, DELETE_COOKIE_REFRESH_TOKEN,
-        TOKEN_COOKIE_DOMAIN,
     },
     upstream::check_credentials,
 };
@@ -27,8 +27,8 @@ pub struct AuthApp {
     pub access_private_key: Arc<auth::EncodingKey>,
     pub refresh_private_key: Arc<auth::EncodingKey>,
     pub key_store: Arc<KeyStore>,
-    pub credentials_api: Arc<Url>,
-    pub client: Client,
+    pub credentials_api_path: String,
+    pub client: HttpClient,
     pub rng: Arc<Mutex<StdRng>>,
 }
 
@@ -68,7 +68,7 @@ impl AuthApp {
     }
 
     async fn check_signin(&self, code: &SigninChallengeToken) -> Result<(), StatusCode> {
-        check_credentials(&self.client, &self.credentials_api, code).await
+        check_credentials(&self.client, &self.credentials_api_path, code).await
     }
 }
 
@@ -97,7 +97,7 @@ pub async fn signin(State(app): State<AuthApp>, req: Request) -> impl IntoRespon
         .status(StatusCode::OK)
         .header(
             SET_COOKIE,
-            set_cookie_refresh_token(&refresh_token, &TOKEN_COOKIE_DOMAIN).to_string(),
+            set_cookie_refresh_token(&refresh_token, &CONF.auth_server_domain).to_string(),
         )
         .body(access_token.into())
     else {

@@ -7,6 +7,10 @@ pub mod upstream;
 use app::AuthApp;
 use axum::routing::post;
 use clap::Parser as _;
+use isahc::{
+    config::{Configurable, Dialer},
+    HttpClientBuilder,
+};
 use keystore::KeyStore;
 use opts::{Config, Opts};
 use rand::{rngs::StdRng, SeedableRng};
@@ -29,8 +33,15 @@ fn main() -> std::io::Result<()> {
         auth::load_encoding_key(&CONF.refresh_private_key)
             .expect("Failed to load refresh private key"),
     );
-    let client = reqwest::ClientBuilder::new()
-        .no_proxy()
+    let dialer = match &*CONF.credentials_api_addr {
+        gateway::SocketAddr::Inet(addr) => Dialer::ip_socket(*addr),
+        gateway::SocketAddr::Unix(addr) => {
+            Dialer::unix_socket(addr.as_pathname().expect("unix socket must be named"))
+        }
+    };
+    let client = HttpClientBuilder::new()
+        .proxy(None)
+        .dial(dialer)
         .build()
         .expect("Failed to build reqwest client");
 
@@ -52,7 +63,7 @@ fn main() -> std::io::Result<()> {
             access_private_key,
             refresh_private_key,
             key_store,
-            credentials_api: Arc::new(CONF.credentials_api.clone()),
+            credentials_api_path: CONF.credentials_api_path.0.clone(),
             client,
             rng: Arc::new(Mutex::new(StdRng::from_entropy())),
         };
@@ -63,6 +74,6 @@ fn main() -> std::io::Result<()> {
             .route("/_health", post(app::health))
             .with_state(app_state);
 
-        axum_server::server::run_server_h2c(&app, &CONF.bind.0).await
+        axum_server::server::run_server_h2c(&app, &CONF.bind).await
     })
 }

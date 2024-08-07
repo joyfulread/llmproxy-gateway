@@ -3,10 +3,8 @@ use cookie::time;
 use rand::rngs::StdRng;
 use std::sync::LazyLock;
 
-pub static TOKEN_COOKIE_DOMAIN: LazyLock<String> =
-    LazyLock::new(|| CONF.auth_server_domain.domain().unwrap().to_string());
 pub static DELETE_COOKIE_REFRESH_TOKEN: LazyLock<String> =
-    LazyLock::new(|| delete_cookie_refresh_token(&TOKEN_COOKIE_DOMAIN).to_string());
+    LazyLock::new(|| delete_cookie_refresh_token(&CONF.auth_server_domain).to_string());
 static REFRESH_TOKEN_VALID_FOR: LazyLock<time::Duration> =
     LazyLock::new(|| time::Duration::seconds(CONF.refresh_token_valid_for_secs as i64));
 

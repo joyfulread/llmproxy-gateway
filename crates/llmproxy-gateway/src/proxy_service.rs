@@ -219,7 +219,7 @@ impl TryFrom<ProxyConfigFile> for ProxyService {
                     create_endpoints(endpoints, &backends).map_err(|e| {
                         format!("Error parsing proxy config for host `{}`: {}", host.0, e)
                     })?;
-                if hosts.insert(host.0.clone(), endpoints.clone()).is_some() {
+                if hosts.insert(host.clone(), endpoints.clone()).is_some() {
                     return Err(format!("duplicate alternative hostname `{}`", host.0));
                 }
                 for alt in alt_names {
@@ -401,7 +401,7 @@ fn create_endpoint(
     });
 
     // prepare alternative paths
-    let canonical = Uri::from_str(&endpoint_path.0).ok();
+    let canonical = Uri::from_str(&endpoint_path).ok();
     for alt in conf.alternative_paths {
         endpoints.push(EndPoint {
             endpoint_path: alt.0,
@@ -450,7 +450,7 @@ fn create_backend(
             let mut lb = LoadBalancer::from_backends(Backends::new(discovery));
             let hc = if let Some(endpoint) = backend.health_check {
                 let mut hc = HttpHealthCheck::new(HEALTHCHECK_HOST, false);
-                hc.req = RequestHeader::build("GET", endpoint.0.as_bytes(), None)
+                hc.req = RequestHeader::build("GET", endpoint.as_bytes(), None)
                     .map_err(|_| "failed to build request")?;
                 Box::new(hc) as Box<dyn HealthCheck + Send + Sync + 'static>
             } else {
@@ -490,7 +490,7 @@ impl TryFrom<ListenConfig> for Listen {
 
     fn try_from(conf: ListenConfig) -> Result<Self, Self::Error> {
         let listen = match conf {
-            ListenConfig::NoTls { addr, h2c } => match addr.0 {
+            ListenConfig::NoTls { addr, h2c } => match &*addr {
                 SocketAddr::Inet(addr) => Listen::NoTlsInet {
                     addr: addr.to_string(),
                     h2c,

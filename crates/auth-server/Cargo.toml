@@ -4,12 +4,12 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-reqwest = { version = "0.12", default-features = false, features = ["json"] }
 axum.workspace = true
 axum-server.workspace = true
 auth.workspace = true
 tokio.workspace = true
 env_logger.workspace = true
+isahc.workspace = true
 clap.workspace = true
 llmproxy-gateway.workspace = true
 log.workspace = true
@@ -20,3 +20,4 @@ cookie.workspace = true
 base64.workspace = true
 redis.workspace = true
 serde_yml.workspace = true
+url.workspace = true

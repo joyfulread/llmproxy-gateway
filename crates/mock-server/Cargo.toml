@@ -11,5 +11,5 @@ llmproxy-gateway.workspace = true
 env_logger.workspace = true
 serde.workspace = true
 rand.workspace = true
+url.workspace = true
 regex = "1.10"
-url = "2.5.2"

@@ -1,5 +1,4 @@
 use clap::Parser;
-use reqwest::Url;
 use serde::Deserialize;
 use std::path::PathBuf;
 
@@ -21,11 +20,13 @@ pub struct Config {
     /// Path to the refresh private key.
     pub refresh_private_key: PathBuf,
     /// The domain of this server, for cookies.
-    pub auth_server_domain: Url,
-    /// Upstream api for checking credentials.
-    pub credentials_api: Url,
+    pub auth_server_domain: gateway::Host,
+    /// Upstream api for checking credentials (addr).
+    pub credentials_api_addr: gateway::SocketAddrConfig,
+    /// Upstream api for checking credentials (path).
+    pub credentials_api_path: gateway::EndpointPath,
     /// redis for k-v store.
-    pub redis: Url,
+    pub redis: url::Url,
     /// The duration in seconds for which an access token is valid.
     #[serde(default = "default_access_token_valid_for_secs")]
     pub access_token_valid_for_secs: u64,
