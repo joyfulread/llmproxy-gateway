@@ -1,17 +1,17 @@
-use actix_web::{
-    delete, get,
+use auth::{RefreshToken, SigninChallengeToken};
+use axum::extract::{Request, State};
+use axum::response::Response;
+use axum::{
     http::{
         header::{AUTHORIZATION, SET_COOKIE},
         StatusCode,
     },
-    post, web, HttpRequest, HttpResponse, HttpResponseBuilder, Responder,
+    response::IntoResponse,
 };
-use auth::{RefreshToken, SigninChallengeToken};
 use base64::{prelude::BASE64_STANDARD, Engine as _};
-
 use rand::rngs::StdRng;
 use reqwest::{Client, Url};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use crate::{
     keystore::KeyStore,
@@ -22,13 +22,14 @@ use crate::{
     upstream::check_credentials,
 };
 
+#[derive(Clone)]
 pub struct AuthApp {
-    pub access_private_key: auth::EncodingKey,
-    pub refresh_private_key: auth::EncodingKey,
-    pub key_store: KeyStore,
-    pub credentials_api: Url,
+    pub access_private_key: Arc<auth::EncodingKey>,
+    pub refresh_private_key: Arc<auth::EncodingKey>,
+    pub key_store: Arc<KeyStore>,
+    pub credentials_api: Arc<Url>,
     pub client: Client,
-    pub rng: Mutex<StdRng>,
+    pub rng: Arc<Mutex<StdRng>>,
 }
 
 pub type JTIBytes = [u8; 16];
@@ -71,66 +72,73 @@ impl AuthApp {
     }
 }
 
-#[post("/signin")]
-pub async fn signin(secrets: web::Data<AuthApp>, req: HttpRequest) -> impl Responder {
+pub async fn signin(State(app): State<AuthApp>, req: Request) -> impl IntoResponse {
     let Some(code) = req
         .headers()
         .get(AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|payload| auth::decode_payload::<SigninChallengeToken>(payload).ok())
     else {
-        return HttpResponse::Unauthorized().finish();
+        return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    if let Err(status) = secrets.check_signin(&code).await {
-        return HttpResponseBuilder::new(status).finish();
+    if let Err(status) = app.check_signin(&code).await {
+        return status.into_response();
     };
 
     let (Some(refresh_token), Some(access_token)) = (
-        secrets.new_refresh_token(code.sub).await,
-        secrets.new_access_token(code.sub),
+        app.new_refresh_token(code.sub).await,
+        app.new_access_token(code.sub),
     ) else {
-        return HttpResponse::InternalServerError().finish();
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
 
-    HttpResponse::Ok()
-        .append_header((
+    let Ok(response) = Response::builder()
+        .status(StatusCode::OK)
+        .header(
             SET_COOKIE,
             set_cookie_refresh_token(&refresh_token, &TOKEN_COOKIE_DOMAIN).to_string(),
-        ))
-        .body(access_token)
+        )
+        .body(access_token.into())
+    else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    response
 }
 
-#[delete("/refresh")]
-pub async fn signout(secrets: web::Data<AuthApp>, req: HttpRequest) -> impl Responder {
+pub async fn signout(State(app): State<AuthApp>, req: Request) -> impl IntoResponse {
     let Some(refresh_token) = req
         .headers()
         .get(AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|payload| auth::decode_payload::<RefreshToken>(payload).ok())
     else {
-        return HttpResponse::Unauthorized().finish();
+        return StatusCode::UNAUTHORIZED.into_response();
     };
 
     let Ok(jti_bytes) = BASE64_STANDARD.decode(refresh_token.ext.jti.as_bytes()) else {
-        return HttpResponse::Unauthorized().finish();
+        return StatusCode::UNAUTHORIZED.into_response();
     };
 
     let Ok(jti_bytes) = jti_bytes.try_into() else {
-        return HttpResponse::Unauthorized().finish();
+        return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    if secrets.key_store.remove_jti(&jti_bytes).await {
-        HttpResponse::NoContent()
-            .append_header((SET_COOKIE, DELETE_COOKIE_REFRESH_TOKEN.as_str()))
-            .finish()
+    if app.key_store.remove_jti(&jti_bytes).await {
+        let Ok(response) = Response::builder()
+            .status(StatusCode::NO_CONTENT)
+            .header(SET_COOKIE, DELETE_COOKIE_REFRESH_TOKEN.as_str())
+            .body(().into())
+        else {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        };
+        response
     } else {
-        HttpResponse::Unauthorized().finish()
+        StatusCode::UNAUTHORIZED.into_response()
     }
 }
 
-#[post("/refresh")]
-pub async fn refresh(secrets: web::Data<AuthApp>, req: HttpRequest) -> impl Responder {
+pub async fn refresh(State(app): State<AuthApp>, req: Request) -> impl IntoResponse {
     let Some(refresh_token) = req
         .headers()
         .get(AUTHORIZATION)
@@ -138,28 +146,35 @@ pub async fn refresh(secrets: web::Data<AuthApp>, req: HttpRequest) -> impl Resp
         .and_then(|payload| auth::decode_payload::<RefreshToken>(payload).ok())
     else {
         log::error!("error decoding refresh token (should NEVER happen)");
-        return HttpResponse::InternalServerError().finish();
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
 
     let Ok(jti_bytes) = BASE64_STANDARD.decode(refresh_token.ext.jti.as_bytes()) else {
-        return HttpResponse::Unauthorized().finish();
+        return StatusCode::UNAUTHORIZED.into_response();
     };
 
     let Ok(jti_bytes) = jti_bytes.try_into() else {
-        return HttpResponse::Unauthorized().finish();
+        return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    if let Some(true) = secrets.key_store.contains_jti(&jti_bytes).await {
-        secrets.new_access_token(refresh_token.sub).map_or_else(
-            || HttpResponse::InternalServerError().finish(),
-            |token| HttpResponse::Ok().body(token),
+    if let Some(true) = app.key_store.contains_jti(&jti_bytes).await {
+        app.new_access_token(refresh_token.sub).map_or_else(
+            || StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+            |token| {
+                let Ok(response) = Response::builder()
+                    .status(StatusCode::OK)
+                    .body(token.into())
+                else {
+                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                };
+                response
+            },
         )
     } else {
-        HttpResponse::Unauthorized().finish()
+        StatusCode::UNAUTHORIZED.into_response()
     }
 }
 
-#[get("/_health")]
-pub async fn health() -> HttpResponse {
-    HttpResponse::Ok().finish()
+pub async fn health() -> impl IntoResponse {
+    StatusCode::OK
 }

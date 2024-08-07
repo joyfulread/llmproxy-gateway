@@ -5,8 +5,10 @@ edition = "2021"
 
 [dependencies]
 reqwest = { version = "0.12", default-features = false, features = ["json"] }
-actix-web.workspace = true
+axum.workspace = true
+axum-server.workspace = true
 auth.workspace = true
+tokio.workspace = true
 env_logger.workspace = true
 clap.workspace = true
 llmproxy-gateway.workspace = true

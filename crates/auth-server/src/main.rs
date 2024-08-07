@@ -4,13 +4,13 @@ pub mod opts;
 pub mod tokens;
 pub mod upstream;
 
-use actix_web::{web, App, HttpServer};
-use app::{health, refresh, signin, signout, AuthApp};
+use app::AuthApp;
+use axum::routing::post;
 use clap::Parser as _;
 use keystore::KeyStore;
 use opts::{Config, Opts};
 use rand::{rngs::StdRng, SeedableRng};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let opts = Opts::parse();
@@ -18,57 +18,51 @@ pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     serde_yml::from_slice(&conf_file).unwrap()
 });
 
-#[actix_web::main]
-async fn main() -> std::io::Result<()> {
+fn main() -> std::io::Result<()> {
     env_logger::init();
 
-    let access_private_key = auth::load_encoding_key(&CONF.access_private_key)
-        .expect("Failed to load access private key");
-    let refresh_private_key = auth::load_encoding_key(&CONF.refresh_private_key)
-        .expect("Failed to load refresh private key");
-    let key_store = KeyStore::new(&CONF.redis)
-        .await
-        .expect("Failed to connect to Redis");
+    let access_private_key = Arc::new(
+        auth::load_encoding_key(&CONF.access_private_key)
+            .expect("Failed to load access private key"),
+    );
+    let refresh_private_key = Arc::new(
+        auth::load_encoding_key(&CONF.refresh_private_key)
+            .expect("Failed to load refresh private key"),
+    );
     let client = reqwest::ClientBuilder::new()
         .no_proxy()
         .build()
         .expect("Failed to build reqwest client");
-    let app_data = web::Data::new(AuthApp {
-        access_private_key,
-        refresh_private_key,
-        key_store,
-        credentials_api: CONF.credentials_api.clone(),
-        client,
-        rng: Mutex::new(StdRng::from_entropy()),
-    });
 
-    let server = HttpServer::new(move || {
-        App::new()
-            .app_data(app_data.clone())
-            .service(refresh)
-            .service(signin)
-            .service(signout)
-            .service(health)
+    // init runtime
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .worker_threads(CONF.workers)
+        .build()
+        .expect("failed to start runtime");
+
+    rt.block_on(async move {
+        let key_store = Arc::new(
+            KeyStore::new(&CONF.redis)
+                .await
+                .expect("Failed to connect to Redis"),
+        );
+
+        let app_state = AuthApp {
+            access_private_key,
+            refresh_private_key,
+            key_store,
+            credentials_api: Arc::new(CONF.credentials_api.clone()),
+            client,
+            rng: Arc::new(Mutex::new(StdRng::from_entropy())),
+        };
+
+        let app = axum::Router::new()
+            .route("/refresh", post(app::refresh).delete(app::signout))
+            .route("/signin", post(app::signin))
+            .route("/_health", post(app::health))
+            .with_state(app_state);
+
+        axum_server::server::run_server_h2c(&app, &CONF.bind.0).await
     })
-    .workers(CONF.workers);
-
-    match &CONF.bind.0 {
-        gateway::SocketAddr::Inet(addr) => server.bind_auto_h2c(addr)?.run().await,
-        gateway::SocketAddr::Unix(addr) => {
-            let uds_path = addr.as_pathname().map_or_else(
-                || {
-                    Err(std::io::Error::new(
-                        std::io::ErrorKind::InvalidInput,
-                        "unix socks address should have path name",
-                    ))
-                },
-                Ok,
-            )?;
-            // if parent directory does not exist, create it
-            if let Some(parent) = uds_path.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            server.bind_uds(uds_path)?.run().await
-        }
-    }
 }
