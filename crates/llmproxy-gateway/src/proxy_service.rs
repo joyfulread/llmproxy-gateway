@@ -120,6 +120,22 @@ impl Hosts {
                             }
                         })
                     }),
+                AuthMethod::Query { name } => session
+                    .req_header()
+                    .uri
+                    .path_and_query()
+                    .and_then(|pq| pq.query())
+                    .and_then(|q| {
+                        q.split('&').find_map(|pair| {
+                            pair.split_once('=').and_then(|(q_name, value)| {
+                                if q_name == name {
+                                    Some(value)
+                                } else {
+                                    None
+                                }
+                            })
+                        })
+                    }),
                 AuthMethod::Bearer => session
                     .get_header(AUTHORIZATION)
                     .and_then(|value| value.to_str().ok())

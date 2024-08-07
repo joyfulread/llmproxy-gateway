@@ -1,8 +1,12 @@
+use base64::DecodeError;
 use base64::{prelude::BASE64_STANDARD, Engine as _};
+use serde::{Deserialize, Serialize};
+use std::fmt;
+use std::string::FromUtf8Error;
 
 /// A `struct` to represent the `user_id` and `password` fields
 /// from an _Authorization Basic_ header value
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
 pub struct Credentials {
     pub user_id: String,
     pub password: String,
@@ -69,10 +73,6 @@ impl Credentials {
         format!("Basic {}", as_base64)
     }
 }
-
-use base64::DecodeError;
-use std::fmt;
-use std::string::FromUtf8Error;
 
 /// Authorization Header Error
 #[derive(Debug)]

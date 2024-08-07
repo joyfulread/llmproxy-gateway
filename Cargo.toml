@@ -22,6 +22,7 @@ env_logger = "0.11.5"
 http = "1.1"
 jsonwebtoken = "9.3"
 log = "0.4"
+rand = "0.8"
 redis = { version = "0.26.1", features = ["tokio-comp"] }
 serde = "1.0"
 serde_json = "1.0"

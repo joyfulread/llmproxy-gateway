@@ -12,6 +12,7 @@ pub struct Opts {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Config {
     /// The binding address for auth-server.
     pub bind: gateway::SocketAddrConfig,
@@ -19,12 +20,10 @@ pub struct Config {
     pub access_private_key: PathBuf,
     /// Path to the refresh private key.
     pub refresh_private_key: PathBuf,
-    /// auth_server_domain.
+    /// The domain of this server, for cookies.
     pub auth_server_domain: Url,
-    /// sign up api Url.
-    pub signup_api: Url,
-    /// sign in api Url.
-    pub signin_api: Url,
+    /// Upstream api for checking credentials.
+    pub credentials_api: Url,
     /// redis for k-v store.
     pub redis: Url,
     /// The duration in seconds for which an access token is valid.

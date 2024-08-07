@@ -1,11 +1,11 @@
-pub mod accounts;
 pub mod app;
 pub mod keystore;
 pub mod opts;
 pub mod tokens;
+pub mod upstream;
 
 use actix_web::{web, App, HttpServer};
-use app::{health, refresh, signin, signout, signup, AuthApp};
+use app::{health, refresh, signin, signout, AuthApp};
 use clap::Parser as _;
 use keystore::KeyStore;
 use opts::{Config, Opts};
@@ -37,8 +37,7 @@ async fn main() -> std::io::Result<()> {
         access_private_key,
         refresh_private_key,
         key_store,
-        signup_api: CONF.signup_api.clone(),
-        signin_api: CONF.signin_api.clone(),
+        credentials_api: CONF.credentials_api.clone(),
         client,
         rng: Mutex::new(StdRng::from_entropy()),
     });
@@ -49,7 +48,6 @@ async fn main() -> std::io::Result<()> {
             .service(refresh)
             .service(signin)
             .service(signout)
-            .service(signup)
             .service(health)
     })
     .workers(CONF.workers);

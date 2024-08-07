@@ -1,6 +1,6 @@
-use crate::CONF;
+use crate::{app::JTIBytes, CONF};
 use cookie::time;
-use jsonwebtoken::{get_current_timestamp, EncodingKey};
+use rand::rngs::StdRng;
 use std::sync::LazyLock;
 
 pub static TOKEN_COOKIE_DOMAIN: LazyLock<String> =
@@ -10,26 +10,22 @@ pub static DELETE_COOKIE_REFRESH_TOKEN: LazyLock<String> =
 static REFRESH_TOKEN_VALID_FOR: LazyLock<time::Duration> =
     LazyLock::new(|| time::Duration::seconds(CONF.refresh_token_valid_for_secs as i64));
 
-pub fn new_access_token(access_private_key: &EncodingKey, sub: u64) -> Result<String, String> {
-    let claims = auth::AccessToken {
-        sub,
-        exp: get_current_timestamp() + CONF.access_token_valid_for_secs,
-        ext: auth::AccessExtension {},
-    };
+pub fn new_access_token(
+    access_private_key: &auth::EncodingKey,
+    sub: u64,
+) -> Result<String, String> {
+    let claims = auth::AccessToken::new(sub, CONF.access_token_valid_for_secs);
     auth::encode_claims(&claims, access_private_key).map_err(|e| e.to_string())
 }
 
 pub fn new_refresh_token(
-    refresh_private_key: &EncodingKey,
-    jti: String,
+    refresh_private_key: &auth::EncodingKey,
     sub: u64,
-) -> Result<String, String> {
-    let claims = auth::RefreshToken {
-        sub,
-        exp: get_current_timestamp() + CONF.refresh_token_valid_for_secs,
-        ext: auth::RefreshExtension { jti },
-    };
-    auth::encode_claims(&claims, refresh_private_key).map_err(|e| e.to_string())
+    rng: &mut StdRng,
+) -> Result<(String, JTIBytes), String> {
+    let (claims, jti_bytes) = auth::RefreshToken::new(sub, CONF.refresh_token_valid_for_secs, rng);
+    let jwt = auth::encode_claims(&claims, refresh_private_key).map_err(|e| e.to_string())?;
+    Ok((jwt, jti_bytes))
 }
 
 pub fn set_cookie_refresh_token<'a>(refresh_token: &'a str, domain: &'a str) -> cookie::Cookie<'a> {

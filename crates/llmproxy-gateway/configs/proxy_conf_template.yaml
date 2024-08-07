@@ -45,7 +45,7 @@ hosts:
         # Default: 5
         user_id_rate_limit_per_sec: 10
         # The authentication requirement for this endpoint.
-        # Can be `null`, `bearer` type auth, or `cookie` type auth.
+        # Can be `null`, `bearer`, `query`, `cookie` type auth.
         # See the example below for more details.
         # Default: bearer.
         auth: null # public endpoint
