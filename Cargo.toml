@@ -4,15 +4,21 @@ members = [
     "crates/mock-server",
     "crates/llmproxy-gateway",
     "crates/auth-server",
+    "crates/axum-server",
 ]
 resolver = "2"
 
 [workspace.dependencies]
 auth = { path = "crates/auth" }
+axum-server = { path = "crates/axum-server" }
 llmproxy-gateway = { path = "crates/llmproxy-gateway" }
 
 actix-web = { version = "4", default-features = false, features = [
     "macros",
+    "http2",
+] }
+axum = { version = "0.7", default-features = false, features = [
+    "tokio",
     "http2",
 ] }
 base64 = "0.22"
@@ -20,6 +26,13 @@ clap = { version = "4.5", features = ["derive"] }
 cookie = "0.18"
 env_logger = "0.11.5"
 http = "1.1"
+hyper = { version = "1", default-features = false, features = ["http2"] }
+hyper-util = { version = "0.1", default-features = false, features = [
+    "server",
+    "http2",
+    "tokio",
+] }
+isahc = "1.7"
 jsonwebtoken = "9.3"
 log = "0.4"
 rand = "0.8"
@@ -27,4 +40,6 @@ redis = { version = "0.26.1", features = ["tokio-comp"] }
 serde = "1.0"
 serde_json = "1.0"
 serde_yml = "0.0.11"
-tokio = { version = "1.39", features = ["full"] }
+tower = { version = "0.4", default-features = false }
+tokio = { version = "1", features = ["full"] }
+url = "2.5"

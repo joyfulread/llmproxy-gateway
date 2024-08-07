@@ -4,6 +4,7 @@ use pingora_core::protocols::l4::socket::SocketAddr;
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, HashSet},
+    ops::Deref,
     path::{Path, PathBuf},
     str::FromStr,
 };
@@ -125,6 +126,14 @@ impl ProxyConfigFile {
 #[serde(try_from = "&str")]
 pub struct Host(pub String);
 
+impl Deref for Host {
+    type Target = String;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
 impl TryFrom<&str> for Host {
     type Error = &'static str;
 
@@ -163,6 +172,14 @@ pub struct EndpointsConfig {
 #[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord, Clone, Debug)]
 #[serde(try_from = "&str")]
 pub struct EndpointPath(pub String);
+
+impl Deref for EndpointPath {
+    type Target = String;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
 
 impl TryFrom<&str> for EndpointPath {
     type Error = &'static str;
@@ -245,6 +262,14 @@ pub struct EndpointConfig {
 #[serde(try_from = "&str")]
 pub struct SocketAddrConfig(pub SocketAddr);
 
+impl Deref for SocketAddrConfig {
+    type Target = SocketAddr;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
 impl TryFrom<&str> for SocketAddrConfig {
     type Error = String;
 
@@ -289,7 +314,7 @@ mod config_tests {
 
     #[test]
     fn test_endpoint_root_path() {
-        assert!(EndpointPath::try_from("/").unwrap().0 == "/");
+        assert!(&*EndpointPath::try_from("/").unwrap() == "/");
     }
 
     #[test]

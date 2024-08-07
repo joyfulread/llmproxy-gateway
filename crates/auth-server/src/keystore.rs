@@ -1,7 +1,5 @@
 use crate::{app::JTIBytes, CONF};
-
 use redis::{aio::MultiplexedConnection, AsyncCommands, RedisError};
-use reqwest::Url;
 use std::time::Duration;
 
 const REDIS_CONNECTION_TIMEOUT: Duration = Duration::from_secs(2);
@@ -12,7 +10,7 @@ pub struct KeyStore {
 }
 
 impl KeyStore {
-    pub async fn new(redis_url: &Url) -> Result<Self, String> {
+    pub async fn new(redis_url: &url::Url) -> Result<Self, String> {
         let redis = redis::Client::open(redis_url.clone())
             .map_err(|e| format!("invalid redis url {}", e))?;
         let conn = redis
