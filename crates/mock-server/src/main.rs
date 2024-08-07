@@ -88,8 +88,7 @@ fn main() -> std::io::Result<()> {
         .route("/_health", get(health))
         .with_state(state);
 
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(1)
+    let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .expect("failed to start runtime");
