@@ -1,8 +1,8 @@
-bind: "127.0.0.1:8002"
+bind: "unix:/tmp/mock-server-2.sock"
 access_private_key: "keys/eddsa_mock_private.pem"
 refresh_private_key: "keys/eddsa_mock-refresh_private.pem"
 auth_server_domain: "auth.example.com"
-credentials_api_addr: "127.0.0.1:8001"
+credentials_api_addr: "unix:/tmp/mock-server-1.sock"
 credentials_api_path: "http://some_host/credentials"
 redis: "redis://127.0.0.1:6666"
 access_token_valid_for_secs: 10

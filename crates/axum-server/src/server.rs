@@ -37,6 +37,10 @@ pub async fn run_server_h2c(app: &Router, bind: &SocketAddr) -> std::io::Result<
                     "unix addr must have name",
                 ));
             };
+            // remove existing socket file
+            if path.exists() {
+                std::fs::remove_file(path)?;
+            }
             // if parent directory does not exist, create it
             if let Some(parent) = path.parent() {
                 std::fs::create_dir_all(parent)?;
