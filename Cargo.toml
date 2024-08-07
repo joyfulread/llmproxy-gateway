@@ -15,6 +15,7 @@ llmproxy-gateway = { path = "crates/llmproxy-gateway" }
 
 axum = { version = "0.7", default-features = false, features = [
     "tokio",
+    "http1",
     "http2",
     "json",
 ] }
@@ -26,6 +27,7 @@ http = "1.1"
 hyper = { version = "1", default-features = false, features = ["http2"] }
 hyper-util = { version = "0.1", default-features = false, features = [
     "server",
+    "http1",
     "http2",
     "tokio",
 ] }
