@@ -176,7 +176,7 @@ static AUTH_REDIRECT: LazyLock<url::Url> =
     LazyLock::new(|| url::Url::try_from("https://auth.example.com:8443/signin").unwrap());
 static SIGNIN_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
     LazyLock::new(|| auth::load_encoding_key("./keys/eddsa_mock-auth_private.pem").unwrap());
-const SIGNIN_CHALLENGE_VALID_FOR: u64 = 15;
+const SIGNIN_CHALLENGE_VALID_FOR: u64 = 5;
 
 fn redirect_to_auth(user_id: u64, state: web::Data<AppState>) -> HttpResponse {
     // generate sign in challenge token valid
@@ -273,13 +273,7 @@ async fn credentials(
     let Ok(code_bytes): Result<auth::RandBytes, _> = code_bytes.try_into() else {
         return HttpResponse::Unauthorized().finish();
     };
-    let Some(user_id) = state
-        .mock_login_vaults
-        .lock()
-        .unwrap()
-        .get(&code_bytes)
-        .copied()
-    else {
+    let Some(user_id) = state.mock_login_vaults.lock().unwrap().remove(&code_bytes) else {
         return HttpResponse::Unauthorized().finish();
     };
     if user_id == challenge.sub {
