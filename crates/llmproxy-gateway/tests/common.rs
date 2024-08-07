@@ -4,20 +4,11 @@ use std::{
     sync::LazyLock,
 };
 
-use isahc::config::ResolveMap;
-
 pub const GATEWAY_ADDR: SocketAddr =
     SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::new(127, 0, 0, 1), 8080));
-pub const CERT_BUNDLE: &str = "../../certs/ca.crt";
+pub const CA_CERT: &str = "../../certs/ca.crt";
 pub static JWT: LazyLock<String> = LazyLock::new(|| gen_jwt());
 pub static REFRESH_TOKEN: LazyLock<String> = LazyLock::new(|| gen_refresh_token());
-pub static DNS_RESOLVE: LazyLock<ResolveMap> = LazyLock::new(|| {
-    ResolveMap::new()
-        .add("example.com", 8080, Ipv4Addr::new(127, 0, 0, 1))
-        .add("www.example.com", 8080, Ipv4Addr::new(127, 0, 0, 1))
-        .add("example.com", 8443, Ipv4Addr::new(127, 0, 0, 1))
-        .add("www.example.com", 8443, Ipv4Addr::new(127, 0, 0, 1))
-});
 
 const USER_ID: u64 = 666;
 const ENCODING_KEY: &str = "../../keys/eddsa_mock_private.pem";
