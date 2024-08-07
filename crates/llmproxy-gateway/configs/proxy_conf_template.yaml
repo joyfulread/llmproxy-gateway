@@ -92,7 +92,7 @@ backends:
     # Required fields: true
     up_streams:
       # address format: either "host:port" or "unix:/path/to/socket"
-      - addr: "127.0.0.1:8001"
+      - addr: "unix:/tmp/mock-server-1.sock"
         weight: 1
       - addr: "unix:/tmp/server.socket"
         weight: 2
@@ -104,7 +104,7 @@ backends:
   example_api_backend:
     # Example upstream address for the API backend
     up_streams:
-      - addr: "127.0.0.1:8002"
+      - addr: "unix:/tmp/mock-server-2.sock"
     # Default health check endpoint
     health_check: "/_api_health"
 

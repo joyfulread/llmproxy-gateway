@@ -6,12 +6,12 @@ use crate::{
     },
     RequestCtx,
 };
+use auth::DecodingKey;
 use cookie::Cookie;
 use http::{
     header::{AUTHORIZATION, COOKIE, HOST},
     Extensions, Method, StatusCode, Uri,
 };
-use jsonwebtoken::DecodingKey;
 use pingora_core::{
     apps::prometheus_http_app::PrometheusServer,
     listeners::TlsSettings,

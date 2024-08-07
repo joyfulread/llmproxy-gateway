@@ -15,7 +15,7 @@ def kill_mock_servers():
 def test_no_tls_h2():
     launch_mock_servers()
     run_gateway(PINGORA_CONFIG, BASIC_CONFIG, log_level="info")
-    time.sleep(1)
+    time.sleep(2)
     run_tests("test_proxy_h2")
     kill_processes([BASIC_CONFIG])
     kill_mock_servers()
@@ -24,7 +24,7 @@ def test_no_tls_h2():
 def test_no_tls_h1():
     launch_mock_servers()
     run_gateway(PINGORA_CONFIG, BASIC_H1_CONFIG, log_level="info")
-    time.sleep(1)
+    time.sleep(2)
     run_tests("test_proxy_h1")
     kill_processes([BASIC_H1_CONFIG])
     kill_mock_servers()
@@ -33,7 +33,7 @@ def test_no_tls_h1():
 def test_tls_h2():
     launch_mock_servers()
     run_gateway(PINGORA_CONFIG, TLS_CONFIG, log_level="info")
-    time.sleep(1)
+    time.sleep(2)
     run_tests("test_proxy_tls_h2")
     kill_processes([TLS_CONFIG])
     kill_mock_servers()
@@ -42,7 +42,7 @@ def test_tls_h2():
 def test_tls_h1():
     launch_mock_servers()
     run_gateway(PINGORA_CONFIG, TLS_CONFIG, log_level="info")
-    time.sleep(1)
+    time.sleep(2)
     run_tests("test_proxy_tls_h1")
     kill_processes([TLS_CONFIG])
     kill_mock_servers()
@@ -56,11 +56,11 @@ def main():
     cargo_build_release()
     run_tests("test_proxy_config")
     test_no_tls_h2()
-    time.sleep(1)
+    time.sleep(2)
     test_no_tls_h1()
-    time.sleep(1)
+    time.sleep(2)
     test_tls_h2()
-    time.sleep(1)
+    time.sleep(2)
     test_tls_h1()
 
 

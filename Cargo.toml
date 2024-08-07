@@ -13,13 +13,10 @@ auth = { path = "crates/auth" }
 axum-server = { path = "crates/axum-server" }
 llmproxy-gateway = { path = "crates/llmproxy-gateway" }
 
-actix-web = { version = "4", default-features = false, features = [
-    "macros",
-    "http2",
-] }
 axum = { version = "0.7", default-features = false, features = [
     "tokio",
     "http2",
+    "json",
 ] }
 base64 = "0.22"
 clap = { version = "4.5", features = ["derive"] }
@@ -32,7 +29,7 @@ hyper-util = { version = "0.1", default-features = false, features = [
     "http2",
     "tokio",
 ] }
-isahc = "1.7"
+isahc = { version = "1.7", features = ["static-ssl"] }
 jsonwebtoken = "9.3"
 log = "0.4"
 rand = "0.8"

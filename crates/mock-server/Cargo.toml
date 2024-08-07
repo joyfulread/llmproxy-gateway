@@ -5,7 +5,9 @@ edition = "2021"
 
 [dependencies]
 auth.workspace = true
-actix-web.workspace = true
+axum.workspace = true
+axum-server.workspace = true
+tokio.workspace = true
 base64.workspace = true
 llmproxy-gateway.workspace = true
 env_logger.workspace = true

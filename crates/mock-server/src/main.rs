@@ -1,12 +1,11 @@
-use actix_web::{
-    get,
-    http::{
-        header::{HeaderValue, AUTHORIZATION, LOCATION},
-        StatusCode,
-    },
-    post, route, web, App, HttpRequest, HttpResponse, HttpResponseBuilder, HttpServer,
-};
 use auth::SigninChallengeToken;
+use axum::{
+    extract::{Request, State},
+    http::{header::AUTHORIZATION, HeaderValue, StatusCode},
+    response::{IntoResponse, Redirect, Response},
+    routing::{get, post},
+    Json,
+};
 use base64::{prelude::BASE64_STANDARD, Engine as _};
 use gateway::SocketAddrConfig;
 use rand::{rngs::StdRng, SeedableRng};
@@ -16,7 +15,7 @@ use std::{
     collections::HashMap,
     env::args,
     fmt::Display,
-    sync::{atomic::AtomicU64, LazyLock, Mutex},
+    sync::{atomic::AtomicU64, Arc, LazyLock, Mutex},
     time::Duration,
 };
 
@@ -39,8 +38,7 @@ impl AppState {
     }
 }
 
-#[actix_web::main]
-async fn main() -> std::io::Result<()> {
+fn main() -> std::io::Result<()> {
     env_logger::init();
     // pass address
     let args = args().collect::<Vec<_>>();
@@ -54,7 +52,7 @@ async fn main() -> std::io::Result<()> {
     let addr = SocketAddrConfig::try_from(args[1].as_str())
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
 
-    let data = web::Data::new(AppState {
+    let state = Arc::new(AppState {
         request_count: Default::default(),
         user_count: Default::default(),
         mock_accounts: Default::default(),
@@ -62,65 +60,48 @@ async fn main() -> std::io::Result<()> {
         mock_login_vaults: Default::default(),
         rng: Mutex::new(StdRng::from_entropy()),
     });
-    let server = HttpServer::new(move || {
-        App::new()
-            .app_data(data.clone())
-            .service(signup)
-            .service(signin)
-            .service(credentials)
-            .service(root)
-            .service(api)
-            .service(refresh)
-            .service(query_jwt_test)
-            .service(health)
-    })
-    .workers(1);
 
-    match &*addr {
-        gateway::SocketAddr::Inet(addr) => server.bind_auto_h2c(addr)?.run().await,
-        gateway::SocketAddr::Unix(addr) => {
-            let sock_addr = addr.as_pathname().map_or_else(
-                || {
-                    Err(std::io::Error::new(
-                        std::io::ErrorKind::InvalidInput,
-                        "unix socks address should have path name",
-                    ))
-                },
-                Ok,
-            )?;
-            // if parent directory does not exist, create it
-            if let Some(parent) = sock_addr.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            server.bind_uds(sock_addr)?.run().await
-        }
-    }
+    let app = axum::Router::new()
+        .route("/signup", post(signup))
+        .route("/signin", post(signin))
+        .route("/credentials", post(credentials))
+        .route(
+            "/",
+            get(root)
+                .post(root)
+                .put(api)
+                .patch(root)
+                .trace(root)
+                .delete(root),
+        )
+        .route(
+            "/api",
+            get(api)
+                .post(api)
+                .put(api)
+                .patch(api)
+                .trace(api)
+                .delete(api),
+        )
+        .route("/refresh", post(refresh))
+        .route("/query_test", get(query_jwt_test))
+        .route("/_health", get(health))
+        .with_state(state);
+
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("failed to start runtime");
+
+    rt.block_on(axum_server::server::run_server_h2c(&app, &addr))
 }
 
-#[route(
-    "/",
-    method = "GET",
-    method = "POST",
-    method = "PUT",
-    method = "PATCH",
-    method = "DELETE",
-    method = "TRACE"
-)]
-async fn root(state: web::Data<AppState>) -> HttpResponse {
-    HttpResponse::Ok().body(state.inc().to_string())
+async fn root(State(state): State<Arc<AppState>>) -> impl IntoResponse {
+    (StatusCode::OK, state.inc().to_string()).into_response()
 }
 
-#[route(
-    "/api",
-    method = "GET",
-    method = "POST",
-    method = "PUT",
-    method = "PATCH",
-    method = "DELETE",
-    method = "TRACE"
-)]
-async fn api(state: web::Data<AppState>, req: HttpRequest) -> HttpResponse {
-    let mut response = HttpResponse::Ok().body(state.inc().to_string());
+async fn api(State(state): State<Arc<AppState>>, req: Request) -> impl IntoResponse {
+    let mut response = (StatusCode::OK, state.inc().to_string()).into_response();
 
     if let Some(auth) = req
         .headers()
@@ -136,9 +117,8 @@ async fn api(state: web::Data<AppState>, req: HttpRequest) -> HttpResponse {
     response
 }
 
-#[post("/refresh")]
-async fn refresh(req: HttpRequest) -> HttpResponse {
-    let mut response = HttpResponse::Ok().finish();
+async fn refresh(req: Request) -> impl IntoResponse {
+    let mut response = StatusCode::OK.into_response();
 
     if let Some(auth) = req
         .headers()
@@ -154,9 +134,8 @@ async fn refresh(req: HttpRequest) -> HttpResponse {
     response
 }
 
-#[get("/query_test")]
-async fn query_jwt_test(req: HttpRequest) -> HttpResponse {
-    let mut response = HttpResponse::Ok().finish();
+async fn query_jwt_test(req: Request) -> impl IntoResponse {
+    let mut response = StatusCode::OK.into_response();
 
     if let Some(auth) = req
         .headers()
@@ -178,7 +157,7 @@ static SIGNIN_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
     LazyLock::new(|| auth::load_encoding_key("./keys/eddsa_mock-auth_private.pem").unwrap());
 const SIGNIN_CHALLENGE_VALID_FOR: u64 = 10;
 
-fn redirect_to_auth(user_id: u64, state: web::Data<AppState>) -> HttpResponse {
+fn redirect_to_auth(user_id: u64, state: Arc<AppState>) -> Response {
     // generate sign in challenge token valid
     let (claims, code_bytes) = SigninChallengeToken::new(
         user_id,
@@ -196,8 +175,8 @@ fn redirect_to_auth(user_id: u64, state: web::Data<AppState>) -> HttpResponse {
 
     // register a task that removes the challenge soon
     let state_clone = state.clone();
-    actix_web::rt::spawn(async move {
-        actix_web::rt::time::sleep(Duration::from_secs(SIGNIN_CHALLENGE_VALID_FOR)).await;
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(SIGNIN_CHALLENGE_VALID_FOR)).await;
         state_clone
             .mock_login_vaults
             .lock()
@@ -207,26 +186,29 @@ fn redirect_to_auth(user_id: u64, state: web::Data<AppState>) -> HttpResponse {
 
     // redirect to auth service for the user to finish signin.
     let mut url = AUTH_REDIRECT.clone();
-    url.query_pairs_mut().append_pair("code", &token).finish();
-    HttpResponseBuilder::new(StatusCode::TEMPORARY_REDIRECT)
-        .append_header((LOCATION, url.to_string()))
-        .finish()
+    url.query_pairs_mut().append_pair("code", &token);
+    Redirect::temporary(url.as_str()).into_response()
 }
 
-#[post("/signup")]
-async fn signup(state: web::Data<AppState>, account: web::Json<AccountBodyOwned>) -> HttpResponse {
-    let account = account.0;
+async fn signup(
+    State(state): State<Arc<AppState>>,
+    Json(account): Json<AccountBodyOwned>,
+) -> impl IntoResponse {
     if !is_valid_email(&account.email) {
-        return HttpResponse::UnprocessableEntity().body("invalid email");
+        return (StatusCode::UNPROCESSABLE_ENTITY, "invalid email").into_response();
     }
 
     if let Err(e) = is_valid_pswd(&account.password) {
-        return HttpResponse::UnprocessableEntity().body(format!("invalid password: {e}"));
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            format!("invalid password: {e}"),
+        )
+            .into_response();
     }
 
     let (password, user_id) = match state.mock_accounts.lock().unwrap().entry(account.email) {
         std::collections::hash_map::Entry::Occupied(_) => {
-            return HttpResponse::UnprocessableEntity().body("account exists");
+            return (StatusCode::UNPROCESSABLE_ENTITY, "account exists").into_response();
         }
         std::collections::hash_map::Entry::Vacant(slot) => {
             // create account if not exist.
@@ -248,13 +230,14 @@ async fn signup(state: web::Data<AppState>, account: web::Json<AccountBodyOwned>
     redirect_to_auth(user_id, state)
 }
 
-#[post("/signin")]
-async fn signin(state: web::Data<AppState>, account: web::Json<AccountBodyOwned>) -> HttpResponse {
-    let account = account.0;
+async fn signin(
+    State(state): State<Arc<AppState>>,
+    Json(account): Json<AccountBodyOwned>,
+) -> impl IntoResponse {
     let user_id = match state.mock_accounts.lock().unwrap().entry(account.email) {
         std::collections::hash_map::Entry::Occupied(info) => info.get().1,
         std::collections::hash_map::Entry::Vacant(_) => {
-            return HttpResponse::Unauthorized().finish();
+            return StatusCode::UNAUTHORIZED.into_response();
         }
     };
 
@@ -262,30 +245,28 @@ async fn signin(state: web::Data<AppState>, account: web::Json<AccountBodyOwned>
 }
 
 /// internal api service
-#[post("/credentials")]
 async fn credentials(
-    state: web::Data<AppState>,
-    challenge: web::Json<auth::SigninChallengeToken>,
-) -> HttpResponse {
+    State(state): State<Arc<AppState>>,
+    Json(challenge): Json<auth::SigninChallengeToken>,
+) -> impl IntoResponse {
     let Ok(code_bytes) = BASE64_STANDARD.decode(&challenge.ext.code) else {
-        return HttpResponse::Unauthorized().finish();
+        return StatusCode::UNAUTHORIZED;
     };
     let Ok(code_bytes): Result<auth::RandBytes, _> = code_bytes.try_into() else {
-        return HttpResponse::Unauthorized().finish();
+        return StatusCode::UNAUTHORIZED;
     };
     let Some(user_id) = state.mock_login_vaults.lock().unwrap().remove(&code_bytes) else {
-        return HttpResponse::Unauthorized().finish();
+        return StatusCode::UNAUTHORIZED;
     };
     if user_id == challenge.sub {
-        HttpResponse::Ok().finish()
+        StatusCode::OK
     } else {
-        HttpResponse::Unauthorized().finish()
+        StatusCode::UNAUTHORIZED
     }
 }
 
-#[get("/_health")]
-async fn health() -> HttpResponse {
-    HttpResponse::Ok().finish()
+async fn health() -> impl IntoResponse {
+    StatusCode::OK
 }
 
 fn is_valid_email(email: &str) -> bool {

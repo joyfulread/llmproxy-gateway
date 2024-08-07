@@ -37,6 +37,10 @@ pub async fn run_server_h2c(app: &Router, bind: &SocketAddr) -> std::io::Result<
                     "unix addr must have name",
                 ));
             };
+            // remove existing socket file
+            if path.exists() {
+                std::fs::remove_file(path)?;
+            }
             // if parent directory does not exist, create it
             if let Some(parent) = path.parent() {
                 std::fs::create_dir_all(parent)?;
@@ -133,7 +137,7 @@ pub async fn server_loop_uds_h2c(
 }
 
 /// serve an incoming connection.
-async fn handle_conn_h2c<I: hyper::rt::Read + hyper::rt::Write + Unpin + 'static>(
+async fn handle_conn_h2c<I: hyper::rt::Read + hyper::rt::Write + Unpin + Send + 'static>(
     app: Router,
     stream: I,
     close_rx: tokio::sync::watch::Receiver<()>,
@@ -150,8 +154,8 @@ async fn handle_conn_h2c<I: hyper::rt::Read + hyper::rt::Write + Unpin + 'static
     });
 
     if let Err(err) = hyper_util::server::conn::auto::Builder::new(TokioExecutor::new())
-        .http2_only()
-        .serve_connection(stream, hyper_service)
+        .http2()
+        .serve_connection_with_upgrades(stream, hyper_service)
         .await
     {
         // skip tls UnexpectedEof:
