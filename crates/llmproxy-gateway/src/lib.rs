@@ -8,6 +8,7 @@ use async_trait::async_trait;
 use counters::*;
 use http::{
     header::{AUTHORIZATION, STRICT_TRANSPORT_SECURITY},
+    uri::{Parts, PathAndQuery},
     HeaderValue, StatusCode, Uri,
 };
 pub use pingora_core::protocols::l4::socket::SocketAddr;
@@ -80,7 +81,7 @@ impl ProxyHttp for GateWay {
 
     async fn upstream_request_filter(
         &self,
-        _session: &mut Session,
+        session: &mut Session,
         upstream_request: &mut RequestHeader,
         ctx: &mut Self::CTX,
     ) -> Result<()>
@@ -93,7 +94,27 @@ impl ProxyHttp for GateWay {
         }
         if let Some(uri) = &ctx.rewrite_to {
             // rewrite uri as required
-            upstream_request.set_uri(uri.clone());
+            if session.is_http2() {
+                let mut parts = Parts::default();
+                parts.scheme = upstream_request.uri.scheme().cloned();
+                parts.authority = upstream_request.uri.authority().cloned();
+                parts.path_and_query = match upstream_request
+                    .uri
+                    .path_and_query()
+                    .and_then(|p| p.query())
+                {
+                    Some(query) => {
+                        PathAndQuery::from_maybe_shared(format!("{}?{}", uri.path(), query)).ok()
+                    }
+                    None => uri.path_and_query().cloned(),
+                };
+                upstream_request.set_uri(Uri::from_parts(parts).unwrap_or_else(|e| {
+                    log::warn!("error replacing alt uri for http2: {}", e);
+                    Default::default()
+                }));
+            } else {
+                upstream_request.set_uri(uri.clone());
+            }
         }
         Ok(())
     }

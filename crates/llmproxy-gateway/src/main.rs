@@ -35,16 +35,26 @@ fn main() -> Result<(), String> {
     );
 
     // use h2c
-    if !matches!(proxy_service.listen, proxy_service::Listen::Tls { .. }) {
+    let mut enable_h2c = || {
         let app_logic = proxy.app_logic_mut().unwrap();
         let mut server_options = HttpServerOptions::default();
         server_options.h2c = true;
         app_logic.server_options = Some(server_options);
-    }
+    };
 
     match proxy_service.listen {
-        proxy_service::Listen::NoTlsInet { addr } => proxy.add_tcp(&addr),
-        proxy_service::Listen::NoTlsUnix { addr } => proxy.add_uds(&addr, None),
+        proxy_service::Listen::NoTlsInet { addr, h2c } => {
+            if h2c {
+                enable_h2c();
+            }
+            proxy.add_tcp(&addr)
+        }
+        proxy_service::Listen::NoTlsUnix { addr, h2c } => {
+            if h2c {
+                enable_h2c();
+            }
+            proxy.add_uds(&addr, None)
+        }
         proxy_service::Listen::Tls { addr, tls } => {
             proxy.add_tls_with_settings(&addr.to_string(), None, tls)
         }

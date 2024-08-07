@@ -5,17 +5,30 @@ use http::{
     header::{AUTHORIZATION, COOKIE},
     Method, StatusCode,
 };
-use std::time::Duration;
+use reqwest::Client;
+use std::{sync::LazyLock, time::Duration};
 
-const URL: &str = "https://example.com:8443";
-const URL_API: &str = "https://example.com:8443/api";
-const URL_REFRESH: &str = "https://example.com:8443/refresh";
-const URL_QUERY_TEST: &str = "https://example.com:8443/query_test";
-const URL_ALT: &str = "https://www.example.com:8443";
-const URL_API_ALT: &str = "https://www.example.com:8443/api";
+const URL: &str = "http://example.com:8080";
+const URL_API: &str = "http://example.com:8080/api";
+const URL_REFRESH: &str = "http://example.com:8080/refresh";
+const URL_QUERY_TEST: &str = "http://example.com:8080/query_test";
+const URL_ALT: &str = "http://www.example.com:8080";
+const URL_API_ALT: &str = "http://www.example.com:8080/api";
 const ROOT_IP_RATE_LIMIT: usize = 20;
 const API_IP_RATE_LIMIT: usize = 30;
 const API_ID_RATE_LIMIT: usize = 20;
+
+pub static CLIENT: LazyLock<Client> = LazyLock::new(|| client());
+
+fn client() -> reqwest::Client {
+    reqwest::ClientBuilder::new()
+        .resolve("example.com", GATEWAY_ADDR)
+        .resolve("www.example.com", GATEWAY_ADDR)
+        .http2_prior_knowledge()
+        .no_proxy()
+        .build()
+        .unwrap()
+}
 
 async fn request_root(method: Method, expect: &str) {
     let response = CLIENT.request(method, URL).send().await.unwrap();
@@ -236,13 +249,4 @@ async fn test_14_query_auth() {
         .finish();
     let response = CLIENT.request(Method::GET, url).send().await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-}
-
-#[tokio::test]
-async fn test_99_http_request_invalid() {
-    let result = CLIENT
-        .request(Method::GET, "http://example.com:8443")
-        .send()
-        .await;
-    assert!(result.is_err())
 }

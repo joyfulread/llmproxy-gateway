@@ -48,8 +48,8 @@ impl ProxyService {
 }
 
 pub enum Listen {
-    NoTlsInet { addr: String },
-    NoTlsUnix { addr: String },
+    NoTlsInet { addr: String, h2c: bool },
+    NoTlsUnix { addr: String, h2c: bool },
     Tls { addr: String, tls: TlsSettings },
 }
 
@@ -490,9 +490,10 @@ impl TryFrom<ListenConfig> for Listen {
 
     fn try_from(conf: ListenConfig) -> Result<Self, Self::Error> {
         let listen = match conf {
-            ListenConfig::NoTls { addr } => match addr.0 {
+            ListenConfig::NoTls { addr, h2c } => match addr.0 {
                 SocketAddr::Inet(addr) => Listen::NoTlsInet {
                     addr: addr.to_string(),
+                    h2c,
                 },
                 SocketAddr::Unix(addr) => Listen::NoTlsUnix {
                     addr: addr
@@ -504,6 +505,7 @@ impl TryFrom<ListenConfig> for Listen {
                             Ok,
                         )?
                         .to_string(),
+                    h2c,
                 },
             },
             ListenConfig::Tls {
@@ -583,8 +585,8 @@ impl Debug for Listen {
             .field(
                 "addr",
                 &match self {
-                    Listen::NoTlsInet { addr } => addr,
-                    Listen::NoTlsUnix { addr } => addr,
+                    Listen::NoTlsInet { addr, .. } => addr,
+                    Listen::NoTlsUnix { addr, .. } => addr,
                     Listen::Tls { addr, .. } => addr,
                 },
             )

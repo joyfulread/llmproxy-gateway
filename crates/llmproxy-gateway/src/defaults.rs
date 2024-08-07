@@ -22,6 +22,11 @@ pub fn default_enable_h2() -> bool {
     true
 }
 
+/// whether enable h2.
+pub fn default_h2c() -> bool {
+    true
+}
+
 /// Default load balancing weight.
 pub fn default_load_balancing_weight() -> Option<usize> {
     Some(1)

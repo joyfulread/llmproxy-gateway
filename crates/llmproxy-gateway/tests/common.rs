@@ -1,29 +1,14 @@
 #![allow(dead_code)]
-use reqwest::Client;
 use std::{
     net::{Ipv4Addr, SocketAddr, SocketAddrV4},
     sync::LazyLock,
 };
 
-const GATEWAY_ADDR: SocketAddr =
+pub const GATEWAY_ADDR: SocketAddr =
     SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::new(127, 0, 0, 1), 8080));
-const CA_CERT: &str = "../../certs/ca.crt";
-pub static CLIENT: LazyLock<Client> = LazyLock::new(|| client());
+pub const CA_CERT: &str = "../../certs/ca.crt";
 pub static JWT: LazyLock<String> = LazyLock::new(|| gen_jwt());
 pub static REFRESH_TOKEN: LazyLock<String> = LazyLock::new(|| gen_refresh_token());
-
-fn client() -> reqwest::Client {
-    let cert_bytes = std::fs::read(CA_CERT).unwrap();
-    let cert = reqwest::Certificate::from_pem(&cert_bytes).unwrap();
-    reqwest::ClientBuilder::new()
-        .resolve("example.com", GATEWAY_ADDR)
-        .resolve("www.example.com", GATEWAY_ADDR)
-        .tls_built_in_root_certs(false)
-        .add_root_certificate(cert)
-        .no_proxy()
-        .build()
-        .unwrap()
-}
 
 const USER_ID: u64 = 666;
 const ENCODING_KEY: &str = "../../keys/eddsa_mock_private.pem";

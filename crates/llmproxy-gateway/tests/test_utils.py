@@ -12,6 +12,7 @@ PROCESSES: Dict[str, subprocess.Popen] = {}
 __all__ = [
     "PINGORA_CONFIG",
     "BASIC_CONFIG",
+    "BASIC_H1_CONFIG",
     "TLS_CONFIG",
     "ROOT_BACKEND_ADDR0",
     "ROOT_BACKEND_ADDR1",
@@ -27,10 +28,11 @@ __all__ = [
 
 PINGORA_CONFIG = TEST_CONFIG + "pingora_config.yaml"
 BASIC_CONFIG = TEST_CONFIG + "basic_config.yaml"
+BASIC_H1_CONFIG = TEST_CONFIG + "basic_config_h1.yaml"
 TLS_CONFIG = TEST_CONFIG + "tls_config.yaml"
 
 ROOT_BACKEND_ADDR0 = "127.0.0.1:8001"
-ROOT_BACKEND_ADDR1 = "unix:/tmp/llmgateway/test.socket"
+ROOT_BACKEND_ADDR1 = "127.0.0.1:8003"
 API_BACKEND_ADDR = "127.0.0.1:8002"
 
 
