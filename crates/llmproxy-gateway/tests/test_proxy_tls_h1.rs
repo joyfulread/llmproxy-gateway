@@ -1,11 +1,14 @@
 mod common;
 use common::*;
 use cookie::time;
-use http::{
-    header::{AUTHORIZATION, COOKIE},
-    Method, StatusCode,
+use isahc::prelude::*;
+use isahc::{
+    config::{CaCertificate, Configurable, VersionNegotiation},
+    http::{
+        header::{AUTHORIZATION, COOKIE},
+        Method, StatusCode, Uri,
+    },
 };
-use reqwest::Client;
 use std::{sync::LazyLock, time::Duration};
 
 const URL: &str = "https://example.com:8443";
@@ -18,35 +21,37 @@ const ROOT_IP_RATE_LIMIT: usize = 20;
 const API_IP_RATE_LIMIT: usize = 30;
 const API_ID_RATE_LIMIT: usize = 20;
 
-pub static CLIENT: LazyLock<Client> = LazyLock::new(|| client());
+pub static CLIENT: LazyLock<isahc::HttpClient> = LazyLock::new(|| client());
 
-fn client() -> reqwest::Client {
-    let cert_bytes = std::fs::read(CA_CERT).unwrap();
-    let cert = reqwest::Certificate::from_pem(&cert_bytes).unwrap();
-    reqwest::ClientBuilder::new()
-        .resolve("example.com", GATEWAY_ADDR)
-        .resolve("www.example.com", GATEWAY_ADDR)
-        .http1_only()
-        .tls_built_in_root_certs(false)
-        .add_root_certificate(cert)
-        .no_proxy()
+fn client() -> isahc::HttpClient {
+    isahc::HttpClientBuilder::new()
+        .dns_resolve(DNS_RESOLVE.clone())
+        .proxy(None)
+        .ssl_ca_certificate(CaCertificate::file(CERT_BUNDLE))
+        .version_negotiation(VersionNegotiation::http11())
         .build()
         .unwrap()
 }
 
 async fn request_root(method: Method, expect: &str) {
-    let response = CLIENT.request(method, URL).send().await.unwrap();
+    let request = isahc::Request::builder()
+        .method(method)
+        .uri(URL)
+        .body(())
+        .unwrap();
+    let mut response = CLIENT.send_async(request).await.unwrap();
     assert!(response.status().is_success());
     assert_eq!(response.text().await.unwrap(), expect)
 }
 
 async fn request_api(method: Method, expect: &str) {
-    let response = CLIENT
-        .request(method, URL_API)
+    let request = isahc::Request::builder()
+        .method(method)
+        .uri(URL_API)
         .header(AUTHORIZATION, JWT.as_str())
-        .send()
-        .await
+        .body(())
         .unwrap();
+    let mut response = CLIENT.send_async(request).await.unwrap();
     assert!(response.status().is_success());
     let auth = response
         .headers()
@@ -60,34 +65,46 @@ async fn request_api(method: Method, expect: &str) {
 }
 
 async fn request_api_no_auth(method: Method) {
-    let response = CLIENT.request(method, URL_API).send().await.unwrap();
+    let request = isahc::Request::builder()
+        .method(method)
+        .uri(URL_API)
+        .body(())
+        .unwrap();
+    let response = CLIENT.send_async(request).await.unwrap();
     assert!(response.status().is_client_error());
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
 async fn request_api_invalid_auth(method: Method) {
-    let response = CLIENT
-        .request(method, URL_API)
+    let request = isahc::Request::builder()
+        .method(method)
+        .uri(URL_API)
         .header(AUTHORIZATION, "bad-token")
-        .send()
-        .await
+        .body(())
         .unwrap();
+    let response = CLIENT.send_async(request).await.unwrap();
     assert!(response.status().is_client_error());
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
 async fn request_assert_code(method: Method, url: &str, code: StatusCode) {
-    let response = CLIENT.request(method, url).send().await.unwrap();
+    let request = isahc::Request::builder()
+        .method(method)
+        .uri(url)
+        .body(())
+        .unwrap();
+    let response = CLIENT.send_async(request).await.unwrap();
     assert_eq!(response.status(), code);
 }
 
 async fn request_assert_code_auth(method: Method, url: &str, code: StatusCode) {
-    let response = CLIENT
-        .request(method, url)
+    let request = isahc::Request::builder()
+        .method(method)
         .header(AUTHORIZATION, JWT.as_str())
-        .send()
-        .await
+        .uri(url)
+        .body(())
         .unwrap();
+    let response = CLIENT.send_async(request).await.unwrap();
     assert_eq!(response.status(), code);
 }
 
@@ -191,12 +208,13 @@ async fn test_09_api_id_rate_limiting() {
 #[tokio::test]
 async fn test_10_expired_jwt() {
     tokio::time::sleep(Duration::from_secs(2)).await;
-    let response = CLIENT
-        .request(Method::GET, URL_API)
+    let request = isahc::Request::builder()
+        .uri(URL_API)
+        .method(Method::GET)
         .header(AUTHORIZATION, expired_jwt())
-        .send()
-        .await
+        .body(())
         .unwrap();
+    let response = CLIENT.send_async(request).await.unwrap();
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
@@ -208,12 +226,13 @@ async fn test_11_multiple_or_alter_hosts() {
 
 #[tokio::test]
 async fn test_12_malformed_jwt() {
-    let response = CLIENT
-        .request(Method::GET, URL_API)
+    let request = isahc::Request::builder()
+        .uri(URL_API)
+        .method(Method::GET)
         .header(AUTHORIZATION, mal_formed_jwt())
-        .send()
-        .await
+        .body(())
         .unwrap();
+    let response = CLIENT.send_async(request).await.unwrap();
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
@@ -227,12 +246,13 @@ async fn test_13_cookie_auth() {
         .http_only(true)
         .same_site(cookie::SameSite::Strict)
         .build();
-    let response = CLIENT
-        .request(Method::POST, URL_REFRESH)
+    let request = isahc::Request::builder()
+        .uri(URL_REFRESH)
+        .method(Method::POST)
         .header(COOKIE, refresh_cookie.to_string())
-        .send()
-        .await
+        .body(())
         .unwrap();
+    let response = CLIENT.send_async(request).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let auth = response
         .headers()
@@ -247,19 +267,32 @@ async fn test_13_cookie_auth() {
 
 #[tokio::test]
 async fn test_14_query_auth() {
-    let mut url = reqwest::Url::try_from(URL_QUERY_TEST).unwrap();
-    url.query_pairs_mut()
-        .append_pair("code", &gen_jwt_no_bearer())
-        .finish();
-    let response = CLIENT.request(Method::GET, url).send().await.unwrap();
+    let uri =
+        Uri::from_maybe_shared(format!("{}?code={}", URL_QUERY_TEST, gen_jwt_no_bearer())).unwrap();
+    let request = isahc::Request::builder()
+        .uri(uri)
+        .method(Method::GET)
+        .body(())
+        .unwrap();
+    let response = CLIENT.send_async(request).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
+    let auth = response
+        .headers()
+        .get(AUTHORIZATION)
+        .unwrap()
+        .to_str()
+        .unwrap();
+    let access_token = auth::decode_payload::<auth::AccessToken>(auth).unwrap();
+    assert_eq!(access_token.sub, 666);
 }
 
 #[tokio::test]
 async fn test_99_http_request_invalid() {
-    let result = CLIENT
-        .request(Method::GET, "http://example.com:8443")
-        .send()
-        .await;
+    let request = isahc::Request::builder()
+        .uri("http://example.com:8443")
+        .method(Method::GET)
+        .body(())
+        .unwrap();
+    let result = CLIENT.send_async(request).await;
     assert!(result.is_err())
 }
