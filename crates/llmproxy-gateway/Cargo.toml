@@ -13,11 +13,11 @@ path = "src/main.rs"
 
 [dependencies]
 async-trait = "0.1"
-pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "3406eda4ff283ae960aa210114cb1fd7f30dfbbf" }
-pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "3406eda4ff283ae960aa210114cb1fd7f30dfbbf" }
-pingora-core = { git = "https://github.com/Congyuwang/pingora", rev = "3406eda4ff283ae960aa210114cb1fd7f30dfbbf" }
-pingora-load-balancing = { git = "https://github.com/Congyuwang/pingora", rev = "3406eda4ff283ae960aa210114cb1fd7f30dfbbf" }
-pingora-proxy = { git = "https://github.com/Congyuwang/pingora", rev = "3406eda4ff283ae960aa210114cb1fd7f30dfbbf" }
+pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }
+pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }
+pingora-core = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }
+pingora-load-balancing = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }
+pingora-proxy = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }
 prometheus = "0.13"
 serde_with = "3.9"
 

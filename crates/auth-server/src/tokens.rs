@@ -31,6 +31,7 @@ pub fn new_refresh_token(
 pub fn set_cookie_refresh_token<'a>(refresh_token: &'a str, domain: &'a str) -> cookie::Cookie<'a> {
     cookie::CookieBuilder::new(auth::REFRESH_TOKEN_NAME, refresh_token)
         .expires(time::OffsetDateTime::now_utc().saturating_add(*REFRESH_TOKEN_VALID_FOR))
+        .max_age(*REFRESH_TOKEN_VALID_FOR)
         .same_site(cookie::SameSite::Strict)
         .http_only(true)
         .path("/refresh")
