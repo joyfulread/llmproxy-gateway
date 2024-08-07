@@ -8,7 +8,7 @@ use app::AuthApp;
 use axum::routing::post;
 use clap::Parser as _;
 use isahc::{
-    config::{Configurable, Dialer},
+    config::{Configurable, Dialer, VersionNegotiation},
     HttpClientBuilder,
 };
 use keystore::KeyStore;
@@ -42,6 +42,7 @@ fn main() -> std::io::Result<()> {
     let client = HttpClientBuilder::new()
         .proxy(None)
         .dial(dialer)
+        .version_negotiation(VersionNegotiation::http2())
         .build()
         .expect("Failed to build reqwest client");
 

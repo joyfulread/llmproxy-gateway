@@ -160,15 +160,7 @@ pub async fn refresh(State(app): State<AuthApp>, req: Request) -> impl IntoRespo
     if let Some(true) = app.key_store.contains_jti(&jti_bytes).await {
         app.new_access_token(refresh_token.sub).map_or_else(
             || StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-            |token| {
-                let Ok(response) = Response::builder()
-                    .status(StatusCode::OK)
-                    .body(token.into())
-                else {
-                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-                };
-                response
-            },
+            |token| (StatusCode::OK, token).into_response(),
         )
     } else {
         StatusCode::UNAUTHORIZED.into_response()
