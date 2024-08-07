@@ -43,13 +43,26 @@ fn gen_jwt() -> String {
     format!("bearer {}", jwt)
 }
 
+pub fn gen_jwt_no_bearer() -> String {
+    let encoding_key = auth::load_encoding_key(ENCODING_KEY).unwrap();
+    auth::encode_claims(
+        &auth::Claims {
+            sub: USER_ID,
+            exp: jsonwebtoken::get_current_timestamp() + 60 * 60,
+            ext: auth::NoExtension {},
+        },
+        &encoding_key,
+    )
+    .unwrap()
+}
+
 fn gen_refresh_token() -> String {
     let encoding_key = auth::load_encoding_key(ENCODING_KEY_REFRESH).unwrap();
     auth::encode_claims(
         &auth::RefreshToken {
             sub: USER_ID,
             exp: jsonwebtoken::get_current_timestamp() + 60 * 60,
-            ext: auth::RefreshExtension {
+            ext: auth::RefreshExt {
                 jti: "refresh-token-id".into(),
             },
         },

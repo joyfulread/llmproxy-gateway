@@ -10,6 +10,7 @@ use std::time::Duration;
 const URL: &str = "http://example.com:8080";
 const URL_API: &str = "http://example.com:8080/api";
 const URL_REFRESH: &str = "http://example.com:8080/refresh";
+const URL_QUERY_TEST: &str = "http://example.com:8080/query_test";
 const URL_ALT: &str = "http://www.example.com:8080";
 const URL_API_ALT: &str = "http://www.example.com:8080/api";
 const ROOT_IP_RATE_LIMIT: usize = 20;
@@ -225,4 +226,14 @@ async fn test_13_cookie_auth() {
     let access_token = auth::decode_payload::<auth::RefreshToken>(auth).unwrap();
     assert_eq!(access_token.sub, 666);
     assert_eq!(access_token.ext.jti, "refresh-token-id");
+}
+
+#[tokio::test]
+async fn test_14_query_auth() {
+    let mut url = reqwest::Url::try_from(URL_QUERY_TEST).unwrap();
+    url.query_pairs_mut()
+        .append_pair("code", &gen_jwt_no_bearer())
+        .finish();
+    let response = CLIENT.request(Method::GET, url).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
 }

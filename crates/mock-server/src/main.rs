@@ -1,9 +1,15 @@
 use actix_web::{
     get,
-    http::header::{HeaderValue, AUTHORIZATION},
-    post, route, web, App, HttpRequest, HttpResponse, HttpServer,
+    http::{
+        header::{HeaderValue, AUTHORIZATION, LOCATION},
+        StatusCode,
+    },
+    post, route, web, App, HttpRequest, HttpResponse, HttpResponseBuilder, HttpServer,
 };
+use auth::SigninChallengeToken;
+use base64::{prelude::BASE64_STANDARD, Engine as _};
 use gateway::SocketAddrConfig;
+use rand::{rngs::StdRng, SeedableRng};
 use regex::Regex;
 use serde::Deserialize;
 use std::{
@@ -11,16 +17,19 @@ use std::{
     env::args,
     fmt::Display,
     sync::{atomic::AtomicU64, LazyLock, Mutex},
+    time::Duration,
 };
 
 static EMAIL_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$").unwrap());
 
-#[derive(Default)]
 struct AppState {
     request_count: AtomicU64,
     user_count: AtomicU64,
     mock_accounts: Mutex<HashMap<String, (String, u64)>>,
+    passwords: Mutex<HashMap<u64, String>>,
+    mock_login_vaults: Mutex<HashMap<auth::RandBytes, u64>>,
+    rng: Mutex<StdRng>,
 }
 
 impl AppState {
@@ -45,15 +54,24 @@ async fn main() -> std::io::Result<()> {
     let addr = SocketAddrConfig::try_from(args[1].as_str())
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
 
-    let data = web::Data::new(AppState::default());
+    let data = web::Data::new(AppState {
+        request_count: Default::default(),
+        user_count: Default::default(),
+        mock_accounts: Default::default(),
+        passwords: Default::default(),
+        mock_login_vaults: Default::default(),
+        rng: Mutex::new(StdRng::from_entropy()),
+    });
     let server = HttpServer::new(move || {
         App::new()
             .app_data(data.clone())
             .service(signup)
             .service(signin)
+            .service(credentials)
             .service(root)
             .service(api)
             .service(refresh)
+            .service(query_jwt_test)
             .service(health)
     })
     .workers(1);
@@ -120,7 +138,7 @@ async fn api(state: web::Data<AppState>, req: HttpRequest) -> HttpResponse {
 
 #[post("/refresh")]
 async fn refresh(req: HttpRequest) -> HttpResponse {
-    let mut response = HttpResponse::Ok().body("");
+    let mut response = HttpResponse::Ok().finish();
 
     if let Some(auth) = req
         .headers()
@@ -134,6 +152,146 @@ async fn refresh(req: HttpRequest) -> HttpResponse {
         response.headers_mut().remove(AUTHORIZATION);
     }
     response
+}
+
+#[get("/query_test")]
+async fn query_jwt_test(req: HttpRequest) -> HttpResponse {
+    let mut response = HttpResponse::Ok().finish();
+
+    if let Some(auth) = req
+        .headers()
+        .get(AUTHORIZATION)
+        .and_then(|header| header.to_str().ok())
+    {
+        response
+            .headers_mut()
+            .insert(AUTHORIZATION, HeaderValue::from_str(auth).unwrap());
+    } else {
+        response.headers_mut().remove(AUTHORIZATION);
+    }
+    response
+}
+
+static AUTH_REDIRECT: LazyLock<url::Url> =
+    LazyLock::new(|| url::Url::try_from("https://auth.example.com:8443/signin").unwrap());
+static SIGNIN_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
+    LazyLock::new(|| auth::load_encoding_key("./keys/eddsa_mock-auth_private.pem").unwrap());
+const SIGNIN_CHALLENGE_VALID_FOR: u64 = 15;
+
+fn redirect_to_auth(user_id: u64, state: web::Data<AppState>) -> HttpResponse {
+    // generate sign in challenge token valid
+    let (claims, code_bytes) = SigninChallengeToken::new(
+        user_id,
+        SIGNIN_CHALLENGE_VALID_FOR,
+        &mut *state.rng.lock().unwrap(),
+    );
+    let token = auth::encode_claims(&claims, &SIGNIN_PRIVATE_KEY).unwrap();
+
+    // register challenge
+    state
+        .mock_login_vaults
+        .lock()
+        .unwrap()
+        .insert(code_bytes, user_id);
+
+    // register a task that removes the challenge soon
+    let state_clone = state.clone();
+    actix_web::rt::spawn(async move {
+        actix_web::rt::time::sleep(Duration::from_secs(SIGNIN_CHALLENGE_VALID_FOR)).await;
+        state_clone
+            .mock_login_vaults
+            .lock()
+            .unwrap()
+            .remove(&code_bytes)
+    });
+
+    // redirect to auth service for the user to finish signin.
+    let mut url = AUTH_REDIRECT.clone();
+    url.query_pairs_mut().append_pair("code", &token).finish();
+    HttpResponseBuilder::new(StatusCode::TEMPORARY_REDIRECT)
+        .append_header((LOCATION, url.to_string()))
+        .finish()
+}
+
+#[post("/signup")]
+async fn signup(state: web::Data<AppState>, account: web::Json<AccountBodyOwned>) -> HttpResponse {
+    let account = account.0;
+    if !is_valid_email(&account.email) {
+        return HttpResponse::UnprocessableEntity().body("invalid email");
+    }
+
+    if let Err(e) = is_valid_pswd(&account.password) {
+        return HttpResponse::UnprocessableEntity().body(format!("invalid password: {e}"));
+    }
+
+    let (password, user_id) = match state.mock_accounts.lock().unwrap().entry(account.email) {
+        std::collections::hash_map::Entry::Occupied(_) => {
+            return HttpResponse::UnprocessableEntity().body("account exists");
+        }
+        std::collections::hash_map::Entry::Vacant(slot) => {
+            // create account if not exist.
+            let user_id = state
+                .user_count
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            slot.insert((account.password.clone(), user_id));
+            (account.password, user_id)
+        }
+    };
+
+    // write to passwords vault
+    state
+        .passwords
+        .lock()
+        .unwrap()
+        .insert(user_id, password.clone());
+
+    redirect_to_auth(user_id, state)
+}
+
+#[post("/signin")]
+async fn signin(state: web::Data<AppState>, account: web::Json<AccountBodyOwned>) -> HttpResponse {
+    let account = account.0;
+    let user_id = match state.mock_accounts.lock().unwrap().entry(account.email) {
+        std::collections::hash_map::Entry::Occupied(info) => info.get().1,
+        std::collections::hash_map::Entry::Vacant(_) => {
+            return HttpResponse::Unauthorized().finish();
+        }
+    };
+
+    redirect_to_auth(user_id, state)
+}
+
+/// internal api service
+#[post("/credentials")]
+async fn credentials(
+    state: web::Data<AppState>,
+    challenge: web::Json<auth::SigninChallengeToken>,
+) -> HttpResponse {
+    let Ok(code_bytes) = BASE64_STANDARD.decode(&challenge.ext.code) else {
+        return HttpResponse::Unauthorized().finish();
+    };
+    let Ok(code_bytes): Result<auth::RandBytes, _> = code_bytes.try_into() else {
+        return HttpResponse::Unauthorized().finish();
+    };
+    let Some(user_id) = state
+        .mock_login_vaults
+        .lock()
+        .unwrap()
+        .get(&code_bytes)
+        .copied()
+    else {
+        return HttpResponse::Unauthorized().finish();
+    };
+    if user_id == challenge.sub {
+        HttpResponse::Ok().finish()
+    } else {
+        HttpResponse::Unauthorized().finish()
+    }
+}
+
+#[get("/_health")]
+async fn health() -> HttpResponse {
+    HttpResponse::Ok().finish()
 }
 
 fn is_valid_email(email: &str) -> bool {
@@ -221,48 +379,4 @@ fn is_valid_pswd(password: &str) -> Result<(), PasswordError> {
         return Err(PasswordError::MissingSpecial);
     }
     Ok(())
-}
-
-#[post("/signup")]
-async fn signup(state: web::Data<AppState>, account: web::Json<AccountBodyOwned>) -> HttpResponse {
-    let account = account.0;
-    if !is_valid_email(&account.email) {
-        return HttpResponse::UnprocessableEntity().body("invalid email");
-    }
-
-    if let Err(e) = is_valid_pswd(&account.password) {
-        return HttpResponse::UnprocessableEntity().body(format!("invalid password: {e}"));
-    }
-
-    match state.mock_accounts.lock().unwrap().entry(account.email) {
-        std::collections::hash_map::Entry::Occupied(_) => {
-            HttpResponse::UnprocessableEntity().body("account exists")
-        }
-        std::collections::hash_map::Entry::Vacant(slot) => {
-            let user_id = state
-                .user_count
-                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            slot.insert((account.password, user_id));
-            HttpResponse::Ok().body(user_id.to_string())
-        }
-    }
-}
-
-#[post("/signin")]
-async fn signin(state: web::Data<AppState>, account: web::Json<AccountBodyOwned>) -> HttpResponse {
-    match state.mock_accounts.lock().unwrap().get(&account.email) {
-        Some((password, id)) => {
-            if password == &account.password {
-                HttpResponse::Ok().body(id.to_string())
-            } else {
-                HttpResponse::Unauthorized().body("")
-            }
-        }
-        None => HttpResponse::Unauthorized().body(""),
-    }
-}
-
-#[get("/_health")]
-async fn health() -> HttpResponse {
-    HttpResponse::Ok().body("")
 }

@@ -29,6 +29,13 @@ hosts:
           type: "cookie"
           name: "refresh_token"
 
+      "/query_test":
+        backend: "example_api_backend"
+        methods_allowed: ["GET"]
+        auth:
+          type: "query"
+          name: "code"
+
 backends:
   example_root_backend:
     up_streams:
