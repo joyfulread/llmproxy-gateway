@@ -385,6 +385,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "jsonwebtoken",
+ "rand",
  "serde",
  "serde_json",
 ]
@@ -399,7 +400,6 @@ dependencies = [
  "clap 4.5.13",
  "cookie",
  "env_logger",
- "jsonwebtoken",
  "llmproxy-gateway",
  "log",
  "rand",
@@ -1740,10 +1740,14 @@ name = "mock-server"
 version = "0.1.0"
 dependencies = [
  "actix-web",
+ "auth",
+ "base64 0.22.1",
  "env_logger",
  "llmproxy-gateway",
+ "rand",
  "regex",
  "serde",
+ "url",
 ]
 
 [[package]]

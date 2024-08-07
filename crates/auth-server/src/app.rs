@@ -6,28 +6,27 @@ use actix_web::{
     },
     post, web, HttpRequest, HttpResponse, HttpResponseBuilder, Responder,
 };
-use auth::{basic::Credentials, RefreshToken};
+use auth::{RefreshToken, SigninChallengeToken};
 use base64::{prelude::BASE64_STANDARD, Engine as _};
-use jsonwebtoken as jwt;
-use rand::{rngs::StdRng, Rng as _};
+
+use rand::rngs::StdRng;
 use reqwest::{Client, Url};
 use std::sync::Mutex;
 
 use crate::{
-    accounts::{check_signin, check_signup, AccountBody},
     keystore::KeyStore,
     tokens::{
         new_access_token, new_refresh_token, set_cookie_refresh_token, DELETE_COOKIE_REFRESH_TOKEN,
         TOKEN_COOKIE_DOMAIN,
     },
+    upstream::check_credentials,
 };
 
 pub struct AuthApp {
-    pub access_private_key: jwt::EncodingKey,
-    pub refresh_private_key: jwt::EncodingKey,
+    pub access_private_key: auth::EncodingKey,
+    pub refresh_private_key: auth::EncodingKey,
     pub key_store: KeyStore,
-    pub signup_api: Url,
-    pub signin_api: Url,
+    pub credentials_api: Url,
     pub client: Client,
     pub rng: Mutex<StdRng>,
 }
@@ -46,14 +45,14 @@ impl AuthApp {
     }
 
     async fn new_refresh_token(&self, sub: u64) -> Option<String> {
-        let mut jti_bytes = JTIBytes::default();
-        self.rng
-            .lock()
-            .expect("Failed to acquire RNG lock")
-            .fill(&mut jti_bytes);
-        let jti = BASE64_STANDARD.encode(jti_bytes);
-        match new_refresh_token(&self.refresh_private_key, jti, sub) {
-            Ok(token) => {
+        let gen_result = new_refresh_token(
+            &self.refresh_private_key,
+            sub,
+            &mut self.rng.lock().unwrap(),
+        );
+        match gen_result {
+            Ok((token, jti_bytes)) => {
+                // write new token to key store
                 self.key_store.insert_jti(&jti_bytes).await;
                 Some(token)
             }
@@ -67,77 +66,31 @@ impl AuthApp {
         }
     }
 
-    async fn check_signup(&self, credentials: &Credentials) -> Result<u64, (StatusCode, String)> {
-        let account_body = AccountBody {
-            email: &credentials.user_id,
-            password: &credentials.password,
-        };
-        check_signup(&self.client, &self.signup_api, &account_body).await
+    async fn check_signin(&self, code: &SigninChallengeToken) -> Result<(), StatusCode> {
+        check_credentials(&self.client, &self.credentials_api, code).await
     }
-
-    async fn check_signin(&self, credentials: &Credentials) -> Result<u64, StatusCode> {
-        let account_body = AccountBody {
-            email: &credentials.user_id,
-            password: &credentials.password,
-        };
-        check_signin(&self.client, &self.signin_api, &account_body).await
-    }
-}
-
-#[post("/signup")]
-pub async fn signup(secrets: web::Data<AuthApp>, req: HttpRequest) -> impl Responder {
-    let auth_header = req
-        .headers()
-        .get(AUTHORIZATION)
-        .and_then(|value| value.to_str().ok());
-
-    let Some(credentials) = auth_header.and_then(|value| Credentials::from_header(value).ok())
-    else {
-        return HttpResponse::Unauthorized().body("");
-    };
-
-    let sub = match secrets.check_signup(&credentials).await {
-        Ok(sub) => sub,
-        Err((status, body)) => return HttpResponseBuilder::new(status).body(body),
-    };
-
-    let (Some(refresh_token), Some(access_token)) = (
-        secrets.new_refresh_token(sub).await,
-        secrets.new_access_token(sub),
-    ) else {
-        return HttpResponse::InternalServerError().body("");
-    };
-
-    HttpResponse::Ok()
-        .append_header((
-            SET_COOKIE,
-            set_cookie_refresh_token(&refresh_token, &TOKEN_COOKIE_DOMAIN).to_string(),
-        ))
-        .body(access_token)
 }
 
 #[post("/signin")]
 pub async fn signin(secrets: web::Data<AuthApp>, req: HttpRequest) -> impl Responder {
-    let auth_header = req
+    let Some(code) = req
         .headers()
         .get(AUTHORIZATION)
-        .and_then(|value| value.to_str().ok());
-
-    let Some(credentials) = auth_header.and_then(|value| Credentials::from_header(value).ok())
+        .and_then(|value| value.to_str().ok())
+        .and_then(|payload| auth::decode_payload::<SigninChallengeToken>(payload).ok())
     else {
-        return HttpResponse::Unauthorized().body("");
+        return HttpResponse::Unauthorized().finish();
     };
 
-    let sub = match secrets.check_signin(&credentials).await {
-        Ok(sub) => sub,
-        Err(status) => return HttpResponseBuilder::new(status).body(""),
+    if let Err(status) = secrets.check_signin(&code).await {
+        return HttpResponseBuilder::new(status).finish();
     };
 
     let (Some(refresh_token), Some(access_token)) = (
-        secrets.new_refresh_token(sub).await,
-        secrets.new_access_token(sub),
+        secrets.new_refresh_token(code.sub).await,
+        secrets.new_access_token(code.sub),
     ) else {
-        return HttpResponse::InternalServerError().body("");
+        return HttpResponse::InternalServerError().finish();
     };
 
     HttpResponse::Ok()
@@ -156,23 +109,23 @@ pub async fn signout(secrets: web::Data<AuthApp>, req: HttpRequest) -> impl Resp
         .and_then(|value| value.to_str().ok())
         .and_then(|payload| auth::decode_payload::<RefreshToken>(payload).ok())
     else {
-        return HttpResponse::Unauthorized().body("");
+        return HttpResponse::Unauthorized().finish();
     };
 
     let Ok(jti_bytes) = BASE64_STANDARD.decode(refresh_token.ext.jti.as_bytes()) else {
-        return HttpResponse::Unauthorized().body("");
+        return HttpResponse::Unauthorized().finish();
     };
 
     let Ok(jti_bytes) = jti_bytes.try_into() else {
-        return HttpResponse::Unauthorized().body("");
+        return HttpResponse::Unauthorized().finish();
     };
 
     if secrets.key_store.remove_jti(&jti_bytes).await {
-        HttpResponse::Ok()
+        HttpResponse::NoContent()
             .append_header((SET_COOKIE, DELETE_COOKIE_REFRESH_TOKEN.as_str()))
-            .body("")
+            .finish()
     } else {
-        HttpResponse::Unauthorized().body("")
+        HttpResponse::Unauthorized().finish()
     }
 }
 
@@ -185,28 +138,28 @@ pub async fn refresh(secrets: web::Data<AuthApp>, req: HttpRequest) -> impl Resp
         .and_then(|payload| auth::decode_payload::<RefreshToken>(payload).ok())
     else {
         log::error!("error decoding refresh token (should NEVER happen)");
-        return HttpResponse::InternalServerError().body("");
+        return HttpResponse::InternalServerError().finish();
     };
 
     let Ok(jti_bytes) = BASE64_STANDARD.decode(refresh_token.ext.jti.as_bytes()) else {
-        return HttpResponse::Unauthorized().body("");
+        return HttpResponse::Unauthorized().finish();
     };
 
     let Ok(jti_bytes) = jti_bytes.try_into() else {
-        return HttpResponse::Unauthorized().body("");
+        return HttpResponse::Unauthorized().finish();
     };
 
     if let Some(true) = secrets.key_store.contains_jti(&jti_bytes).await {
         secrets.new_access_token(refresh_token.sub).map_or_else(
-            || HttpResponse::InternalServerError().body(""),
+            || HttpResponse::InternalServerError().finish(),
             |token| HttpResponse::Ok().body(token),
         )
     } else {
-        HttpResponse::Unauthorized().body("")
+        HttpResponse::Unauthorized().finish()
     }
 }
 
 #[get("/_health")]
 pub async fn health() -> HttpResponse {
-    HttpResponse::Ok().body("")
+    HttpResponse::Ok().finish()
 }

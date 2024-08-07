@@ -195,6 +195,9 @@ pub enum AuthMethod {
     /// Authentication by cookie.
     #[serde(rename = "cookie")]
     Cookie { name: String },
+    /// Authentication by query string code.
+    #[serde(rename = "query")]
+    Query { name: String },
     /// By `AUTHENTICATION` header.
     #[serde(rename = "bearer")]
     Bearer,
