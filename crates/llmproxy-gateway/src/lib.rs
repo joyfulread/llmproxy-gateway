@@ -104,7 +104,10 @@ impl ProxyHttp for GateWay {
                     .and_then(|p| p.query())
                 {
                     Some(query) => {
-                        PathAndQuery::from_maybe_shared(format!("{}?{}", uri.path(), query)).ok()
+                        PathAndQuery::from_maybe_shared(format!("{}?{}", uri.path(), query)).map_or_else(|e| {
+                            log::warn!("error building PathAndQuery when error replacing alt uri for http2: {}", e);
+                            None
+                        }, Some)
                     }
                     None => uri.path_and_query().cloned(),
                 };
