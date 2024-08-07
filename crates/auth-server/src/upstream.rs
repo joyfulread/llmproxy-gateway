@@ -5,7 +5,7 @@ use isahc::HttpClient;
 /// The credential api should check whether the code exists.
 pub async fn check_credentials(
     client: &HttpClient,
-    api_path: &str,
+    api_path: &url::Url,
     code: &SigninChallengeToken,
 ) -> Result<(), StatusCode> {
     let Ok(code) = serde_json::to_string(code) else {
@@ -13,7 +13,7 @@ pub async fn check_credentials(
     };
     let Ok(req) = isahc::Request::builder()
         .method(isahc::http::Method::POST)
-        .uri(api_path)
+        .uri(api_path.to_string())
         .header(isahc::http::header::CONTENT_TYPE, "application/json")
         .body(code)
     else {

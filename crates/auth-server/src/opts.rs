@@ -24,7 +24,7 @@ pub struct Config {
     /// Upstream api for checking credentials (addr).
     pub credentials_api_addr: gateway::SocketAddrConfig,
     /// Upstream api for checking credentials (path).
-    pub credentials_api_path: gateway::EndpointPath,
+    pub credentials_api_path: url::Url,
     /// redis for k-v store.
     pub redis: url::Url,
     /// The duration in seconds for which an access token is valid.

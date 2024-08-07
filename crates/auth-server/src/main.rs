@@ -63,7 +63,7 @@ fn main() -> std::io::Result<()> {
             access_private_key,
             refresh_private_key,
             key_store,
-            credentials_api_path: CONF.credentials_api_path.0.clone(),
+            credentials_api_path: CONF.credentials_api_path.clone(),
             client,
             rng: Arc::new(Mutex::new(StdRng::from_entropy())),
         };

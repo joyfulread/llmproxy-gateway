@@ -27,7 +27,7 @@ pub struct AuthApp {
     pub access_private_key: Arc<auth::EncodingKey>,
     pub refresh_private_key: Arc<auth::EncodingKey>,
     pub key_store: Arc<KeyStore>,
-    pub credentials_api_path: String,
+    pub credentials_api_path: url::Url,
     pub client: HttpClient,
     pub rng: Arc<Mutex<StdRng>>,
 }
