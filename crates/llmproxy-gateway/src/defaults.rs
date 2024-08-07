@@ -22,6 +22,11 @@ pub fn default_enable_h2() -> bool {
     true
 }
 
+/// whether enable h2.
+pub fn default_h2c() -> bool {
+    true
+}
+
 /// Default load balancing weight.
 pub fn default_load_balancing_weight() -> Option<usize> {
     Some(1)
@@ -40,7 +45,7 @@ pub fn default_auth() -> Option<AuthMethod> {
 /// Default upstream tcp stream PeerOptions.
 pub fn peer_options() -> PeerOptions {
     let mut peer_options = PeerOptions::new();
-    peer_options.alpn = ALPN::H2H1;
+    peer_options.alpn = ALPN::H2; // all h2 backends.
     peer_options.connection_timeout = Some(Duration::from_secs(10));
     peer_options.total_connection_timeout = Some(Duration::from_secs(30));
     peer_options.read_timeout = Some(Duration::from_secs(5));

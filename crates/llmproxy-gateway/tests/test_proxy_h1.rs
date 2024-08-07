@@ -5,7 +5,8 @@ use http::{
     header::{AUTHORIZATION, COOKIE},
     Method, StatusCode,
 };
-use std::time::Duration;
+use reqwest::Client;
+use std::{sync::LazyLock, time::Duration};
 
 const URL: &str = "http://example.com:8080";
 const URL_API: &str = "http://example.com:8080/api";
@@ -16,6 +17,18 @@ const URL_API_ALT: &str = "http://www.example.com:8080/api";
 const ROOT_IP_RATE_LIMIT: usize = 20;
 const API_IP_RATE_LIMIT: usize = 30;
 const API_ID_RATE_LIMIT: usize = 20;
+
+pub static CLIENT: LazyLock<Client> = LazyLock::new(|| client());
+
+fn client() -> reqwest::Client {
+    reqwest::ClientBuilder::new()
+        .resolve("example.com", GATEWAY_ADDR)
+        .resolve("www.example.com", GATEWAY_ADDR)
+        .http1_only()
+        .no_proxy()
+        .build()
+        .unwrap()
+}
 
 async fn request_root(method: Method, expect: &str) {
     let response = CLIENT.request(method, URL).send().await.unwrap();

@@ -2,6 +2,7 @@ use clap::Parser as _;
 use gateway::opt::Opt;
 use gateway::proxy_service::{self, ProxyService};
 use gateway::GateWay;
+use pingora_core::apps::HttpServerOptions;
 use pingora_core::server::Server;
 use pingora_proxy::http_proxy_service;
 
@@ -32,9 +33,28 @@ fn main() -> Result<(), String> {
             tls: matches!(proxy_service.listen, proxy_service::Listen::Tls { .. }),
         },
     );
+
+    // use h2c
+    let mut enable_h2c = || {
+        let app_logic = proxy.app_logic_mut().unwrap();
+        let mut server_options = HttpServerOptions::default();
+        server_options.h2c = true;
+        app_logic.server_options = Some(server_options);
+    };
+
     match proxy_service.listen {
-        proxy_service::Listen::NoTlsInet { addr } => proxy.add_tcp(&addr),
-        proxy_service::Listen::NoTlsUnix { addr } => proxy.add_uds(&addr, None),
+        proxy_service::Listen::NoTlsInet { addr, h2c } => {
+            if h2c {
+                enable_h2c();
+            }
+            proxy.add_tcp(&addr)
+        }
+        proxy_service::Listen::NoTlsUnix { addr, h2c } => {
+            if h2c {
+                enable_h2c();
+            }
+            proxy.add_uds(&addr, None)
+        }
         proxy_service::Listen::Tls { addr, tls } => {
             proxy.add_tls_with_settings(&addr.to_string(), None, tls)
         }

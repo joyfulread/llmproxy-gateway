@@ -76,6 +76,9 @@ pub enum ListenConfig {
     NoTls {
         /// Tcp or unix socket address.
         addr: SocketAddrConfig,
+        /// Whether to use h2c for HTTP.
+        #[serde(default = "default_h2c")]
+        h2c: bool,
     },
 }
 

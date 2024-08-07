@@ -1,4 +1,4 @@
-bind: "unix:/tmp/auth-server.socks"
+bind: "127.0.0.1:8002"
 access_private_key: "keys/eddsa_mock_private.pem"
 refresh_private_key: "keys/eddsa_mock-refresh_private.pem"
 auth_server_domain: "https://auth.example.com"
