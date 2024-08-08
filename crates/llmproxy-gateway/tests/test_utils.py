@@ -99,7 +99,7 @@ def run_tests(test_name: str):
         test_name
     ]).wait()
     if code != 0:
-        print(f"Test {test_name} failed")
+        print("Test", test_name, "failed")
         exit(code)
 
 

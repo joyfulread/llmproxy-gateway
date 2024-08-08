@@ -44,8 +44,8 @@ pub fn load_encoding_key<P: AsRef<Path>>(path: P) -> Result<EncodingKey, String>
 const ALGO: Algorithm = Algorithm::EdDSA;
 static VALIDATION: LazyLock<Validation> = LazyLock::new(|| {
     let mut val = Validation::new(ALGO);
-    // 10 seconds leeway
-    val.leeway = 10;
+    // no leeway
+    val.leeway = 0;
     // no required fields for performance
     val.required_spec_claims = HashSet::with_capacity(0);
     val
