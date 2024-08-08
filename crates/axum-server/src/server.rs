@@ -2,7 +2,7 @@
 use axum::{body::Body, Router};
 use gateway::SocketAddr;
 use hyper::{body::Incoming, Request};
-use hyper_util::rt::{TokioExecutor, TokioIo};
+use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use std::{future::poll_fn, time::Duration};
 use tokio::{
     net::{TcpListener, UnixListener},
@@ -162,6 +162,10 @@ async fn handle_conn_h2c<I: hyper::rt::Read + hyper::rt::Write + Unpin + Send + 
     let hyper_service = hyper_util::service::TowerToHyperService::new(tower_service);
 
     if let Err(err) = hyper_util::server::conn::auto::Builder::new(TokioExecutor::new())
+        .http2()
+        .keep_alive_timeout(Duration::from_secs(60))
+        .keep_alive_interval(Duration::from_secs(10))
+        .timer(TokioTimer::new())
         .serve_connection_with_upgrades(stream, hyper_service)
         .await
     {
