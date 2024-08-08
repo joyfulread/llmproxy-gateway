@@ -19,8 +19,8 @@ fn invalid_file_path_should_error() {
 fn load_invalid_config(file_name: &str, yaml: &str) -> Result<ProxyService, String> {
     let file_name = format!("tests/invalid_configs/{}", file_name);
     let path = Path::new(&file_name);
-    fs::write(&path, yaml).unwrap();
-    ProxyService::load(&path)
+    fs::write(path, yaml).unwrap();
+    ProxyService::load(path)
 }
 
 #[test]
