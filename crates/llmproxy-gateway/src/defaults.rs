@@ -52,9 +52,9 @@ pub fn peer_options() -> PeerOptions {
     peer_options.write_timeout = Some(Duration::from_secs(5));
     peer_options.verify_cert = true;
     peer_options.verify_hostname = true;
-    peer_options.h2_ping_interval = Some(Duration::from_secs(60));
-    peer_options.max_h2_streams = 128;
-    peer_options.idle_timeout = Some(Duration::from_secs(60));
+    peer_options.h2_ping_interval = Some(Duration::from_secs(10));
+    peer_options.max_h2_streams = 200;
+    peer_options.idle_timeout = Some(Duration::from_secs(10 * 60));
     peer_options.second_keyshare = true;
     peer_options.tcp_recv_buf = Some(65536);
     peer_options.tcp_keepalive = Some(TcpKeepalive {
