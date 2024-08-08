@@ -11,7 +11,6 @@ __all__ = [
     "split_dict",
     "run_all_services",
     "ThreadWithErrors",
-    "CleanChildProcesses"
 ]
 
 
@@ -116,14 +115,11 @@ def run_all_services():
     run_gateway()
 
 
-class CleanChildProcesses:
-    def __enter__(self):
-        os.setpgrp() # create new process group, become its leader
-    def __exit__(self, type, value, traceback):
-        try:
-            os.killpg(0, signal.SIGTERM) # kill all processes in my group
-        except KeyboardInterrupt:
-            # SIGINT is delievered to this process as well as the child processes.
-            # Ignore it so that the existing exception, if any, is returned. This
-            # leaves us with a clean exit code if there was no exception.
-            pass
+def kill_all():
+    for process in PROCESSES.values():
+        process.terminate()
+    for process in PROCESSES.values():
+        process.wait()
+
+
+atexit.register(kill_all)

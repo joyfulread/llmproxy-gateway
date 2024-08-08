@@ -112,8 +112,10 @@ def kill_processes(keys: List[str]):
 
 
 def kill_all():
-    for _, p in PROCESSES.items():
+    for p in PROCESSES.values():
         p.terminate()
+    for p in PROCESSES.values():
+        p.wait()
 
 
 atexit.register(kill_all)
