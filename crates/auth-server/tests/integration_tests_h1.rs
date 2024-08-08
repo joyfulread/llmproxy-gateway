@@ -13,7 +13,7 @@ use tokio::time::sleep;
 pub const GATEWAY_ADDR: SocketAddr =
     SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::new(127, 0, 0, 1), 8443));
 pub const CA_CERT: &str = "../../certs/ca.crt";
-const N_THREADS: usize = 20;
+const N_THREADS: usize = 25;
 const TEST_DATA_CSV: &str = "tests/Test Data.csv";
 const AUTH_SERVER_URL: &str = "https://auth.example.com:8443";
 const MOCK_SERVER_URL: &str = "https://www.example.com:8443";
@@ -35,8 +35,7 @@ fn client() -> reqwest::Client {
     reqwest::ClientBuilder::new()
         .resolve("auth.example.com", GATEWAY_ADDR)
         .resolve("www.example.com", GATEWAY_ADDR)
-        // .http1_only()
-        .pool_max_idle_per_host(0)
+        .http1_only()
         .redirect(Policy::limited(5))
         .add_root_certificate(cert)
         .no_proxy()

@@ -23,8 +23,12 @@ def run_tests(test_name: str):
 def main():
     run_all_services()
     time.sleep(5)
-    # test_func_threads(test_normal_flow)
-    run_tests("integration_tests")
+    run_tests("integration_tests_h1")
+    kill_all()
+    time.sleep(3)
+    run_all_services()
+    time.sleep(5)
+    run_tests("integration_tests_h2")
     print("All tests passed!")
 
 
