@@ -11,6 +11,22 @@ jobs:
   release:
     runs-on: ubuntu-20.04
 
+    # Service containers to run with `runner-job`
+    services:
+      # Label used to access the service container
+      redis:
+        # Docker Hub image
+        image: redis
+        # Set health checks to wait until redis has started
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          # Maps port 6379 on service container to the host
+          - 6666:6379
+
     permissions:
       contents: write
 
@@ -26,15 +42,19 @@ jobs:
           override: true
 
       - name: Check Clippy
-        run: cargo clippy -- -D warnings
+        run: cargo clippy --all-targets -- -D warnings
 
       - name: Build
         run: cargo build --release --all-targets
 
-      - name: Run tests
+      - name: Run gateway tests
         run: |
           cargo test --release -p llmproxy-gateway --lib
           python3 ./crates/llmproxy-gateway/tests/integration_tests.py
+
+      - name: Run auth-server tests
+        run: |
+          python3 ./crates/auth-server/tests/integration_tests.py
 
       - name: Upload artifact for workflow
         uses: actions/upload-artifact@v4

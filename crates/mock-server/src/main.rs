@@ -151,13 +151,15 @@ async fn query_jwt_test(req: Request) -> impl IntoResponse {
     response
 }
 
-static AUTH_REDIRECT: LazyLock<url::Url> =
+static AUTH_SIGNIN: LazyLock<url::Url> =
     LazyLock::new(|| url::Url::try_from("https://auth.example.com:8443/signin").unwrap());
+static AUTH_SIGNUP: LazyLock<url::Url> =
+    LazyLock::new(|| url::Url::try_from("https://auth.example.com:8443/signup").unwrap());
 static SIGNIN_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
     LazyLock::new(|| auth::load_encoding_key("./keys/eddsa_mock-auth_private.pem").unwrap());
 const SIGNIN_CHALLENGE_VALID_FOR: u64 = 10;
 
-fn redirect_to_auth(user_id: u64, state: Arc<AppState>) -> Response {
+fn redirect_to_auth(user_id: u64, state: Arc<AppState>, url: &url::Url) -> Response {
     // generate sign in challenge token valid
     let (claims, code_bytes) = SigninChallengeToken::new(
         user_id,
@@ -185,7 +187,7 @@ fn redirect_to_auth(user_id: u64, state: Arc<AppState>) -> Response {
     });
 
     // redirect to auth service for the user to finish signin.
-    let mut url = AUTH_REDIRECT.clone();
+    let mut url = url.clone();
     url.query_pairs_mut().append_pair("code", &token);
     Redirect::temporary(url.as_str()).into_response()
 }
@@ -227,7 +229,7 @@ async fn signup(
         .unwrap()
         .insert(user_id, password.clone());
 
-    redirect_to_auth(user_id, state)
+    redirect_to_auth(user_id, state, &AUTH_SIGNUP)
 }
 
 async fn signin(
@@ -241,7 +243,7 @@ async fn signin(
         }
     };
 
-    redirect_to_auth(user_id, state)
+    redirect_to_auth(user_id, state, &AUTH_SIGNIN)
 }
 
 /// internal api service
@@ -322,7 +324,7 @@ fn is_valid_pswd(password: &str) -> Result<(), PasswordError> {
     if password.len() < 8 || password.len() > 64 {
         return Err(PasswordError::InvalidLength);
     }
-    const SPECIAL_CHARS: &str = "!@#$%^&*()-_+=~`[]{}|;:,.<>?";
+    const SPECIAL_CHARS: &str = "!@#$%^&*()-_+=~`[]<>{}|;:,.<>?'/";
     let mut has_upper = false;
     let mut has_lower = false;
     let mut has_digit = false;

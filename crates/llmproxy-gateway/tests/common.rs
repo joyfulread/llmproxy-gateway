@@ -7,8 +7,8 @@ use std::{
 pub const GATEWAY_ADDR: SocketAddr =
     SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::new(127, 0, 0, 1), 8080));
 pub const CA_CERT: &str = "../../certs/ca.crt";
-pub static JWT: LazyLock<String> = LazyLock::new(|| gen_jwt());
-pub static REFRESH_TOKEN: LazyLock<String> = LazyLock::new(|| gen_refresh_token());
+pub static JWT: LazyLock<String> = LazyLock::new(gen_jwt);
+pub static REFRESH_TOKEN: LazyLock<String> = LazyLock::new(gen_refresh_token);
 
 const USER_ID: u64 = 666;
 const ENCODING_KEY: &str = "../../keys/eddsa_mock_private.pem";

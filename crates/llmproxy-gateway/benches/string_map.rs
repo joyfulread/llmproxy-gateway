@@ -1,3 +1,4 @@
+#![allow(clippy::unit_arg)]
 use criterion::{criterion_group, criterion_main, Criterion};
 use std::collections::{BTreeMap, HashMap};
 
@@ -58,10 +59,9 @@ fn bench_btree_map_not_found(c: &mut Criterion) {
 }
 
 fn bench_vec_found(c: &mut Criterion) {
-    let mut map = Vec::new();
-    map.push(("/".to_string(), "root".to_string()));
-    map.push(("/app".to_string(), "app_dir".to_string()));
-    map.push(("/auth".to_string(), "auth_service".to_string()));
+    let map = [("/".to_string(), "root".to_string()),
+        ("/app".to_string(), "app_dir".to_string()),
+        ("/auth".to_string(), "auth_service".to_string())];
     c.bench_function("bench_vec_found", |b| {
         b.iter(|| {
             std::hint::black_box(for _ in 1..=100 {
@@ -72,10 +72,9 @@ fn bench_vec_found(c: &mut Criterion) {
 }
 
 fn bench_vec_not_found(c: &mut Criterion) {
-    let mut map = Vec::new();
-    map.push(("/".to_string(), "root".to_string()));
-    map.push(("/app".to_string(), "app_dir".to_string()));
-    map.push(("/auth".to_string(), "auth_service".to_string()));
+    let map = [("/".to_string(), "root".to_string()),
+        ("/app".to_string(), "app_dir".to_string()),
+        ("/auth".to_string(), "auth_service".to_string())];
     c.bench_function("bench_vec_miss", |b| {
         b.iter(|| {
             std::hint::black_box(for _ in 1..=100 {
@@ -102,10 +101,9 @@ fn bench_vec_not_found_large(c: &mut Criterion) {
 }
 
 fn bench_vec_binary_search_not_found(c: &mut Criterion) {
-    let mut map = Vec::new();
-    map.push(("/".to_string(), "root".to_string()));
-    map.push(("/app".to_string(), "app_dir".to_string()));
-    map.push(("/auth".to_string(), "auth_service".to_string()));
+    let map = [("/".to_string(), "root".to_string()),
+        ("/app".to_string(), "app_dir".to_string()),
+        ("/auth".to_string(), "auth_service".to_string())];
     c.bench_function("bench_vec_binary_search_miss", |b| {
         b.iter(|| {
             std::hint::black_box(for _ in 1..=100 {

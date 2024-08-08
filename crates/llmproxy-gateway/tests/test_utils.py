@@ -99,7 +99,7 @@ def run_tests(test_name: str):
         test_name
     ]).wait()
     if code != 0:
-        print(f"Test {test_name} failed")
+        print("Test", test_name, "failed")
         exit(code)
 
 
@@ -112,8 +112,10 @@ def kill_processes(keys: List[str]):
 
 
 def kill_all():
-    for _, p in PROCESSES.items():
+    for p in PROCESSES.values():
         p.terminate()
+    for p in PROCESSES.values():
+        p.wait()
 
 
 atexit.register(kill_all)

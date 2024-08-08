@@ -137,6 +137,14 @@ impl ProxyHttp for GateWay {
         Ok(())
     }
 
+    fn suppress_error_log(&self, _session: &Session, _ctx: &Self::CTX, error: &Error) -> bool {
+        match error.esource() {
+            // suppress downstream error
+            ErrorSource::Downstream => true,
+            _ => false,
+        }
+    }
+
     async fn logging(
         &self,
         session: &mut Session,

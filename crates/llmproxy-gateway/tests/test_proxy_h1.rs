@@ -18,7 +18,7 @@ const ROOT_IP_RATE_LIMIT: usize = 20;
 const API_IP_RATE_LIMIT: usize = 30;
 const API_ID_RATE_LIMIT: usize = 20;
 
-pub static CLIENT: LazyLock<Client> = LazyLock::new(|| client());
+pub static CLIENT: LazyLock<Client> = LazyLock::new(client);
 
 fn client() -> reqwest::Client {
     reqwest::ClientBuilder::new()
