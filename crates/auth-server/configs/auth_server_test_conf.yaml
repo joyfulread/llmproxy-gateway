@@ -7,4 +7,4 @@ credentials_api_path: "http://some_host/credentials"
 redis: "redis://127.0.0.1:6666"
 access_token_valid_for_secs: 5 # test configuration
 refresh_token_valid_for_secs: 10 # test configuration
-workers: 2
+workers: 4

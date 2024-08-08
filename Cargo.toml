@@ -30,6 +30,7 @@ hyper-util = { version = "0.1", default-features = false, features = [
     "http1",
     "http2",
     "tokio",
+    "service",
 ] }
 isahc = { version = "1.7", features = ["static-ssl"] }
 jsonwebtoken = "9.3"

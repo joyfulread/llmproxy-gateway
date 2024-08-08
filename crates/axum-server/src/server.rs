@@ -1,14 +1,14 @@
 //! All server related code
-use axum::Router;
+use axum::{body::Body, Router};
 use gateway::SocketAddr;
 use hyper::{body::Incoming, Request};
 use hyper_util::rt::{TokioExecutor, TokioIo};
-use std::time::Duration;
+use std::{future::poll_fn, time::Duration};
 use tokio::{
     net::{TcpListener, UnixListener},
     time::timeout,
 };
-use tower::Service;
+use tower::{Service, ServiceExt as _};
 
 const GRACEFUL_SHUTDOWN: Duration = Duration::from_secs(15);
 
@@ -142,19 +142,26 @@ async fn handle_conn_h2c<I: hyper::rt::Read + hyper::rt::Write + Unpin + Send + 
     stream: I,
     close_rx: tokio::sync::watch::Receiver<()>,
 ) {
-    // Hyper also has its own `Service` trait and doesn't use tower. We can use
-    // `hyper::service::service_fn` to create a hyper `Service` that calls our app through
-    // `tower::Service::call`.
-    let hyper_service = hyper::service::service_fn(move |request: Request<Incoming>| {
-        // We have to clone `app` because hyper's `Service` uses `&self` whereas
-        // tower's `Service` requires `&mut self`.
-        // We don't need to call `poll_ready` since `Router` is always ready.
-        let mut app = app.clone();
-        app.as_service().call(request)
-    });
+    let mut make_service = app.into_make_service();
+
+    poll_fn(|cx| {
+        <axum::routing::IntoMakeService<axum::Router> as tower::Service<Request<Body>>>::poll_ready(
+            &mut make_service,
+            cx,
+        )
+    })
+    .await
+    .unwrap_or_else(|err| match err {});
+
+    let tower_service = make_service
+        .call(&stream)
+        .await
+        .unwrap_or_else(|err| match err {})
+        .map_request(|req: Request<Incoming>| req.map(Body::new));
+
+    let hyper_service = hyper_util::service::TowerToHyperService::new(tower_service);
 
     if let Err(err) = hyper_util::server::conn::auto::Builder::new(TokioExecutor::new())
-        .http2()
         .serve_connection_with_upgrades(stream, hyper_service)
         .await
     {
@@ -221,6 +228,20 @@ async fn handle_accept_error(err: std::io::Error) {
         log::error!("accept error: {err}");
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
+
+    // [From `hyper::Server` in 0.14](https://github.com/hyperium/hyper/blob/v0.14.27/src/server/tcp.rs#L186)
+    //
+    // > A possible scenario is that the process has hit the max open files
+    // > allowed, and so trying to accept a new connection will fail with
+    // > `EMFILE`. In some cases, it's preferable to just wait for some time, if
+    // > the application will likely close some files (or connections), and try
+    // > to accept the connection again. If this option is `true`, the error
+    // > will be logged at the `error` level, since it is still a big deal,
+    // > and then the listener will sleep for 1 second.
+    //
+    // hyper allowed customizing this but axum does not.
+    log::error!("accept error: {err}");
+    tokio::time::sleep(Duration::from_secs(1)).await;
 }
 
 #[inline]
