@@ -155,7 +155,7 @@ impl Hosts {
                 return Err(Error::create(
                     ErrorType::InternalError,
                     ErrorSource::Internal,
-                    Some("missing jwt private key".into()),
+                    Some("missing jwt public key".into()),
                     None,
                 ));
             };
