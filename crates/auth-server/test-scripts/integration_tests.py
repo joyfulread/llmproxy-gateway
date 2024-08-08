@@ -9,7 +9,7 @@ import urllib3
 urllib3.disable_warnings()
 
 
-N_THREADS = 4
+N_THREADS = 20
 TEST_DATA_CSV = "crates/auth-server/test-scripts/Test Data.csv"
 AUTH_SERVER_URL = "https://auth.example.com:8443"
 MOCK_SERVER_URL = "https://www.example.com:8443"
@@ -153,12 +153,12 @@ atexit.register(at_exit)
 
 # Note: Before running the tests, a redis at localhost:6666 should be running.
 def main():
-    # run_all_services()
-    # time.sleep(10)
+    run_all_services()
+    time.sleep(5)
     test_func_threads(test_normal_flow)
     print("All tests passed!")
 
 
 if __name__ == "__main__":
-    # with CleanChildProcesses():
-    main()
+    with CleanChildProcesses():
+        main()

@@ -30,21 +30,37 @@ def cargo_build_release():
     ]).wait()
 
 
-def run_mock_server():
+def run_mock_server(log_level: str = "info"):
     PROCESSES[MOCK_SERVER_KEY] = subprocess.Popen(
-        ["./crates/auth-server/test-scripts/run-mock-server.sh"],
+        [
+            "target/release/mock-server",
+            "unix:/tmp/mock-server-1.sock"
+        ],
+        env={"RUST_LOG": log_level},
     )
 
 
-def run_gateway():
+def run_gateway(log_level: str = "info"):
     PROCESSES[GATEWAY_KEY] = subprocess.Popen(
-        ["./crates/auth-server/test-scripts/run-gateway.sh"],
+        [
+            "target/release/llmproxy-gateway",
+            "-c",
+            "crates/auth-server/configs/pingora_conf.yaml",
+            "-p",
+            "crates/auth-server/configs/gateway_conf.yaml",
+        ],
+        env={"RUST_LOG": log_level},
     )
 
 
-def run_auth_server():
+def run_auth_server(log_level: str = "info"):
     PROCESSES[AUTH_SERVER_KEY] = subprocess.Popen(
-        ["./crates/auth-server/test-scripts/run-auth-server.sh"],
+        [
+            "target/release/auth-server",
+            "-c",
+            "crates/auth-server/configs/auth_server_test_conf.yaml"
+        ],
+        env={"RUST_LOG": log_level},
     )
 
 

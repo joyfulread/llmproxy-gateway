@@ -54,8 +54,8 @@ jobs:
 
       - name: Run auth-server tests
         run: |
-          python3 ./crates/auth-server/test-scripts/run_all_services.py &
-          sleep 5
+          echo "127.0.0.1 www.example.com" | sudo tee -a /etc/hosts > /dev/null
+          echo "127.0.0.1 auth.example.com" | sudo tee -a /etc/hosts > /dev/null
           python3 ./crates/auth-server/test-scripts/integration_tests.py
 
       - name: Upload artifact for workflow
