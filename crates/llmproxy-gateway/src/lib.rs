@@ -6,7 +6,7 @@ pub mod proxy_service;
 
 use async_trait::async_trait;
 use counters::*;
-use defaults::ROBIN_ROUND_MAX_ITER;
+use defaults::{DEFAULT_PEER_OPTIONS, ROBIN_ROUND_MAX_ITER};
 use http::{
     header::{AUTHORIZATION, STRICT_TRANSPORT_SECURITY},
     uri::{Parts, PathAndQuery},
@@ -80,7 +80,7 @@ impl ProxyHttp for GateWay {
             proxy: None,
             client_cert_key: None,
             group_key: 0,
-            options: defaults::default_peer_options(),
+            options: DEFAULT_PEER_OPTIONS,
         });
         Ok(peer)
     }
