@@ -6,6 +6,7 @@ use axum::{
     routing::{get, post},
     Json,
 };
+use axum_server::server::ServerConfig;
 use base64::{prelude::BASE64_STANDARD, Engine as _};
 use gateway::SocketAddrConfig;
 use rand::{rngs::StdRng, SeedableRng};
@@ -92,7 +93,11 @@ fn main() -> std::io::Result<()> {
         .build()
         .expect("failed to start runtime");
 
-    rt.block_on(axum_server::server::run_server_h2c(&app, &addr))
+    rt.block_on(axum_server::server::run_server_h2c(
+        &app,
+        &addr,
+        ServerConfig::default(),
+    ))
 }
 
 async fn root(State(state): State<Arc<AppState>>) -> impl IntoResponse {
