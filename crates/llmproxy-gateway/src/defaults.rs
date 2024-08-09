@@ -39,7 +39,7 @@ pub fn default_auth() -> Option<AuthMethod> {
     Some(AuthMethod::Bearer)
 }
 
-const DEFAULT_MAX_H2_STREAMS: usize = 128;
+const DEFAULT_MAX_H2_STREAMS: usize = 1;
 const DEFAULT_H2_KEEP_ALIVE_TIMEOUT: Option<Duration> = Some(Duration::from_secs(10 * 60));
 const DEFAULT_H2_KEEP_ALIVE_INTERVAL: Option<Duration> = Some(Duration::from_secs(60));
 
