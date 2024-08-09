@@ -106,47 +106,8 @@ impl Hosts {
         // Authentication required
         if let AuthSettings::Private { rate, auth } = &endpoint.auth {
             let Some(token) = (match auth {
-                AuthMethod::Cookie { name } => session
-                    .get_header(COOKIE)
-                    .and_then(|value| value.to_str().ok())
-                    .and_then(|value| {
-                        Cookie::split_parse(value).find_map(|cookie| {
-                            if cookie.as_ref().is_ok_and(|cookie| cookie.name() == name) {
-                                cookie.ok().as_ref().and_then(Cookie::value_raw)
-                            } else {
-                                None
-                            }
-                        })
-                    }),
-                AuthMethod::Query { name } => {
-                    let code = session
-                        .req_header()
-                        .uri
-                        .path_and_query()
-                        .and_then(|pq| pq.query())
-                        .and_then(|q| {
-                            let mut code_found = None;
-                            let mut non_secret_queries = Vec::new();
-                            for pair in q.split('&') {
-                                if let Some((q_name, value)) = pair.split_once('=') {
-                                    if q_name == name {
-                                        // only take the first one.
-                                        if code_found.is_none() {
-                                            code_found = Some(value);
-                                        }
-                                        continue;
-                                    } /* else push non_secret_queries */
-                                } /* else push non_secret_queries */
-                                non_secret_queries.push(pair);
-                            }
-                            // if some code
-                            if code_found.is_some() {
-                                ctx.query_rewrite = Some(non_secret_queries.join("&"))
-                            }
-                            code_found
-                        });
-                    code
-                }
+                AuthMethod::Cookie { name } => Self::extract_cookie(name, session),
+                AuthMethod::Query { name } => Self::process_query(name, session, ctx),
                 AuthMethod::Bearer => session
                     .get_header(AUTHORIZATION)
                     .and_then(|value| value.to_str().ok())
@@ -192,6 +153,54 @@ impl Hosts {
         ctx.path_rewrite = endpoint.rewrite_to.clone();
         ctx.filtered = false;
         Ok(false)
+    }
+
+    fn extract_cookie<'a>(name: &str, session: &'a Session) -> Option<&'a str> {
+        session
+            .get_header(COOKIE)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| {
+                Cookie::split_parse(value).find_map(|cookie| {
+                    if cookie.as_ref().is_ok_and(|cookie| cookie.name() == name) {
+                        cookie.ok().as_ref().and_then(Cookie::value_raw)
+                    } else {
+                        None
+                    }
+                })
+            })
+    }
+
+    fn process_query<'a>(
+        name: &str,
+        session: &'a Session,
+        ctx: &mut RequestCtx,
+    ) -> Option<&'a str> {
+        session
+            .req_header()
+            .uri
+            .path_and_query()
+            .and_then(|pq| pq.query())
+            .and_then(|q| {
+                let mut code_found = None;
+                let mut non_secret_queries = Vec::new();
+                for pair in q.split('&') {
+                    if let Some((q_name, value)) = pair.split_once('=') {
+                        if q_name == name {
+                            // only take the first one.
+                            if code_found.is_none() {
+                                code_found = Some(value);
+                            }
+                            continue;
+                        } /* else push non_secret_queries */
+                    } /* else push non_secret_queries */
+                    non_secret_queries.push(pair);
+                }
+                // remove sensitive query strings that are already verified.
+                if code_found.is_some() {
+                    ctx.query_rewrite = Some(non_secret_queries.join("&"))
+                }
+                code_found
+            })
     }
 
     async fn reject(code: StatusCode, session: &mut Session, ctx: &mut RequestCtx) -> Result<bool> {
