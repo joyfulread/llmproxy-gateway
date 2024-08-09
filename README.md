@@ -6,3 +6,6 @@
 - auth-server: authentication service
 
 ## Todo
+
+- [ ] openai reverse proxy implementation
+- [ ] llmproxy-gateway: allow configure bandwidth limit
