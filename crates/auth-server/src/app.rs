@@ -1,4 +1,5 @@
 use auth::{RefreshToken, SigninChallengeToken};
+use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::response::Response;
 use axum::{
@@ -9,7 +10,7 @@ use axum::{
     response::IntoResponse,
 };
 use base64::{prelude::BASE64_STANDARD, Engine as _};
-use isahc::HttpClient;
+use h2c_client::H2cClient;
 use rand::rngs::StdRng;
 use std::sync::{Arc, Mutex};
 
@@ -28,7 +29,7 @@ pub struct AuthApp {
     pub refresh_private_key: Arc<auth::EncodingKey>,
     pub key_store: Arc<KeyStore>,
     pub credentials_api_path: url::Url,
-    pub client: HttpClient,
+    pub client: H2cClient<Body>,
     pub rng: Arc<Mutex<StdRng>>,
 }
 

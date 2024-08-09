@@ -5,12 +5,13 @@ edition = "2021"
 
 [dependencies]
 axum.workspace = true
-client-server.workspace = true
+h2c-server.workspace = true
+h2c-client.workspace = true
+hyper.workspace = true
 net-parse.workspace = true
 auth.workspace = true
 tokio.workspace = true
 env_logger.workspace = true
-isahc.workspace = true
 clap.workspace = true
 log.workspace = true
 rand.workspace = true

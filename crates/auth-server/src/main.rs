@@ -7,13 +7,9 @@ pub mod upstream;
 use app::AuthApp;
 use axum::routing::post;
 use clap::Parser as _;
-use client_server::server::{run_server_h2c, ServerConfig};
-use isahc::{
-    config::{Configurable, Dialer, VersionNegotiation},
-    HttpClientBuilder,
-};
+use h2c_client::{client_h2c, ClientConfig};
+use h2c_server::{run_server_h2c, ServerConfig};
 use keystore::KeyStore;
-use net_parse::SocketAddr;
 use opts::{Config, Opts};
 use rand::{rngs::StdRng, SeedableRng};
 use std::sync::{Arc, LazyLock, Mutex};
@@ -35,18 +31,7 @@ fn main() -> std::io::Result<()> {
         auth::load_encoding_key(&CONF.refresh_private_key)
             .expect("Failed to load refresh private key"),
     );
-    let dialer = match &CONF.credentials_api_addr {
-        SocketAddr::Inet(addr) => Dialer::ip_socket(*addr),
-        SocketAddr::Unix(addr) => {
-            Dialer::unix_socket(addr.as_pathname().expect("unix socket must be named"))
-        }
-    };
-    let client = HttpClientBuilder::new()
-        .proxy(None)
-        .dial(dialer)
-        .version_negotiation(VersionNegotiation::http2())
-        .build()
-        .expect("Failed to build reqwest client");
+    let client = client_h2c(CONF.credentials_api_addr.clone(), ClientConfig::default());
 
     // init runtime
     let rt = tokio::runtime::Builder::new_multi_thread()

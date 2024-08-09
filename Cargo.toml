@@ -4,14 +4,16 @@ members = [
     "crates/mock-server",
     "crates/llmproxy-gateway",
     "crates/auth-server",
-    "crates/client-server",
+    "crates/h2c-server",
     "crates/net-parse",
+    "crates/h2c-client",
 ]
 resolver = "2"
 
 [workspace.dependencies]
 auth = { path = "crates/auth" }
-client-server = { path = "crates/client-server" }
+h2c-server = { path = "crates/h2c-server" }
+h2c-client = { path = "crates/h2c-client" }
 llmproxy-gateway = { path = "crates/llmproxy-gateway" }
 net-parse = { path = "crates/net-parse" }
 
@@ -28,11 +30,12 @@ http = "1.1"
 hyper = { version = "1", default-features = false, features = ["http2"] }
 hyper-util = { version = "0.1", default-features = false, features = [
     "server",
+    "client",
+    "client-legacy",
     "http2",
     "tokio",
     "service",
 ] }
-isahc = { version = "1.7", features = ["static-ssl"] }
 jsonwebtoken = "9.3"
 log = "0.4"
 pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }

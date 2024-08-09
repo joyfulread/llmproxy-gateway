@@ -7,7 +7,7 @@ use axum::{
     Json,
 };
 use base64::{prelude::BASE64_STANDARD, Engine as _};
-use client_server::server::{run_server_h2c, ServerConfig};
+use h2c_server::{run_server_h2c, ServerConfig};
 use net_parse::SocketAddr;
 use rand::{rngs::StdRng, SeedableRng};
 use regex::Regex;

@@ -1,0 +1,13 @@
+[package]
+name = "h2c-server"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tokio.workspace = true
+log.workspace = true
+axum.workspace = true
+net-parse.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+tower.workspace = true
