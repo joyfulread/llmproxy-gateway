@@ -1,8 +1,7 @@
 use crate::{
     defaults::DEFAULT_HEALTH_CHECK_FREQ,
     proxy_config_file::{
-        AuthMethod, BackEndGroup, EndpointConfig, EndpointPath, EndpointsConfig, Host,
-        ListenConfig, ProxyConfigFile,
+        AuthMethod, BackEndGroup, EndpointConfig, EndpointsConfig, ListenConfig, ProxyConfigFile,
     },
     RequestCtx,
 };
@@ -12,11 +11,12 @@ use http::{
     header::{AUTHORIZATION, COOKIE, HOST},
     Extensions, Method, StatusCode, Uri,
 };
+use net_parse::{EndpointPath, Host, SocketAddr};
 use pingora_core::{
     apps::prometheus_http_app::PrometheusServer,
     listeners::TlsSettings,
     prelude::*,
-    protocols::l4::socket::SocketAddr,
+    protocols::l4,
     services::{listening, Service},
 };
 use pingora_limits::rate::Rate;
@@ -410,7 +410,10 @@ fn create_backend(
                     .up_streams
                     .into_iter()
                     .map(|up| Backend {
-                        addr: up.addr.0,
+                        addr: match up.addr {
+                            SocketAddr::Inet(addr) => l4::socket::SocketAddr::Inet(addr),
+                            SocketAddr::Unix(addr) => l4::socket::SocketAddr::Unix(addr),
+                        },
                         weight: up.weight.unwrap_or(1),
                         ext: Extensions::new(),
                     })
@@ -448,7 +451,7 @@ impl TryFrom<ListenConfig> for Listen {
 
     fn try_from(conf: ListenConfig) -> Result<Self, Self::Error> {
         let listen = match conf {
-            ListenConfig::NoTls { addr, h2c } => match &*addr {
+            ListenConfig::NoTls { addr, h2c } => match addr {
                 SocketAddr::Inet(addr) => Listen::NoTlsInet {
                     addr: addr.to_string(),
                     h2c,

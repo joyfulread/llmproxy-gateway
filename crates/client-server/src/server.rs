@@ -1,8 +1,8 @@
 //! All server related code
 use axum::{body::Body, Router};
-use gateway::SocketAddr;
 use hyper::{body::Incoming, Request};
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
+use net_parse::SocketAddr;
 use std::{future::poll_fn, time::Duration};
 use tokio::{
     net::{TcpListener, UnixListener},
@@ -11,26 +11,32 @@ use tokio::{
 use tower::{Service, ServiceExt as _};
 
 pub struct ServerConfig {
-    /// default to 200.
     pub max_h2_streams: Option<u32>,
-    /// default to 15 seconds.
     pub graceful_shutdown: Option<Duration>,
+    h2_keep_alive_timeout: Duration,
+    h2_keep_alive_interval: Option<Duration>,
 }
 
 const DEFAULT_GRACEFUL_SHUTDOWN: Option<Duration> = Some(Duration::from_secs(15));
 const DEFAULT_MAX_H2_STREAMS: Option<u32> = Some(128);
+const DEFAULT_H2_KEEP_ALIVE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+const DEFAULT_H2_KEEP_ALIVE_INTERVAL: Option<Duration> = Some(Duration::from_secs(60));
 
 impl Default for ServerConfig {
     fn default() -> Self {
         Self {
             max_h2_streams: DEFAULT_MAX_H2_STREAMS,
             graceful_shutdown: DEFAULT_GRACEFUL_SHUTDOWN,
+            h2_keep_alive_timeout: DEFAULT_H2_KEEP_ALIVE_TIMEOUT,
+            h2_keep_alive_interval: DEFAULT_H2_KEEP_ALIVE_INTERVAL,
         }
     }
 }
 
 #[derive(Clone, Copy)]
 struct H2Config {
+    h2_keep_alive_timeout: Duration,
+    h2_keep_alive_interval: Option<Duration>,
     max_h2_streams: Option<u32>,
 }
 
@@ -43,6 +49,8 @@ pub async fn run_server_h2c(
     // attempt to bind to address
 
     let h2_config = H2Config {
+        h2_keep_alive_timeout: config.h2_keep_alive_timeout,
+        h2_keep_alive_interval: config.h2_keep_alive_interval,
         max_h2_streams: config.max_h2_streams,
     };
 
@@ -201,8 +209,8 @@ async fn handle_conn_h2c<I: hyper::rt::Read + hyper::rt::Write + Unpin + Send + 
     if let Err(err) = hyper_util::server::conn::auto::Builder::new(TokioExecutor::new())
         .http2_only()
         .http2()
-        .keep_alive_timeout(Duration::from_secs(10 * 60))
-        .keep_alive_interval(Duration::from_secs(10))
+        .keep_alive_timeout(config.h2_keep_alive_timeout)
+        .keep_alive_interval(config.h2_keep_alive_interval)
         .max_concurrent_streams(config.max_h2_streams)
         .timer(TokioTimer::new())
         .serve_connection(stream, hyper_service)

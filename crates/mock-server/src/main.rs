@@ -6,9 +6,9 @@ use axum::{
     routing::{get, post},
     Json,
 };
-use axum_server::server::ServerConfig;
 use base64::{prelude::BASE64_STANDARD, Engine as _};
-use gateway::SocketAddrConfig;
+use client_server::server::{run_server_h2c, ServerConfig};
+use net_parse::SocketAddr;
 use rand::{rngs::StdRng, SeedableRng};
 use regex::Regex;
 use serde::Deserialize;
@@ -50,7 +50,7 @@ fn main() -> std::io::Result<()> {
         ));
     }
 
-    let addr = SocketAddrConfig::try_from(args[1].as_str())
+    let addr = SocketAddr::try_from(args[1].as_str())
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
 
     let state = Arc::new(AppState {
@@ -93,11 +93,7 @@ fn main() -> std::io::Result<()> {
         .build()
         .expect("failed to start runtime");
 
-    rt.block_on(axum_server::server::run_server_h2c(
-        &app,
-        &addr,
-        ServerConfig::default(),
-    ))
+    rt.block_on(run_server_h2c(&app, &addr, ServerConfig::default()))
 }
 
 async fn root(State(state): State<Arc<AppState>>) -> impl IntoResponse {
