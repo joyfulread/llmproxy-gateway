@@ -54,7 +54,8 @@ fn main() -> std::io::Result<()> {
         auth::load_encoding_key(&CONF.refresh_private_key)
             .expect("Failed to load refresh private key"),
     );
-    let client = client_h2c(CONF.credentials_api_addr.clone(), ClientConfig::default());
+    let client = client_h2c(CONF.credentials_api_addr.clone(), ClientConfig::default())
+        .expect("failed to create h2c client");
 
     // init runtime
     let rt = tokio::runtime::Builder::new_multi_thread()

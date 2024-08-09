@@ -1,5 +1,3 @@
-use std::{future::Future, io, pin::Pin, task::Poll};
-
 use hyper::{
     rt::{Read, Write},
     Uri,
@@ -8,11 +6,39 @@ use hyper_util::{
     client::legacy::connect::{Connected, Connection},
     rt::TokioIo,
 };
+use std::{future::Future, io, path::PathBuf, pin::Pin, task::Poll};
 use tokio::net::{TcpStream, UnixStream};
 
 #[derive(Clone)]
 pub struct H2cConnector {
-    pub(crate) addr: net_parse::SocketAddr,
+    pub(crate) addr: NetAddr,
+}
+
+#[derive(Clone)]
+pub(crate) enum NetAddr {
+    Inet(std::net::SocketAddr),
+    Unix(PathBuf),
+}
+
+impl H2cConnector {
+    pub(crate) fn new(addr: net_parse::SocketAddr) -> std::io::Result<Self> {
+        let addr = match addr {
+            net_parse::SocketAddr::Inet(addr) => NetAddr::Inet(addr),
+            net_parse::SocketAddr::Unix(addr) => {
+                let path = addr.as_pathname().map_or_else(
+                    || {
+                        Err(std::io::Error::new(
+                            std::io::ErrorKind::InvalidInput,
+                            "uds address must not be unnamed",
+                        ))
+                    },
+                    Ok,
+                )?;
+                NetAddr::Unix(path.to_path_buf())
+            }
+        };
+        Ok(Self { addr })
+    }
 }
 
 impl tower::Service<Uri> for H2cConnector {
@@ -28,20 +54,11 @@ impl tower::Service<Uri> for H2cConnector {
         let addr = self.addr.clone();
         Box::pin(async move {
             let stream = match addr {
-                net_parse::SocketAddr::Inet(addr) => {
+                NetAddr::Inet(addr) => {
                     H2cConnection::Tcp(TokioIo::new(TcpStream::connect(addr).await?))
                 }
-                net_parse::SocketAddr::Unix(addr) => {
-                    let path = addr.as_pathname().map_or_else(
-                        || {
-                            Err(std::io::Error::new(
-                                std::io::ErrorKind::InvalidInput,
-                                "uds address must not be unnamed",
-                            ))
-                        },
-                        Ok,
-                    )?;
-                    H2cConnection::Unix(TokioIo::new(UnixStream::connect(path).await?))
+                NetAddr::Unix(addr) => {
+                    H2cConnection::Unix(TokioIo::new(UnixStream::connect(&addr).await?))
                 }
             };
             Ok(stream)
