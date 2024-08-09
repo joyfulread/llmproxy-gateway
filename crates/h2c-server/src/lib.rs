@@ -18,7 +18,7 @@ pub struct ServerConfig {
 }
 
 const DEFAULT_GRACEFUL_SHUTDOWN: Option<Duration> = Some(Duration::from_secs(15));
-const DEFAULT_MAX_H2_STREAMS: Option<u32> = Some(1);
+const DEFAULT_MAX_H2_STREAMS: Option<u32> = Some(128);
 const DEFAULT_H2_KEEP_ALIVE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const DEFAULT_H2_KEEP_ALIVE_INTERVAL: Option<Duration> = Some(Duration::from_secs(60));
 
