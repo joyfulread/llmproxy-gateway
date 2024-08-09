@@ -12,6 +12,7 @@ const URL: &str = "https://example.com:8443";
 const URL_API: &str = "https://example.com:8443/api";
 const URL_REFRESH: &str = "https://example.com:8443/refresh";
 const URL_QUERY_TEST: &str = "https://example.com:8443/query_test";
+const URL_ALT_QUERY_STRING_TEST: &str = "https://example.com:8443/query/";
 const URL_ALT: &str = "https://www.example.com:8443";
 const URL_API_ALT: &str = "https://www.example.com:8443/api";
 const ROOT_IP_RATE_LIMIT: usize = 20;
@@ -262,4 +263,14 @@ async fn test_99_http_request_invalid() {
         .send()
         .await;
     assert!(result.is_err())
+}
+
+#[tokio::test]
+async fn test_15_query_string() {
+    const QUERY: &str = "this=is&some=query";
+    let url = reqwest::Url::try_from(format!("{}?{}", URL_ALT_QUERY_STRING_TEST, QUERY).as_str())
+        .unwrap();
+    let response = CLIENT.request(Method::GET, url).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.text().await.unwrap(), QUERY);
 }

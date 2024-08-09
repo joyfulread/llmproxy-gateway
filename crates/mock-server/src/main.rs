@@ -1,6 +1,6 @@
 use auth::SigninChallengeToken;
 use axum::{
-    extract::{Request, State},
+    extract::{RawQuery, Request, State},
     http::{
         header::{AUTHORIZATION, LOCATION},
         HeaderValue, StatusCode,
@@ -69,6 +69,7 @@ fn main() -> std::io::Result<()> {
         .route("/signup", post(signup))
         .route("/signin", post(signin))
         .route("/credentials", post(credentials))
+        .route("/query", get(query))
         .route(
             "/",
             get(root)
@@ -118,6 +119,14 @@ async fn api(State(state): State<Arc<AppState>>, req: Request) -> impl IntoRespo
         response.headers_mut().remove(AUTHORIZATION);
     }
     response
+}
+
+async fn query(RawQuery(query): RawQuery) -> impl IntoResponse {
+    if let Some(query) = query {
+        (StatusCode::OK, query).into_response()
+    } else {
+        (StatusCode::OK, "").into_response()
+    }
 }
 
 async fn refresh(req: Request) -> impl IntoResponse {
