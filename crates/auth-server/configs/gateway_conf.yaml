@@ -53,11 +53,9 @@ backends:
   auth_backend:
     up_streams:
       - addr: "unix:/tmp/mock-server-2.sock"
-    health_check: "/_health"
   front:
     up_streams:
       - addr: "unix:/tmp/mock-server-1.sock"
-    health_check: "/_health"
 
 listen:
   addr: "127.0.0.1:8443"

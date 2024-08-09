@@ -166,7 +166,3 @@ pub async fn refresh(State(app): State<AuthApp>, req: Request) -> impl IntoRespo
         StatusCode::UNAUTHORIZED.into_response()
     }
 }
-
-pub async fn health() -> impl IntoResponse {
-    StatusCode::OK
-}

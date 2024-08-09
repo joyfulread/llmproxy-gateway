@@ -1,5 +1,5 @@
 use crate::{
-    defaults::{DEFAULT_HEALTH_CHECK_FREQ, HEALTHCHECK_HOST, ROBIN_ROUND_MAX_ITER},
+    defaults::DEFAULT_HEALTH_CHECK_FREQ,
     proxy_config_file::{
         AuthMethod, BackEndGroup, EndpointConfig, EndpointPath, EndpointsConfig, Host,
         ListenConfig, ProxyConfigFile,
@@ -19,11 +19,9 @@ use pingora_core::{
     protocols::l4::socket::SocketAddr,
     services::{listening, Service},
 };
-use pingora_http::RequestHeader;
 use pingora_limits::rate::Rate;
 use pingora_load_balancing::{
     discovery,
-    health_check::{HealthCheck, HttpHealthCheck},
     prelude::{RoundRobin, TcpHealthCheck},
     Backend, Backends, LoadBalancer,
 };
@@ -177,7 +175,7 @@ impl Hosts {
             ctx.claims = Some(payload.to_string());
         }
 
-        ctx.load_balancer = endpoint.load_balancer.clone();
+        ctx.load_balancer = Some(endpoint.load_balancer.clone());
         ctx.rewrite_to = endpoint.rewrite_to.clone();
         ctx.filtered = false;
         Ok(false)
@@ -259,7 +257,7 @@ pub struct EndPoint {
     pub endpoint_path: String,
     /// rewrite the request uri if any
     pub rewrite_to: Option<Uri>,
-    pub load_balancer: OptionLoadBalancer,
+    pub load_balancer: Arc<LoadBalancer<RoundRobin>>,
     pub ip_rate_limiter: Option<Arc<RateLimiter>>,
     pub methods_allowed: Option<Vec<Method>>,
     pub auth: AuthSettings,
@@ -274,25 +272,6 @@ pub enum AuthSettings {
         auth: AuthMethod,
     },
     Public,
-}
-
-#[derive(Clone)]
-pub enum OptionLoadBalancer {
-    Some(Arc<LoadBalancer<RoundRobin>>),
-    None(Backend),
-    Uninit,
-}
-
-impl OptionLoadBalancer {
-    pub fn select(&self) -> Option<Backend> {
-        match self {
-            OptionLoadBalancer::Some(load_balancer) => {
-                load_balancer.select(b"", ROBIN_ROUND_MAX_ITER)
-            }
-            OptionLoadBalancer::None(backend) => Some(backend.clone()),
-            OptionLoadBalancer::Uninit => None,
-        }
-    }
 }
 
 pub struct RateLimiter {
@@ -310,7 +289,7 @@ impl RateLimiter {
 
 fn create_endpoints(
     conf: EndpointsConfig,
-    backends: &BTreeMap<String, OptionLoadBalancer>,
+    backends: &BTreeMap<String, Arc<LoadBalancer<RoundRobin>>>,
 ) -> Result<(Arc<EndPoints>, Vec<Host>), String> {
     let jwt_public_key = match conf.jwt_public_key {
         None => None,
@@ -366,7 +345,7 @@ fn create_endpoints(
 fn create_endpoint(
     endpoint_path: EndpointPath,
     conf: EndpointConfig,
-    load_balancer: OptionLoadBalancer,
+    load_balancer: Arc<LoadBalancer<RoundRobin>>,
 ) -> Result<Vec<EndPoint>, String> {
     let ip_rate_limiter = create_rate_limiter(conf.ip_rate_limit_per_sec)?;
 
@@ -420,20 +399,10 @@ fn create_endpoint(
 type OptionDynService = Option<Box<dyn Service>>;
 
 fn create_backend(
-    mut backend: BackEndGroup,
-) -> Result<(OptionLoadBalancer, OptionDynService), &'static str> {
+    backend: BackEndGroup,
+) -> Result<(Arc<LoadBalancer<RoundRobin>>, OptionDynService), &'static str> {
     match backend.up_streams.len() {
         0 => Err("no upstreams specified"),
-        // No need for load balancing if there is only one upstream.
-        1 => Ok((
-            OptionLoadBalancer::None(Backend {
-                // the unwrap is safe because we checked the length above
-                addr: backend.up_streams.pop().unwrap().addr.0,
-                weight: 1,
-                ext: Extensions::new(),
-            }),
-            None,
-        )),
         // We use static discovery. Updating upstreams requires restarting the server.
         _ => {
             let discovery = discovery::Static::new(
@@ -448,21 +417,10 @@ fn create_backend(
                     .collect(),
             );
             let mut lb = LoadBalancer::from_backends(Backends::new(discovery));
-            let hc = if let Some(endpoint) = backend.health_check {
-                let mut hc = HttpHealthCheck::new(HEALTHCHECK_HOST, false);
-                hc.req = RequestHeader::build("GET", endpoint.as_bytes(), None)
-                    .map_err(|_| "failed to build request")?;
-                Box::new(hc) as Box<dyn HealthCheck + Send + Sync + 'static>
-            } else {
-                TcpHealthCheck::new() as Box<dyn HealthCheck + Send + Sync + 'static>
-            };
-            lb.set_health_check(hc);
+            lb.set_health_check(TcpHealthCheck::new());
             lb.health_check_frequency = DEFAULT_HEALTH_CHECK_FREQ;
             let hc = Box::new(background_service("health check", lb));
-            Ok((
-                OptionLoadBalancer::Some(hc.task()),
-                Some(hc as Box<dyn Service>),
-            ))
+            Ok((hc.task(), Some(hc as Box<dyn Service>)))
         }
     }
 }
@@ -553,7 +511,6 @@ impl Debug for EndPoint {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EndPoint")
             .field("endpoint_path", &self.endpoint_path)
-            .field("load_balancer", &self.load_balancer)
             .field("ip_rate_limiter", &self.ip_rate_limiter)
             .field("methods_allowed", &self.methods_allowed)
             .field("auth", &self.auth)
@@ -600,16 +557,6 @@ impl Debug for EndPoints {
             .field("jwt_public_key", &self.jwt_public_key.is_some())
             .field("endpoints", &self.endpoints)
             .finish()
-    }
-}
-
-impl Debug for OptionLoadBalancer {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            OptionLoadBalancer::Some(_) => f.write_str("Some"),
-            OptionLoadBalancer::None(backend) => f.debug_tuple("None").field(backend).finish(),
-            OptionLoadBalancer::Uninit => f.write_str("Uninit"),
-        }
     }
 }
 

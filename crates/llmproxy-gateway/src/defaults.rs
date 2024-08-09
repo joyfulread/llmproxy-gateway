@@ -8,14 +8,11 @@ use std::time::Duration;
 /// The default rate limit for any endpoint.
 pub const DEFAULT_RATE_LIMIT: Option<isize> = Some(5);
 
-/// Host name for health check.
-pub const HEALTHCHECK_HOST: &str = "gateway";
-
 /// Health check frequency.
 pub const DEFAULT_HEALTH_CHECK_FREQ: Option<Duration> = Some(Duration::from_secs(1));
 
 /// Robin round parameter.
-pub const ROBIN_ROUND_MAX_ITER: usize = 64;
+pub const ROBIN_ROUND_MAX_ITER: usize = 16;
 
 /// whether enable h2.
 pub fn default_enable_h2() -> bool {
@@ -43,7 +40,7 @@ pub fn default_auth() -> Option<AuthMethod> {
 }
 
 /// Default upstream tcp stream PeerOptions.
-pub fn peer_options() -> PeerOptions {
+pub fn default_peer_options() -> PeerOptions {
     let mut peer_options = PeerOptions::new();
     peer_options.alpn = ALPN::H2; // all h2 backends.
     peer_options.connection_timeout = Some(Duration::from_secs(10));

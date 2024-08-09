@@ -85,7 +85,6 @@ fn main() -> std::io::Result<()> {
         )
         .route("/refresh", post(refresh))
         .route("/query_test", get(query_jwt_test))
-        .route("/_health", get(health))
         .with_state(state);
 
     let rt = tokio::runtime::Builder::new_current_thread()
@@ -265,10 +264,6 @@ async fn credentials(
     } else {
         StatusCode::UNAUTHORIZED
     }
-}
-
-async fn health() -> impl IntoResponse {
-    StatusCode::OK
 }
 
 fn is_valid_email(email: &str) -> bool {

@@ -74,12 +74,10 @@ backends:
         weight: 1
       - addr: "unix:/tmp/mock-server-3.sock"
         weight: 2
-    health_check: "/_health"
 
   example_api_backend:
     up_streams:
       - addr: "unix:/tmp/mock-server-2.sock"
-    health_check: "/_health"
 
 listen:
   addr: "127.0.0.1:8080"
