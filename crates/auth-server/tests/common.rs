@@ -82,7 +82,7 @@ pub async fn load_test_data(file_path: &str) -> HashMap<String, String> {
 pub async fn test_signup(email: &str, password: &str, client: &Client) {
     let url = format!("{}/signup", MOCK_SERVER_URL);
     let response = client
-        .post(&url)
+        .get(&url)
         .json(&Cred { email, password })
         .send()
         .await
@@ -109,7 +109,7 @@ pub async fn test_signup(email: &str, password: &str, client: &Client) {
 pub async fn test_signin(email: &str, password: &str, client: &Client) {
     let url = format!("{}/signin", MOCK_SERVER_URL);
     let response = client
-        .post(&url)
+        .get(&url)
         .json(&Cred { email, password })
         .send()
         .await

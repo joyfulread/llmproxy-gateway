@@ -14,7 +14,7 @@ hosts:
           name: "refresh_token"
       "/signin":
         backend: "auth_backend"
-        methods_allowed: ["POST"]
+        methods_allowed: ["GET"]
         jwt_public_key: "keys/eddsa_mock-auth_public.pem"
         ip_rate_limit_per_sec: 1
         user_id_rate_limit_per_sec: 1
@@ -23,7 +23,7 @@ hosts:
           name: "code"
       "/signup":
         backend: "auth_backend"
-        methods_allowed: ["POST"]
+        methods_allowed: ["GET"]
         jwt_public_key: "keys/eddsa_mock-auth_public.pem"
         ip_rate_limit_per_sec: 1
         user_id_rate_limit_per_sec: 1
@@ -35,12 +35,12 @@ hosts:
     endpoints:
       "/signup":
         backend: "front"
-        methods_allowed: ["POST"]
+        methods_allowed: ["GET"]
         ip_rate_limit_per_sec: 1
         auth: null
       "/signin":
         backend: "front"
-        methods_allowed: ["POST"]
+        methods_allowed: ["GET"]
         ip_rate_limit_per_sec: 1
         auth: null
       "/":

@@ -1,8 +1,11 @@
 use auth::SigninChallengeToken;
 use axum::{
     extract::{Request, State},
-    http::{header::AUTHORIZATION, HeaderValue, StatusCode},
-    response::{IntoResponse, Redirect, Response},
+    http::{
+        header::{AUTHORIZATION, LOCATION},
+        HeaderValue, StatusCode,
+    },
+    response::{IntoResponse, Response},
     routing::{get, post},
     Json,
 };
@@ -63,8 +66,8 @@ fn main() -> std::io::Result<()> {
     });
 
     let app = axum::Router::new()
-        .route("/signup", post(signup))
-        .route("/signin", post(signin))
+        .route("/signup", get(signup))
+        .route("/signin", get(signin))
         .route("/credentials", post(credentials))
         .route(
             "/",
@@ -189,7 +192,7 @@ fn redirect_to_auth(user_id: u64, state: Arc<AppState>, url: &url::Url) -> Respo
     // redirect to auth service for the user to finish signin.
     let mut url = url.clone();
     url.query_pairs_mut().append_pair("code", &token);
-    Redirect::temporary(url.as_str()).into_response()
+    (StatusCode::SEE_OTHER, [(LOCATION, url.as_str())]).into_response()
 }
 
 async fn signup(

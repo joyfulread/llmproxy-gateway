@@ -189,14 +189,9 @@ async fn handle_conn_h2c<I: hyper::rt::Read + hyper::rt::Write + Unpin + Send + 
 ) {
     let mut make_service = app.into_make_service();
 
-    poll_fn(|cx| {
-        <axum::routing::IntoMakeService<axum::Router> as tower::Service<Request<Body>>>::poll_ready(
-            &mut make_service,
-            cx,
-        )
-    })
-    .await
-    .unwrap_or_else(|err| match err {});
+    poll_fn(|cx| <_ as tower::Service<Request<Body>>>::poll_ready(&mut make_service, cx))
+        .await
+        .unwrap_or_else(|err| match err {});
 
     let tower_service = make_service
         .call(&stream)
@@ -225,6 +220,8 @@ async fn handle_conn_h2c<I: hyper::rt::Read + hyper::rt::Write + Unpin + Send + 
             log::debug!("error serving connection: {}", err)
         }
     }
+
+    log::debug!("connection dropped");
 
     // decrease connection counter
     drop(close_rx);
