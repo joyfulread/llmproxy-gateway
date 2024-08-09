@@ -18,10 +18,7 @@ use hyper::{body::Body, HeaderMap, StatusCode};
 use keystore::KeyStore;
 use opts::{Config, Opts};
 use rand::{rngs::StdRng, SeedableRng};
-use std::{
-    sync::{Arc, LazyLock, Mutex},
-    u64,
-};
+use std::sync::{Arc, LazyLock, Mutex};
 
 pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let opts = Opts::parse();
@@ -34,10 +31,15 @@ async fn requires_empty_body(
     request: Request,
     next: Next,
 ) -> Result<Response, StatusCode> {
-    if request.body().size_hint().upper().unwrap_or(u64::MAX) != 0 {
-        Err(StatusCode::BAD_REQUEST)
-    } else {
+    if request
+        .body()
+        .size_hint()
+        .upper()
+        .is_some_and(|size| size == 0)
+    {
         Ok(next.run(request).await)
+    } else {
+        Err(StatusCode::BAD_REQUEST)
     }
 }
 
