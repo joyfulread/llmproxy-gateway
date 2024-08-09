@@ -1,10 +1,9 @@
 use crate::defaults::*;
 use http::{uri::Scheme, Uri};
-use pingora_core::protocols::l4::socket::SocketAddr;
+use net_parse::{EndpointPath, Host, SocketAddr};
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, HashSet},
-    ops::Deref,
     path::{Path, PathBuf},
     str::FromStr,
 };
@@ -50,7 +49,7 @@ pub struct BackEndGroup {
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct UpStream {
-    pub addr: SocketAddrConfig,
+    pub addr: SocketAddr,
     #[serde(default = "default_load_balancing_weight")]
     pub weight: Option<usize>,
 }
@@ -72,7 +71,7 @@ pub enum ListenConfig {
     },
     NoTls {
         /// Tcp or unix socket address.
-        addr: SocketAddrConfig,
+        addr: SocketAddr,
         /// Whether to use h2c for HTTP.
         #[serde(default = "default_h2c")]
         h2c: bool,
@@ -117,39 +116,6 @@ impl ProxyConfigFile {
     }
 }
 
-/// Represents a host in the proxy configuration.
-#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord, Debug)]
-#[serde(try_from = "&str")]
-pub struct Host(pub String);
-
-impl Deref for Host {
-    type Target = String;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl TryFrom<&str> for Host {
-    type Error = &'static str;
-
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
-        let Ok(uri) = Uri::try_from(value) else {
-            return Err("invalid host format");
-        };
-        if uri.scheme().is_some() {
-            return Err("host should not contain schema");
-        }
-        if uri.path_and_query().is_some() {
-            return Err("host should not contain path or query");
-        }
-        let Some(host) = uri.host() else {
-            return Err("host should not be empty");
-        };
-        Ok(Self(host.to_string()))
-    }
-}
-
 /// Configuration for endpoints associated with a host.
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
@@ -162,46 +128,6 @@ pub struct EndpointsConfig {
     /// alternative hostnames.
     #[serde(default)]
     pub alternative_hostnames: Vec<Host>,
-}
-
-/// Represents a path for an endpoint in the proxy configuration.
-#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord, Clone, Debug)]
-#[serde(try_from = "&str")]
-pub struct EndpointPath(pub String);
-
-impl Deref for EndpointPath {
-    type Target = String;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl TryFrom<&str> for EndpointPath {
-    type Error = &'static str;
-
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
-        let Ok(uri) = Uri::try_from(value) else {
-            return Err("invalid endpoint");
-        };
-        if uri.scheme().is_some() {
-            return Err("endpoint should not contain scheme");
-        }
-        if uri.authority().is_some() {
-            return Err("endpoint should not contain host");
-        }
-        if uri.query().is_some() {
-            return Err("endpoint should not contain query");
-        }
-        let path = uri.path();
-        if path.is_empty() {
-            return Err("endpoint path should not be empty");
-        }
-        if path == "*" {
-            return Err("endpoint path should not be `*`");
-        }
-        Ok(Self(path.to_string()))
-    }
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -252,38 +178,6 @@ pub struct EndpointConfig {
     /// Default: None.
     #[serde(default)]
     pub jwt_public_key: Option<PathBuf>,
-}
-
-#[derive(Deserialize, Debug)]
-#[serde(try_from = "&str")]
-pub struct SocketAddrConfig(pub SocketAddr);
-
-impl Deref for SocketAddrConfig {
-    type Target = SocketAddr;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl TryFrom<&str> for SocketAddrConfig {
-    type Error = String;
-
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
-        let inner = if value.starts_with("unix:") {
-            // format unix:/tmp/server.socket
-            let path = value.trim_start_matches("unix:");
-            let uds_socket = std::os::unix::net::SocketAddr::from_pathname(path)
-                .map_err(|e| format!("invalid unix socket path: {e}"))?;
-            SocketAddr::Unix(uds_socket)
-        } else {
-            let addr = std::net::SocketAddr::from_str(value)
-                .map_err(|e| format!("invalid socket address: {e}"))?;
-            SocketAddr::Inet(addr)
-        };
-
-        Ok(SocketAddrConfig(inner))
-    }
 }
 
 #[derive(Deserialize, Hash, PartialEq, Eq, Debug)]

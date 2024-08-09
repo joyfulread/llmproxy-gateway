@@ -1,4 +1,5 @@
 use clap::Parser;
+use net_parse::{Host, SocketAddr};
 use serde::Deserialize;
 use std::path::PathBuf;
 
@@ -14,15 +15,15 @@ pub struct Opts {
 #[serde(deny_unknown_fields)]
 pub struct Config {
     /// The binding address for auth-server.
-    pub bind: gateway::SocketAddrConfig,
+    pub bind: SocketAddr,
     /// Path to the access private key.
     pub access_private_key: PathBuf,
     /// Path to the refresh private key.
     pub refresh_private_key: PathBuf,
     /// The domain of this server, for cookies.
-    pub auth_server_domain: gateway::Host,
+    pub auth_server_domain: Host,
     /// Upstream api for checking credentials (addr).
-    pub credentials_api_addr: gateway::SocketAddrConfig,
+    pub credentials_api_addr: SocketAddr,
     /// Upstream api for checking credentials (path).
     pub credentials_api_path: url::Url,
     /// redis for k-v store.

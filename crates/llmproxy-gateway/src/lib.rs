@@ -17,7 +17,6 @@ use pingora_core::{prelude::*, upstreams::peer::Scheme};
 use pingora_http::{RequestHeader, ResponseHeader};
 use pingora_load_balancing::{prelude::RoundRobin, LoadBalancer};
 use pingora_proxy::{ProxyHttp, Session};
-pub use proxy_config_file::{EndpointPath, Host, SocketAddrConfig};
 use proxy_service::Hosts;
 use std::sync::Arc;
 

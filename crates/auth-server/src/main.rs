@@ -6,13 +6,14 @@ pub mod upstream;
 
 use app::AuthApp;
 use axum::routing::post;
-use axum_server::server::ServerConfig;
 use clap::Parser as _;
+use client_server::server::{run_server_h2c, ServerConfig};
 use isahc::{
     config::{Configurable, Dialer, VersionNegotiation},
     HttpClientBuilder,
 };
 use keystore::KeyStore;
+use net_parse::SocketAddr;
 use opts::{Config, Opts};
 use rand::{rngs::StdRng, SeedableRng};
 use std::sync::{Arc, LazyLock, Mutex};
@@ -34,9 +35,9 @@ fn main() -> std::io::Result<()> {
         auth::load_encoding_key(&CONF.refresh_private_key)
             .expect("Failed to load refresh private key"),
     );
-    let dialer = match &*CONF.credentials_api_addr {
-        gateway::SocketAddr::Inet(addr) => Dialer::ip_socket(*addr),
-        gateway::SocketAddr::Unix(addr) => {
+    let dialer = match &CONF.credentials_api_addr {
+        SocketAddr::Inet(addr) => Dialer::ip_socket(*addr),
+        SocketAddr::Unix(addr) => {
             Dialer::unix_socket(addr.as_pathname().expect("unix socket must be named"))
         }
     };
@@ -76,6 +77,6 @@ fn main() -> std::io::Result<()> {
             .route("/signup", post(app::signin)) // for different rate limiting count
             .with_state(app_state);
 
-        axum_server::server::run_server_h2c(&app, &CONF.bind, ServerConfig::default()).await
+        run_server_h2c(&app, &CONF.bind, ServerConfig::default()).await
     })
 }

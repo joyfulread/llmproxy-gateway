@@ -209,14 +209,14 @@ version = "0.2.0"
 dependencies = [
  "auth",
  "axum",
- "axum-server",
  "base64 0.22.1",
  "clap",
+ "client-server",
  "cookie",
  "env_logger",
  "isahc",
- "llmproxy-gateway",
  "log",
+ "net-parse",
  "rand",
  "redis",
  "reqwest 0.12.5",
@@ -283,19 +283,6 @@ dependencies = [
  "sync_wrapper 0.1.2",
  "tower-layer",
  "tower-service",
-]
-
-[[package]]
-name = "axum-server"
-version = "0.1.0"
-dependencies = [
- "axum",
- "hyper 1.4.1",
- "hyper-util",
- "llmproxy-gateway",
- "log",
- "tokio",
- "tower",
 ]
 
 [[package]]
@@ -501,6 +488,19 @@ name = "clap_lex"
 version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1462739cb27611015575c0c11df5df7601141071f07518d56fcc1be504cbec97"
+
+[[package]]
+name = "client-server"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "hyper 1.4.1",
+ "hyper-util",
+ "log",
+ "net-parse",
+ "tokio",
+ "tower",
+]
 
 [[package]]
 name = "cmake"
@@ -1576,6 +1576,7 @@ dependencies = [
  "http 1.1.0",
  "jsonwebtoken",
  "log",
+ "net-parse",
  "pingora-core",
  "pingora-http",
  "pingora-limits",
@@ -1674,15 +1675,23 @@ version = "0.1.0"
 dependencies = [
  "auth",
  "axum",
- "axum-server",
  "base64 0.22.1",
+ "client-server",
  "env_logger",
- "llmproxy-gateway",
+ "net-parse",
  "rand",
  "regex",
  "serde",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "net-parse"
+version = "0.1.0"
+dependencies = [
+ "hyper 1.4.1",
+ "serde",
 ]
 
 [[package]]

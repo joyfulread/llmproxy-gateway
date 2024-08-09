@@ -1,13 +1,13 @@
 [package]
-name = "axum-server"
+name = "client-server"
 version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-llmproxy-gateway.workspace = true
 tokio.workspace = true
 log.workspace = true
 axum.workspace = true
+net-parse.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 tower.workspace = true

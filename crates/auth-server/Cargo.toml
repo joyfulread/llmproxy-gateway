@@ -5,13 +5,13 @@ edition = "2021"
 
 [dependencies]
 axum.workspace = true
-axum-server.workspace = true
+client-server.workspace = true
+net-parse.workspace = true
 auth.workspace = true
 tokio.workspace = true
 env_logger.workspace = true
 isahc.workspace = true
 clap.workspace = true
-llmproxy-gateway.workspace = true
 log.workspace = true
 rand.workspace = true
 serde.workspace = true

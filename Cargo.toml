@@ -4,18 +4,19 @@ members = [
     "crates/mock-server",
     "crates/llmproxy-gateway",
     "crates/auth-server",
-    "crates/axum-server",
+    "crates/client-server",
+    "crates/net-parse",
 ]
 resolver = "2"
 
 [workspace.dependencies]
 auth = { path = "crates/auth" }
-axum-server = { path = "crates/axum-server" }
+client-server = { path = "crates/client-server" }
 llmproxy-gateway = { path = "crates/llmproxy-gateway" }
+net-parse = { path = "crates/net-parse" }
 
 axum = { version = "0.7", default-features = false, features = [
     "tokio",
-    "http1",
     "http2",
     "json",
 ] }
@@ -27,7 +28,6 @@ http = "1.1"
 hyper = { version = "1", default-features = false, features = ["http2"] }
 hyper-util = { version = "0.1", default-features = false, features = [
     "server",
-    "http1",
     "http2",
     "tokio",
     "service",
@@ -35,6 +35,11 @@ hyper-util = { version = "0.1", default-features = false, features = [
 isahc = { version = "1.7", features = ["static-ssl"] }
 jsonwebtoken = "9.3"
 log = "0.4"
+pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }
+pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }
+pingora-core = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }
+pingora-load-balancing = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }
+pingora-proxy = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }
 rand = "0.8"
 redis = { version = "0.26.1", features = ["tokio-comp"] }
 serde = "1.0"
@@ -42,4 +47,4 @@ serde_json = "1.0"
 serde_yml = "0.0.11"
 tower = { version = "0.4", default-features = false }
 tokio = { version = "1", features = ["full"] }
-url = "2.5"
+url = { version = "2.5", features = ["serde"] }
