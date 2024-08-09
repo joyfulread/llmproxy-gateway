@@ -35,12 +35,12 @@ hosts:
     endpoints:
       "/signup":
         backend: "front"
-        methods_allowed: ["GET"]
+        methods_allowed: ["POST"]
         ip_rate_limit_per_sec: 1
         auth: null
       "/signin":
         backend: "front"
-        methods_allowed: ["GET"]
+        methods_allowed: ["POST"]
         ip_rate_limit_per_sec: 1
         auth: null
       "/":
