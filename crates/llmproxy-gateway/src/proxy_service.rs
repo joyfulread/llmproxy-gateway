@@ -118,22 +118,35 @@ impl Hosts {
                             }
                         })
                     }),
-                AuthMethod::Query { name } => session
-                    .req_header()
-                    .uri
-                    .path_and_query()
-                    .and_then(|pq| pq.query())
-                    .and_then(|q| {
-                        q.split('&').find_map(|pair| {
-                            pair.split_once('=').and_then(|(q_name, value)| {
-                                if q_name == name {
-                                    Some(value)
-                                } else {
-                                    None
-                                }
-                            })
-                        })
-                    }),
+                AuthMethod::Query { name } => {
+                    let code = session
+                        .req_header()
+                        .uri
+                        .path_and_query()
+                        .and_then(|pq| pq.query())
+                        .and_then(|q| {
+                            let mut code_found = None;
+                            let mut non_secret_queries = Vec::new();
+                            for pair in q.split('&') {
+                                if let Some((q_name, value)) = pair.split_once('=') {
+                                    if q_name == name {
+                                        // only take the first one.
+                                        if code_found.is_none() {
+                                            code_found = Some(value);
+                                        }
+                                        continue;
+                                    } /* else push non_secret_queries */
+                                } /* else push non_secret_queries */
+                                non_secret_queries.push(pair);
+                            }
+                            // if some code
+                            if code_found.is_some() {
+                                ctx.query_rewrite = Some(non_secret_queries.join("&"))
+                            }
+                            code_found
+                        });
+                    code
+                }
                 AuthMethod::Bearer => session
                     .get_header(AUTHORIZATION)
                     .and_then(|value| value.to_str().ok())
@@ -176,7 +189,7 @@ impl Hosts {
         }
 
         ctx.load_balancer = Some(endpoint.load_balancer.clone());
-        ctx.rewrite_to = endpoint.rewrite_to.clone();
+        ctx.path_rewrite = endpoint.rewrite_to.clone();
         ctx.filtered = false;
         Ok(false)
     }

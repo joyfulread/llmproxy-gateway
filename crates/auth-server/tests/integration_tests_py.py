@@ -107,7 +107,7 @@ def test_refresh(email: str, session: Session):
     )
     rsp.raise_for_status()
     ACCESS_TOKENS[email] = rsp.text
-    print("OK refresh", rsp.text)
+    print("OK refresh")
 
 
 def test_access_should_fail(email: str, session: Session, code):

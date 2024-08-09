@@ -254,15 +254,8 @@ async fn test_14_query_auth() {
         .finish();
     let response = CLIENT.request(Method::GET, url).send().await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-}
-
-#[tokio::test]
-async fn test_99_http_request_invalid() {
-    let result = CLIENT
-        .request(Method::GET, "http://example.com:8443")
-        .send()
-        .await;
-    assert!(result.is_err())
+    // assert that code is removed from query string
+    assert!(response.text().await.unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -273,4 +266,13 @@ async fn test_15_query_string() {
     let response = CLIENT.request(Method::GET, url).send().await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.text().await.unwrap(), QUERY);
+}
+
+#[tokio::test]
+async fn test_99_http_request_invalid() {
+    let result = CLIENT
+        .request(Method::GET, "http://example.com:8443")
+        .send()
+        .await;
+    assert!(result.is_err())
 }

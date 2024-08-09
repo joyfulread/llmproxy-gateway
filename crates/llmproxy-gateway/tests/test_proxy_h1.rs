@@ -250,6 +250,8 @@ async fn test_14_query_auth() {
         .finish();
     let response = CLIENT.request(Method::GET, url).send().await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
+    // assert that code is removed from query string
+    assert!(response.text().await.unwrap().is_empty());
 }
 
 #[tokio::test]

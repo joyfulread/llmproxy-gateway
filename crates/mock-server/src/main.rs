@@ -146,8 +146,8 @@ async fn refresh(req: Request) -> impl IntoResponse {
     response
 }
 
-async fn query_jwt_test(req: Request) -> impl IntoResponse {
-    let mut response = StatusCode::OK.into_response();
+async fn query_jwt_test(RawQuery(query): RawQuery, req: Request) -> impl IntoResponse {
+    let mut response = (StatusCode::OK, query.unwrap_or_default()).into_response();
 
     if let Some(auth) = req
         .headers()
