@@ -88,7 +88,6 @@ hosts:
 backends:
   example_root_backend:
     # List of upstream addresses for load balancing. At least one upstream is required.
-    # Note: No load balancing is done if the list contains only one upstream.
     # Required fields: true
     up_streams:
       # address format: either "host:port" or "unix:/path/to/socket"
@@ -96,17 +95,11 @@ backends:
         weight: 1
       - addr: "unix:/tmp/server.socket"
         weight: 2
-    # Health check endpoint for the upstreams. If not specified, default TCP health check is used.
-    # Required fields: false
-    # Default: None
-    health_check: "/_health"
 
   example_api_backend:
     # Example upstream address for the API backend
     up_streams:
       - addr: "unix:/tmp/mock-server-2.sock"
-    # Default health check endpoint
-    health_check: "/_api_health"
 
 # listen:
 #

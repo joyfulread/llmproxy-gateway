@@ -8,14 +8,11 @@ use std::time::Duration;
 /// The default rate limit for any endpoint.
 pub const DEFAULT_RATE_LIMIT: Option<isize> = Some(5);
 
-/// Host name for health check.
-pub const HEALTHCHECK_HOST: &str = "gateway";
-
 /// Health check frequency.
 pub const DEFAULT_HEALTH_CHECK_FREQ: Option<Duration> = Some(Duration::from_secs(1));
 
 /// Robin round parameter.
-pub const ROBIN_ROUND_MAX_ITER: usize = 64;
+pub const ROBIN_ROUND_MAX_ITER: usize = 16;
 
 /// whether enable h2.
 pub fn default_enable_h2() -> bool {
@@ -42,8 +39,10 @@ pub fn default_auth() -> Option<AuthMethod> {
     Some(AuthMethod::Bearer)
 }
 
+const DEFAULT_MAX_H2_STREAMS: usize = 128;
+
 /// Default upstream tcp stream PeerOptions.
-pub fn peer_options() -> PeerOptions {
+pub fn default_peer_options() -> PeerOptions {
     let mut peer_options = PeerOptions::new();
     peer_options.alpn = ALPN::H2; // all h2 backends.
     peer_options.connection_timeout = Some(Duration::from_secs(10));
@@ -53,7 +52,7 @@ pub fn peer_options() -> PeerOptions {
     peer_options.verify_cert = true;
     peer_options.verify_hostname = true;
     peer_options.h2_ping_interval = Some(Duration::from_secs(10));
-    peer_options.max_h2_streams = 200;
+    peer_options.max_h2_streams = DEFAULT_MAX_H2_STREAMS;
     peer_options.idle_timeout = Some(Duration::from_secs(10 * 60));
     peer_options.second_keyshare = true;
     peer_options.tcp_recv_buf = Some(65536);

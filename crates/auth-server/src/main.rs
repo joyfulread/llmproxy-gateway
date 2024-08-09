@@ -6,6 +6,7 @@ pub mod upstream;
 
 use app::AuthApp;
 use axum::routing::post;
+use axum_server::server::ServerConfig;
 use clap::Parser as _;
 use isahc::{
     config::{Configurable, Dialer, VersionNegotiation},
@@ -73,9 +74,8 @@ fn main() -> std::io::Result<()> {
             .route("/refresh", post(app::refresh).delete(app::signout))
             .route("/signin", post(app::signin))
             .route("/signup", post(app::signin)) // for different rate limiting count
-            .route("/_health", post(app::health))
             .with_state(app_state);
 
-        axum_server::server::run_server_h2c(&app, &CONF.bind).await
+        axum_server::server::run_server_h2c(&app, &CONF.bind, ServerConfig::default()).await
     })
 }

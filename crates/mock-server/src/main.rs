@@ -6,6 +6,7 @@ use axum::{
     routing::{get, post},
     Json,
 };
+use axum_server::server::ServerConfig;
 use base64::{prelude::BASE64_STANDARD, Engine as _};
 use gateway::SocketAddrConfig;
 use rand::{rngs::StdRng, SeedableRng};
@@ -85,7 +86,6 @@ fn main() -> std::io::Result<()> {
         )
         .route("/refresh", post(refresh))
         .route("/query_test", get(query_jwt_test))
-        .route("/_health", get(health))
         .with_state(state);
 
     let rt = tokio::runtime::Builder::new_current_thread()
@@ -93,7 +93,11 @@ fn main() -> std::io::Result<()> {
         .build()
         .expect("failed to start runtime");
 
-    rt.block_on(axum_server::server::run_server_h2c(&app, &addr))
+    rt.block_on(axum_server::server::run_server_h2c(
+        &app,
+        &addr,
+        ServerConfig::default(),
+    ))
 }
 
 async fn root(State(state): State<Arc<AppState>>) -> impl IntoResponse {
@@ -265,10 +269,6 @@ async fn credentials(
     } else {
         StatusCode::UNAUTHORIZED
     }
-}
-
-async fn health() -> impl IntoResponse {
-    StatusCode::OK
 }
 
 fn is_valid_email(email: &str) -> bool {

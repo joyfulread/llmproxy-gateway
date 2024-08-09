@@ -45,10 +45,6 @@ pub struct BackEndGroup {
     /// Example: unix:/tmp/server.socket, /tmp/server2.socket, 127.0.0.1:8080.
     /// Required.
     pub up_streams: Vec<UpStream>,
-    /// Health check endpoint for the upstreams.
-    /// Examples: /_health.
-    /// Default: None.
-    pub health_check: Option<EndpointPath>,
 }
 
 #[derive(Deserialize, Debug)]

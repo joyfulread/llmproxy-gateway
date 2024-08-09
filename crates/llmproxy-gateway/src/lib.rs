@@ -6,6 +6,7 @@ pub mod proxy_service;
 
 use async_trait::async_trait;
 use counters::*;
+use defaults::ROBIN_ROUND_MAX_ITER;
 use http::{
     header::{AUTHORIZATION, STRICT_TRANSPORT_SECURITY},
     uri::{Parts, PathAndQuery},
@@ -14,9 +15,11 @@ use http::{
 pub use pingora_core::protocols::l4::socket::SocketAddr;
 use pingora_core::{prelude::*, upstreams::peer::Scheme};
 use pingora_http::{RequestHeader, ResponseHeader};
+use pingora_load_balancing::{prelude::RoundRobin, LoadBalancer};
 use pingora_proxy::{ProxyHttp, Session};
 pub use proxy_config_file::{EndpointPath, Host, SocketAddrConfig};
-use proxy_service::{Hosts, OptionLoadBalancer};
+use proxy_service::Hosts;
+use std::sync::Arc;
 
 const HSTS_STR: &str = "max-age=31536000; includeSubDomains; preload";
 const HSTS: HeaderValue = HeaderValue::from_static(HSTS_STR);
@@ -30,7 +33,7 @@ pub struct RequestCtx {
     /// authentication information.
     claims: Option<String>,
     /// caching the load balancer.
-    load_balancer: OptionLoadBalancer,
+    load_balancer: Option<Arc<LoadBalancer<RoundRobin>>>,
     /// whether should rewrite the path
     rewrite_to: Option<Uri>,
     /// whether the request is barred by `request_filter`.
@@ -43,7 +46,7 @@ impl ProxyHttp for GateWay {
     fn new_ctx(&self) -> Self::CTX {
         RequestCtx {
             claims: None,
-            load_balancer: OptionLoadBalancer::Uninit,
+            load_balancer: None,
             rewrite_to: None,
             filtered: false,
         }
@@ -58,7 +61,11 @@ impl ProxyHttp for GateWay {
         _session: &mut Session,
         ctx: &mut Self::CTX,
     ) -> Result<Box<HttpPeer>> {
-        let Some(backend) = ctx.load_balancer.select() else {
+        let Some(backend) = ctx
+            .load_balancer
+            .as_ref()
+            .and_then(|lb| lb.select(&[], ROBIN_ROUND_MAX_ITER))
+        else {
             return Err(Error::create(
                 ErrorType::ConnectNoRoute,
                 ErrorSource::Internal,
@@ -74,7 +81,7 @@ impl ProxyHttp for GateWay {
             proxy: None,
             client_cert_key: None,
             group_key: 0,
-            options: defaults::peer_options(),
+            options: defaults::default_peer_options(),
         });
         Ok(peer)
     }

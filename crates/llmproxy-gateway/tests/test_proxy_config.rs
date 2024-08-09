@@ -461,7 +461,6 @@ hosts:
 backends:
   example_backend:
     up_streams: []
-    health_check: "/_health"
 listen:
   addr: "127.0.0.1:8080"
 "#;
