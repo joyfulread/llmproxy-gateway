@@ -6,7 +6,7 @@ pub mod proxy_service;
 
 use async_trait::async_trait;
 use counters::*;
-use defaults::ROBIN_ROUND_MAX_ITER;
+use defaults::{DEFAULT_PEER_OPTIONS, ROBIN_ROUND_MAX_ITER};
 use http::{
     header::{AUTHORIZATION, STRICT_TRANSPORT_SECURITY},
     uri::{Parts, PathAndQuery},
@@ -34,7 +34,9 @@ pub struct RequestCtx {
     /// caching the load balancer.
     load_balancer: Option<Arc<LoadBalancer<RoundRobin>>>,
     /// whether should rewrite the path
-    rewrite_to: Option<Uri>,
+    path_rewrite: Option<Uri>,
+    /// query string rewrite.
+    query_rewrite: Option<String>,
     /// whether the request is barred by `request_filter`.
     filtered: bool,
 }
@@ -46,7 +48,8 @@ impl ProxyHttp for GateWay {
         RequestCtx {
             claims: None,
             load_balancer: None,
-            rewrite_to: None,
+            path_rewrite: None,
+            query_rewrite: None,
             filtered: false,
         }
     }
@@ -80,7 +83,7 @@ impl ProxyHttp for GateWay {
             proxy: None,
             client_cert_key: None,
             group_key: 0,
-            options: defaults::default_peer_options(),
+            options: DEFAULT_PEER_OPTIONS,
         });
         Ok(peer)
     }
@@ -98,33 +101,37 @@ impl ProxyHttp for GateWay {
             // authorized connections read userid from authorization headers
             upstream_request.insert_header(AUTHORIZATION, claims)?;
         }
-        if let Some(uri) = &ctx.rewrite_to {
-            // rewrite uri as required
-            if session.is_http2() {
-                let mut parts = Parts::default();
-                parts.scheme = upstream_request.uri.scheme().cloned();
-                parts.authority = upstream_request.uri.authority().cloned();
-                parts.path_and_query = match upstream_request
-                    .uri
-                    .path_and_query()
-                    .and_then(|p| p.query())
-                {
-                    Some(query) => {
-                        PathAndQuery::from_maybe_shared(format!("{}?{}", uri.path(), query)).map_or_else(|e| {
-                            log::warn!("error building PathAndQuery when error replacing alt uri for http2: {}", e);
-                            None
-                        }, Some)
-                    }
-                    None => uri.path_and_query().cloned(),
-                };
-                upstream_request.set_uri(Uri::from_parts(parts).unwrap_or_else(|e| {
-                    log::warn!("error replacing alt uri for http2: {}", e);
-                    Default::default()
-                }));
-            } else {
-                upstream_request.set_uri(uri.clone());
+        if ctx.path_rewrite.is_none() && ctx.query_rewrite.is_none() {
+            return Ok(());
+        } /* else rewrite url */
+        let mut new_url_parts = Parts::default();
+        new_url_parts.scheme = upstream_request.uri.scheme().cloned();
+        new_url_parts.authority = upstream_request.uri.authority().cloned();
+        let path = match &ctx.path_rewrite {
+            Some(rewrite_path) => rewrite_path.path(),
+            None => upstream_request.uri.path(),
+        };
+        let query = match &ctx.query_rewrite {
+            Some(rewrite_query) => Some(rewrite_query.as_str()),
+            None => upstream_request
+                .uri
+                .path_and_query()
+                .and_then(|p| p.query()),
+        };
+        let path_and_query = match query {
+            Some(qeury) => {
+                if qeury.is_empty() {
+                    path.to_string()
+                } else {
+                    format!("{}?{}", path, qeury)
+                }
             }
-        }
+            None => path.to_string(),
+        };
+        new_url_parts.path_and_query = PathAndQuery::from_maybe_shared(path_and_query).ok();
+        let uri = Uri::from_parts(new_url_parts).unwrap_or_default();
+        upstream_request.set_uri(uri.clone());
+        session.req_header_mut().set_uri(uri); // change this for removing credential from logging
         Ok(())
     }
 

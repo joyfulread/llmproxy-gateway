@@ -3,7 +3,7 @@ use pingora_core::{
     protocols::{TcpKeepalive, ALPN},
     upstreams::peer::PeerOptions,
 };
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 /// The default rate limit for any endpoint.
 pub const DEFAULT_RATE_LIMIT: Option<isize> = Some(5);
@@ -13,6 +13,9 @@ pub const DEFAULT_HEALTH_CHECK_FREQ: Option<Duration> = Some(Duration::from_secs
 
 /// Robin round parameter.
 pub const ROBIN_ROUND_MAX_ITER: usize = 16;
+
+/// Default peer options.
+pub const DEFAULT_PEER_OPTIONS: PeerOptions = default_peer_options();
 
 /// whether enable h2.
 pub fn default_enable_h2() -> bool {
@@ -44,24 +47,34 @@ const DEFAULT_H2_KEEP_ALIVE_TIMEOUT: Option<Duration> = Some(Duration::from_secs
 const DEFAULT_H2_KEEP_ALIVE_INTERVAL: Option<Duration> = Some(Duration::from_secs(60));
 
 /// Default upstream tcp stream PeerOptions.
-pub fn default_peer_options() -> PeerOptions {
-    let mut peer_options = PeerOptions::new();
-    peer_options.alpn = ALPN::H2; // all h2 backends.
-    peer_options.connection_timeout = Some(Duration::from_secs(10));
-    peer_options.total_connection_timeout = Some(Duration::from_secs(30));
-    peer_options.read_timeout = Some(Duration::from_secs(5));
-    peer_options.write_timeout = Some(Duration::from_secs(5));
-    peer_options.verify_cert = true;
-    peer_options.verify_hostname = true;
-    peer_options.h2_ping_interval = DEFAULT_H2_KEEP_ALIVE_INTERVAL;
-    peer_options.max_h2_streams = DEFAULT_MAX_H2_STREAMS;
-    peer_options.idle_timeout = DEFAULT_H2_KEEP_ALIVE_TIMEOUT;
-    peer_options.second_keyshare = true;
-    peer_options.tcp_recv_buf = Some(65536);
-    peer_options.tcp_keepalive = Some(TcpKeepalive {
-        idle: Duration::from_secs(2 * 60 * 60), // 2 hours
-        interval: Duration::from_secs(60),      // 1 minute
-        count: 5,
-    });
-    peer_options
+const fn default_peer_options() -> PeerOptions {
+    PeerOptions {
+        bind_to: None,
+        connection_timeout: Some(Duration::from_secs(10)),
+        total_connection_timeout: Some(Duration::from_secs(30)),
+        read_timeout: Some(Duration::from_secs(5)),
+        idle_timeout: DEFAULT_H2_KEEP_ALIVE_TIMEOUT,
+        write_timeout: Some(Duration::from_secs(5)),
+        verify_cert: true,
+        verify_hostname: true,
+        alternative_cn: None,
+        alpn: ALPN::H2,
+        ca: None,
+        tcp_keepalive: Some(TcpKeepalive {
+            idle: Duration::from_secs(2 * 60 * 60), // 2 hours
+            interval: Duration::from_secs(60),      // 1 minute
+            count: 5,
+        }),
+        tcp_recv_buf: Some(65536),
+        dscp: None,
+        no_header_eos: false,
+        h2_ping_interval: DEFAULT_H2_KEEP_ALIVE_INTERVAL,
+        max_h2_streams: DEFAULT_MAX_H2_STREAMS,
+        extra_proxy_headers: BTreeMap::new(),
+        curves: None,
+        second_keyshare: false,
+        tcp_fast_open: false,
+        tracer: None,
+        custom_l4: None,
+    }
 }

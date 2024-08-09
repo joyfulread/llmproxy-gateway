@@ -19,6 +19,12 @@ hosts:
         auth:
           type: "bearer"
 
+      "/query":
+        backend: "example_api_backend"
+        methods_allowed: ["GET"]
+        alternative_paths: ["/query/"]
+        auth: null
+
       "/refresh":
         backend: "example_api_backend"
         methods_allowed: ["POST"]
@@ -51,6 +57,12 @@ hosts:
         user_id_rate_limit_per_sec: 20
         auth:
           type: "bearer"
+
+      "/query":
+        backend: "example_api_backend"
+        methods_allowed: ["GET"]
+        alternative_paths: ["/query/"]
+        auth: null
 
       "/refresh":
         backend: "example_api_backend"

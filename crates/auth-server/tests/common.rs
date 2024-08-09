@@ -166,7 +166,7 @@ pub async fn test_refresh(email: &str, client: &Client) {
         .lock()
         .unwrap()
         .insert(email.to_string(), access_token.to_string());
-    println!("OK refresh {}", access_token);
+    println!("OK refresh");
 }
 
 pub async fn test_access_should_fail(email: &str, client: &Client, expected_code: u16) {
