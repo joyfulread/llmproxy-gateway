@@ -11,6 +11,7 @@ use axum::{
 };
 use base64::{prelude::BASE64_STANDARD, Engine as _};
 use h2c_client::H2cClient;
+use hyper::Uri;
 use rand::rngs::StdRng;
 use std::sync::{Arc, Mutex};
 
@@ -28,7 +29,7 @@ pub struct AuthApp {
     pub access_private_key: Arc<auth::EncodingKey>,
     pub refresh_private_key: Arc<auth::EncodingKey>,
     pub key_store: Arc<KeyStore>,
-    pub credentials_api_path: url::Url,
+    pub credentials_api_path: Uri,
     pub client: H2cClient<Body>,
     pub rng: Arc<Mutex<StdRng>>,
 }

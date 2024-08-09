@@ -3,7 +3,8 @@ access_private_key: "keys/eddsa_mock_private.pem"
 refresh_private_key: "keys/eddsa_mock-refresh_private.pem"
 auth_server_domain: "auth.example.com"
 credentials_api_addr: "unix:/tmp/mock-server-1.sock"
-credentials_api_path: "http://some_host/credentials"
+# the host just for conforming to http standard, only the path matters
+credentials_api_path: "http://internal_host/credentials"
 redis: "redis://127.0.0.1:6666"
 access_token_valid_for_secs: 5 # test configuration
 refresh_token_valid_for_secs: 10 # test configuration

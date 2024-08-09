@@ -1,5 +1,6 @@
 use clap::Parser;
-use net_parse::{Host, SocketAddr};
+use hyper::Uri;
+use net_parse::{deserialize_uri, Host, SocketAddr};
 use serde::Deserialize;
 use std::path::PathBuf;
 
@@ -25,9 +26,11 @@ pub struct Config {
     /// Upstream api for checking credentials (addr).
     pub credentials_api_addr: SocketAddr,
     /// Upstream api for checking credentials (path).
-    pub credentials_api_path: url::Url,
+    #[serde(deserialize_with = "deserialize_uri")]
+    pub credentials_api_path: Uri,
     /// redis for k-v store.
-    pub redis: url::Url,
+    #[serde(deserialize_with = "deserialize_uri")]
+    pub redis: Uri,
     /// The duration in seconds for which an access token is valid.
     #[serde(default = "default_access_token_valid_for_secs")]
     pub access_token_valid_for_secs: u64,

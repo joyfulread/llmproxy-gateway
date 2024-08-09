@@ -214,7 +214,6 @@ dependencies = [
  "serde_json",
  "serde_yml",
  "tokio",
- "url",
 ]
 
 [[package]]

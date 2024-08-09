@@ -1,6 +1,16 @@
 use hyper::Uri;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use std::{ops::Deref, str::FromStr as _};
+
+pub fn deserialize_uri<'de, D>(deserializer: D) -> Result<Uri, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let buf = String::deserialize(deserializer)?;
+
+    Uri::from_maybe_shared(buf)
+        .map_err(|e| serde::de::Error::custom(format!("error parsing uri {e}")))
+}
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(try_from = "&str")]

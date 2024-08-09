@@ -1,14 +1,14 @@
 use auth::SigninChallengeToken;
 use axum::{body::Body, http::StatusCode};
 use h2c_client::H2cClient;
-use hyper::{header, Method, Request};
+use hyper::{header, Method, Request, Uri};
 
 const JSON_TYPE: &str = "application/json";
 
 /// The credential api should check whether the code exists.
 pub async fn check_credentials(
     client: &H2cClient<Body>,
-    api_path: &url::Url,
+    api_path: &Uri,
     code: &SigninChallengeToken,
 ) -> Result<(), StatusCode> {
     let Ok(code) = serde_json::to_string(code) else {
@@ -16,7 +16,7 @@ pub async fn check_credentials(
     };
     let Ok(req) = Request::builder()
         .method(Method::POST)
-        .uri(api_path.path())
+        .uri(api_path)
         .header(header::CONTENT_TYPE, JSON_TYPE)
         .body(code.into())
     else {
