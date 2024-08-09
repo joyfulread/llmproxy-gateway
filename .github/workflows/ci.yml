@@ -56,6 +56,9 @@ jobs:
       - name: Run auth-server tests
         run: |
           python3 ./crates/auth-server/tests/integration_tests.py
+          echo "127.0.0.1 www.example.com" | sudo tee -a /etc/hosts > /dev/null
+          echo "127.0.0.1 auth.example.com" | sudo tee -a /etc/hosts > /dev/null
+          python3 ./crates/auth-server/tests/integration_tests_py.py
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

@@ -27,15 +27,19 @@ impl Default for ClientConfig {
 
 pub type H2cClient<B> = Client<H2cConnector, B>;
 
-pub fn client_h2c<B>(addr: net_parse::SocketAddr, config: ClientConfig) -> H2cClient<B>
+pub fn client_h2c<B>(
+    addr: net_parse::SocketAddr,
+    config: ClientConfig,
+) -> std::io::Result<H2cClient<B>>
 where
     B: Body + Send,
     B::Data: Send,
 {
-    hyper_util::client::legacy::Client::builder(TokioExecutor::new())
+    let client = hyper_util::client::legacy::Client::builder(TokioExecutor::new())
         .http2_only(true)
         .timer(TokioTimer::new())
         .http2_keep_alive_timeout(config.h2_keep_alive_timeout)
         .http2_keep_alive_interval(config.h2_keep_alive_interval)
-        .build(H2cConnector { addr })
+        .build(H2cConnector::new(addr)?);
+    Ok(client)
 }

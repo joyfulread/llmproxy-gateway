@@ -5,10 +5,16 @@ pub mod tokens;
 pub mod upstream;
 
 use app::AuthApp;
-use axum::routing::post;
+use axum::{
+    extract::Request,
+    middleware::Next,
+    response::Response,
+    routing::{get, post},
+};
 use clap::Parser as _;
 use h2c_client::{client_h2c, ClientConfig};
 use h2c_server::{run_server_h2c, ServerConfig};
+use hyper::{body::Body, HeaderMap, StatusCode};
 use keystore::KeyStore;
 use opts::{Config, Opts};
 use rand::{rngs::StdRng, SeedableRng};
@@ -19,6 +25,23 @@ pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let conf_file = std::fs::read(opts.config_file).unwrap();
     serde_yml::from_slice(&conf_file).unwrap()
 });
+
+async fn requires_empty_body(
+    _header: HeaderMap,
+    request: Request,
+    next: Next,
+) -> Result<Response, StatusCode> {
+    if request
+        .body()
+        .size_hint()
+        .upper()
+        .is_some_and(|size| size == 0)
+    {
+        Ok(next.run(request).await)
+    } else {
+        Err(StatusCode::BAD_REQUEST)
+    }
+}
 
 fn main() -> std::io::Result<()> {
     env_logger::init();
@@ -31,7 +54,8 @@ fn main() -> std::io::Result<()> {
         auth::load_encoding_key(&CONF.refresh_private_key)
             .expect("Failed to load refresh private key"),
     );
-    let client = client_h2c(CONF.credentials_api_addr.clone(), ClientConfig::default());
+    let client = client_h2c(CONF.credentials_api_addr.clone(), ClientConfig::default())
+        .expect("failed to create h2c client");
 
     // init runtime
     let rt = tokio::runtime::Builder::new_multi_thread()
@@ -58,8 +82,9 @@ fn main() -> std::io::Result<()> {
 
         let app = axum::Router::new()
             .route("/refresh", post(app::refresh).delete(app::signout))
-            .route("/signin", post(app::signin))
-            .route("/signup", post(app::signin)) // for different rate limiting count
+            .route("/signin", get(app::signin))
+            .route("/signup", get(app::signin)) // for different rate limiting count
+            .layer(axum::middleware::from_fn(requires_empty_body))
             .with_state(app_state);
 
         run_server_h2c(&app, &CONF.bind, ServerConfig::default()).await
