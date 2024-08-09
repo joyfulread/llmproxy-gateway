@@ -1,13 +1,11 @@
 [package]
-name = "client-server"
+name = "h2c-client"
 version = "0.1.0"
 edition = "2021"
 
 [dependencies]
 tokio.workspace = true
-log.workspace = true
-axum.workspace = true
+tower.workspace = true
 net-parse.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
-tower.workspace = true

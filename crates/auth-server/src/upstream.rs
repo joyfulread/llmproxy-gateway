@@ -1,25 +1,28 @@
 use auth::SigninChallengeToken;
-use axum::http::StatusCode;
-use isahc::HttpClient;
+use axum::{body::Body, http::StatusCode};
+use h2c_client::H2cClient;
+use hyper::{header, Method, Request, Uri};
+
+const JSON_TYPE: &str = "application/json";
 
 /// The credential api should check whether the code exists.
 pub async fn check_credentials(
-    client: &HttpClient,
-    api_path: &url::Url,
+    client: &H2cClient<Body>,
+    api_path: &Uri,
     code: &SigninChallengeToken,
 ) -> Result<(), StatusCode> {
     let Ok(code) = serde_json::to_string(code) else {
         return Err(StatusCode::INTERNAL_SERVER_ERROR);
     };
-    let Ok(req) = isahc::Request::builder()
-        .method(isahc::http::Method::POST)
-        .uri(api_path.to_string())
-        .header(isahc::http::header::CONTENT_TYPE, "application/json")
-        .body(code)
+    let Ok(req) = Request::builder()
+        .method(Method::POST)
+        .uri(api_path)
+        .header(header::CONTENT_TYPE, JSON_TYPE)
+        .body(code.into())
     else {
         return Err(StatusCode::INTERNAL_SERVER_ERROR);
     };
-    let response = match client.send_async(req).await {
+    let response = match client.request(req).await {
         Ok(rsp) => rsp,
         Err(e) => {
             log::error!("credential api {} request error: {}", api_path, e);
