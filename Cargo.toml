@@ -38,11 +38,11 @@ hyper-util = { version = "0.1", default-features = false, features = [
 ] }
 jsonwebtoken = "9.3"
 log = "0.4"
-pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }
-pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }
-pingora-core = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }
-pingora-load-balancing = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }
-pingora-proxy = { git = "https://github.com/Congyuwang/pingora", rev = "518c3cd165222d468683326478281eb1f5db2932" }
+pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "144379baa43100e9fc7bd6047f65f37e86b8286a" }
+pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "144379baa43100e9fc7bd6047f65f37e86b8286a" }
+pingora-core = { git = "https://github.com/Congyuwang/pingora", rev = "144379baa43100e9fc7bd6047f65f37e86b8286a" }
+pingora-load-balancing = { git = "https://github.com/Congyuwang/pingora", rev = "144379baa43100e9fc7bd6047f65f37e86b8286a" }
+pingora-proxy = { git = "https://github.com/Congyuwang/pingora", rev = "144379baa43100e9fc7bd6047f65f37e86b8286a" }
 rand = "0.8"
 redis = { version = "0.26.1", features = ["tokio-comp"] }
 serde = "1.0"
