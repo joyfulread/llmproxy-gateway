@@ -1,7 +1,5 @@
 use clap::Parser as _;
-use gateway::opt::Opt;
-use gateway::proxy_service::{self, ProxyService};
-use gateway::GateWay;
+use gateway::{GateWay, Listen, Opt, ProxyService};
 use pingora_core::apps::HttpServerOptions;
 use pingora_core::server::Server;
 use pingora_proxy::http_proxy_service;
@@ -30,7 +28,7 @@ fn main() -> Result<(), String> {
         &server.configuration,
         GateWay {
             hosts: proxy_service.hosts,
-            tls: matches!(proxy_service.listen, proxy_service::Listen::Tls { .. }),
+            tls: matches!(proxy_service.listen, Listen::Tls { .. }),
         },
     );
 
@@ -43,21 +41,19 @@ fn main() -> Result<(), String> {
     };
 
     match proxy_service.listen {
-        proxy_service::Listen::NoTlsInet { addr, h2c } => {
+        Listen::NoTlsInet { addr, h2c } => {
             if h2c {
                 enable_h2c();
             }
             proxy.add_tcp(&addr)
         }
-        proxy_service::Listen::NoTlsUnix { addr, h2c } => {
+        Listen::NoTlsUnix { addr, h2c } => {
             if h2c {
                 enable_h2c();
             }
             proxy.add_uds(&addr, None)
         }
-        proxy_service::Listen::Tls { addr, tls } => {
-            proxy.add_tls_with_settings(&addr.to_string(), None, tls)
-        }
+        Listen::Tls { addr, tls } => proxy.add_tls_with_settings(&addr.to_string(), None, tls),
     };
     server.add_service(proxy);
 

@@ -1,4 +1,4 @@
-use gateway::proxy_service::ProxyService;
+use gateway::ProxyService;
 use std::{fs, path::Path};
 
 #[test]
