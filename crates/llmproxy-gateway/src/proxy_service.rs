@@ -240,7 +240,7 @@ fn create_endpoint_alts(
             methods_allowed: methods_allowed.clone(),
             auth: auth.clone(),
             rewrite_to: None,
-            body_size_limit: conf.body_size_limit.clone(),
+            body_size_limit: conf.body_size_limit,
         },
     ));
 
@@ -256,7 +256,7 @@ fn create_endpoint_alts(
                 methods_allowed: methods_allowed.clone(),
                 auth: auth.clone(),
                 rewrite_to: Some(canonical.clone()), // canonical path for rewrite
-                body_size_limit: conf.body_size_limit.clone(),
+                body_size_limit: conf.body_size_limit,
             },
         ));
     }
