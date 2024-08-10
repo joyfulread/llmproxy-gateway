@@ -263,3 +263,16 @@ async fn test_15_query_string() {
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.text().await.unwrap(), QUERY);
 }
+
+#[tokio::test]
+async fn test_16_body_size_limit() {
+    let data = vec![0u8; 2 * 1024 * 1024];
+    let response = CLIENT
+        .request(Method::POST, format!("{}/drain", URL))
+        .body(data)
+        .send()
+        .await;
+    if let Ok(response) = response {
+        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    }
+}

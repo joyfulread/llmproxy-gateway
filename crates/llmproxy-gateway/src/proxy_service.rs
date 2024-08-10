@@ -115,6 +115,7 @@ pub struct EndPoint {
     pub ip_rate_limiter: Option<Arc<RateLimiter>>,
     pub methods_allowed: Option<Vec<Method>>,
     pub auth: AuthSettings,
+    pub body_size_limit: Option<usize>,
 }
 
 #[derive(Clone)]
@@ -239,6 +240,7 @@ fn create_endpoint_alts(
             methods_allowed: methods_allowed.clone(),
             auth: auth.clone(),
             rewrite_to: None,
+            body_size_limit: conf.body_size_limit.clone(),
         },
     ));
 
@@ -254,6 +256,7 @@ fn create_endpoint_alts(
                 methods_allowed: methods_allowed.clone(),
                 auth: auth.clone(),
                 rewrite_to: Some(canonical.clone()), // canonical path for rewrite
+                body_size_limit: conf.body_size_limit.clone(),
             },
         ));
     }

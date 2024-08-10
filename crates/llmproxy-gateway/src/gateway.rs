@@ -35,6 +35,8 @@ pub struct RequestCtx {
     query_rewrite: Option<String>,
     /// whether the request is barred by `request_filter`.
     filtered: bool,
+    /// maximum body size limit before sending paylod too large error.
+    body_size_limit: Option<usize>,
 }
 
 #[async_trait]
@@ -47,6 +49,7 @@ impl ProxyHttp for GateWay {
             path_rewrite: None,
             query_rewrite: None,
             filtered: false,
+            body_size_limit: None,
         }
     }
 
@@ -78,6 +81,13 @@ impl ProxyHttp for GateWay {
             if !methods_allowed.contains(&session.req_header().method) {
                 // Method not allowed
                 return Self::reject(StatusCode::METHOD_NOT_ALLOWED, session, ctx).await;
+            }
+        }
+
+        if let Some(body_size_limit) = endpoint.body_size_limit {
+            ctx.body_size_limit = Some(body_size_limit);
+            if body_size_limit == 0 && !session.is_body_empty() {
+                return Self::reject(StatusCode::PAYLOAD_TOO_LARGE, session, ctx).await;
             }
         }
 
@@ -200,6 +210,28 @@ impl ProxyHttp for GateWay {
         let uri = Uri::from_parts(new_url_parts).unwrap_or_default();
         upstream_request.set_uri(uri.clone());
         session.req_header_mut().set_uri(uri); // change this for removing credential from logging
+        Ok(())
+    }
+
+    async fn request_body_filter(
+        &self,
+        session: &mut Session,
+        _body: &mut Option<Bytes>,
+        _end_of_stream: bool,
+        ctx: &mut Self::CTX,
+    ) -> Result<()>
+    where
+        Self::CTX: Send + Sync,
+    {
+        if ctx
+            .body_size_limit
+            .is_some_and(|limit| session.body_bytes_read() > limit)
+        {
+            ctx.filtered = true;
+            let error = StatusCode::PAYLOAD_TOO_LARGE.as_u16();
+            return Err(Error::new_down(ErrorType::HTTPStatus(error))
+                .more_context("body payload too large"));
+        }
         Ok(())
     }
 
