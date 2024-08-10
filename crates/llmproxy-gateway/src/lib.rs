@@ -186,7 +186,7 @@ impl ProxyHttp for GateWay {
                 StatusCode::BAD_REQUEST => GATEWAY_REQUESTS_BAD_REQUEST.inc(),
                 StatusCode::NOT_FOUND => GATEWAY_REQUESTS_NOT_FOUND.inc(),
                 StatusCode::METHOD_NOT_ALLOWED => GATEWAY_REQUESTS_METHOD_NOT_ALLOWED.inc(),
-                StatusCode::SERVICE_UNAVAILABLE => GATEWAY_REQUESTS_SERVICE_UNAVAILABLE.inc(),
+                StatusCode::TOO_MANY_REQUESTS => GATEWAY_REQUESTS_TOO_MANY_REQUESTS.inc(),
                 StatusCode::UNAUTHORIZED => GATEWAY_REQUESTS_UNAUTHORIZED.inc(),
                 StatusCode::INTERNAL_SERVER_ERROR => {}
                 _ => {}

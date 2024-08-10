@@ -60,7 +60,7 @@ pub async fn test_normal_flow(client: Client, test_data: HashMap<String, String>
         test_refresh(&email, &client).await;
         test_access(&email, &client).await;
 
-        // deny frequent access: 503
+        // deny frequent access: 429
         test_refresh_too_frequent(&email, &client).await;
     }
 }
@@ -220,7 +220,7 @@ pub async fn test_refresh_too_frequent(email: &str, client: &Client) {
         .await
         .unwrap();
 
-    assert_eq!(response.status().as_u16(), 503);
+    assert_eq!(response.status().as_u16(), 429);
     println!("OK refresh denied");
 }
 

@@ -33,9 +33,9 @@ pub static GATEWAY_REQUESTS_PRIVATE: LazyLock<IntCounter> = LazyLock::new(|| {
     .unwrap()
 });
 
-pub static GATEWAY_REQUESTS_SERVICE_UNAVAILABLE: LazyLock<IntCounter> = LazyLock::new(|| {
+pub static GATEWAY_REQUESTS_TOO_MANY_REQUESTS: LazyLock<IntCounter> = LazyLock::new(|| {
     register_int_counter!(
-        "gateway_requests_service_unavailable",
+        "gateway_requests_too_many_requests",
         "This metric measures the number of requests throttled by rate limiter",
     )
     .unwrap()

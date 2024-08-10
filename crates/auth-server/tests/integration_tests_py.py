@@ -159,8 +159,8 @@ def test_normal_flow(test_dat: Dict, ses: Session, thread_id: int):
         time.sleep(1.2)
         test_refresh(email, ses)
         test_access(email, ses)
-        # deny frequent access: 503
-        test_refresh_should_fail(email, ses, 503)
+        # deny frequent access: 429
+        test_refresh_should_fail(email, ses, 429)
 
 
 class ThreadWithErrors(Thread):

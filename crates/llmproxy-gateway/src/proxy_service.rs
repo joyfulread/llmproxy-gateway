@@ -99,7 +99,7 @@ impl Hosts {
             };
             if !ip_rate_limiter.should_allow(client_addrs) {
                 // Rate limit exceeded
-                return Self::reject(StatusCode::SERVICE_UNAVAILABLE, session, ctx).await;
+                return Self::rate_limit_response(session, ctx).await;
             }
         }
 
@@ -142,7 +142,7 @@ impl Hosts {
             if let Some(rate_limiter) = rate {
                 if !rate_limiter.should_allow(&claims.sub) {
                     // Rate limit exceeded
-                    return Self::reject(StatusCode::SERVICE_UNAVAILABLE, session, ctx).await;
+                    return Self::rate_limit_response(session, ctx).await;
                 }
             }
 
@@ -204,8 +204,16 @@ impl Hosts {
     }
 
     async fn reject(code: StatusCode, session: &mut Session, ctx: &mut RequestCtx) -> Result<bool> {
-        session.respond_error(code.as_u16()).await.ok();
         ctx.filtered = true;
+        session.respond_error(code.as_u16()).await?;
+        Ok(true)
+    }
+
+    async fn rate_limit_response(session: &mut Session, ctx: &mut RequestCtx) -> Result<bool> {
+        ctx.filtered = true;
+        session
+            .respond_error(StatusCode::TOO_MANY_REQUESTS.as_u16())
+            .await?;
         Ok(true)
     }
 }

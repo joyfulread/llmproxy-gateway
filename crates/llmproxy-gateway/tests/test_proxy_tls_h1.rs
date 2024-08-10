@@ -163,7 +163,7 @@ async fn test_07_ip_rate_limiting() {
         request_assert_code(Method::GET, URL, StatusCode::OK).await;
     }
     for _ in 0..5 {
-        request_assert_code(Method::GET, URL, StatusCode::SERVICE_UNAVAILABLE).await;
+        request_assert_code(Method::GET, URL, StatusCode::TOO_MANY_REQUESTS).await;
     }
 }
 
@@ -174,7 +174,7 @@ async fn test_08_api_ip_rate_limiting() {
         request_assert_code(Method::GET, URL_API, StatusCode::UNAUTHORIZED).await;
     }
     for _ in 0..5 {
-        request_assert_code(Method::GET, URL_API, StatusCode::SERVICE_UNAVAILABLE).await;
+        request_assert_code(Method::GET, URL_API, StatusCode::TOO_MANY_REQUESTS).await;
     }
 }
 
@@ -185,7 +185,7 @@ async fn test_09_api_id_rate_limiting() {
         request_assert_code_auth(Method::GET, URL_API, StatusCode::OK).await;
     }
     for _ in 0..5 {
-        request_assert_code_auth(Method::GET, URL_API, StatusCode::SERVICE_UNAVAILABLE).await;
+        request_assert_code_auth(Method::GET, URL_API, StatusCode::TOO_MANY_REQUESTS).await;
     }
 }
 
