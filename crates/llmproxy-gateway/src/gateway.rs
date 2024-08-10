@@ -291,7 +291,7 @@ impl ProxyHttp for GateWay {
                 StatusCode::METHOD_NOT_ALLOWED => GATEWAY_REQUESTS_METHOD_NOT_ALLOWED.inc(),
                 StatusCode::TOO_MANY_REQUESTS => GATEWAY_REQUESTS_TOO_MANY_REQUESTS.inc(),
                 StatusCode::UNAUTHORIZED => GATEWAY_REQUESTS_UNAUTHORIZED.inc(),
-                StatusCode::INTERNAL_SERVER_ERROR => {}
+                StatusCode::PAYLOAD_TOO_LARGE => GATEWAY_REQUESTS_PAYLOAD_TOO_LARGE.inc(),
                 _ => {}
             }
         } else {

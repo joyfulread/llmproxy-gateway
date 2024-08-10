@@ -72,3 +72,11 @@ pub static GATEWAY_REQUESTS_BAD_REQUEST: LazyLock<IntCounter> = LazyLock::new(||
     )
     .unwrap()
 });
+
+pub static GATEWAY_REQUESTS_PAYLOAD_TOO_LARGE: LazyLock<IntCounter> = LazyLock::new(|| {
+    register_int_counter!(
+        "gateway_requests_payload_too_large",
+        "This metric measures the number of requests failed by body size limit",
+    )
+    .unwrap()
+});
