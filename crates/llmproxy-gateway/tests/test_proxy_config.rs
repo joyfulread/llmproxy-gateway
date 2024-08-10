@@ -683,7 +683,6 @@ listen:
 fn allow_no_host_jwt_public_key() {
     let yaml = r#"
 version: 1
-invalid_field: 2
 hosts:
   example.com:
     endpoints:
@@ -698,16 +697,14 @@ backends:
 listen:
   addr: "127.0.0.1:8080"
 "#;
-    let result = load_invalid_config("invalid_field_temp.yaml", yaml);
-    assert!(result.is_err());
-    assert!(result.unwrap_err().contains("unknown field"));
+    let result = load_invalid_config("allow_no_host_jwt_public_key.yaml", yaml);
+    assert!(result.is_ok());
 }
 
 #[test]
 fn forbid_ip_rate_limit_for_unix_domain() {
     let yaml = r#"
 version: 1
-invalid_field: 2
 hosts:
   example.com:
     endpoints:

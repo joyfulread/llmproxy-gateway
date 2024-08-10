@@ -1,6 +1,5 @@
 
 version: 1
-invalid_field: 2
 hosts:
   example.com:
     endpoints:

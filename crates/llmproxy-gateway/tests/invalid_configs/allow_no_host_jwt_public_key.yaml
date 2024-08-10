@@ -1,0 +1,15 @@
+
+version: 1
+hosts:
+  example.com:
+    endpoints:
+      "/":
+        jwt_public_key: "../../keys/eddsa_mock_public.pem"
+        backend: "example_backend1"
+        methods_allowed: ["GET"]
+backends:
+  example_backend1:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8080"
