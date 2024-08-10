@@ -702,3 +702,30 @@ listen:
     assert!(result.is_err());
     assert!(result.unwrap_err().contains("unknown field"));
 }
+
+#[test]
+fn forbid_ip_rate_limit_for_unix_domain() {
+    let yaml = r#"
+version: 1
+invalid_field: 2
+hosts:
+  example.com:
+    endpoints:
+      "/":
+        jwt_public_key: "../../keys/eddsa_mock_public.pem"
+        backend: "example_backend1"
+        ip_rate_limit_per_sec: 100
+        methods_allowed: ["GET"]
+backends:
+  example_backend1:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "unix:/tmp/some.sock"
+"#;
+    let result = load_invalid_config("forbid_ip_rate_limit_for_unix_domain.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result
+        .unwrap_err()
+        .contains("ip rate limiter is not supported for unix domain sockets"));
+}
