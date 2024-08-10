@@ -676,7 +676,7 @@ listen:
     assert!(result.is_err());
     assert!(result
         .unwrap_err()
-        .contains("public but jwt key is provided"));
+        .contains("public but endpoint jwt key is provided"));
 }
 
 #[test]

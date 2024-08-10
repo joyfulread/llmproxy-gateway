@@ -70,7 +70,7 @@ impl ProxyHttp for GateWay {
             // Unknown HOST
             return Self::reject(StatusCode::NOT_FOUND, session, ctx).await;
         };
-        let Some(endpoint) = endpoints.endpoints.get(session.req_header().uri.path()) else {
+        let Some(endpoint) = endpoints.get(session.req_header().uri.path()) else {
             // Unknown endpoint
             return Self::reject(StatusCode::NOT_FOUND, session, ctx).await;
         };
@@ -94,7 +94,12 @@ impl ProxyHttp for GateWay {
         }
 
         // Authentication required
-        if let AuthSettings::Private { rate, auth } = &endpoint.auth {
+        if let AuthSettings::Private {
+            rate,
+            auth,
+            jwt_public_key,
+        } = &endpoint.auth
+        {
             let Some(token) = (match auth {
                 AuthMethod::Cookie { name } => Self::extract_cookie(name, session),
                 AuthMethod::Query { name } => Self::process_query(name, session, ctx),
@@ -105,21 +110,6 @@ impl ProxyHttp for GateWay {
             }) else {
                 // no authorization header
                 return Self::reject(StatusCode::UNAUTHORIZED, session, ctx).await;
-            };
-
-            // prioritize endpoint key
-            let Some(jwt_public_key) = endpoint
-                .jwt_public_key
-                .as_ref()
-                .or(endpoints.jwt_public_key.as_ref())
-            else {
-                // JWT private key missing, this should never happen
-                return Err(Error::create(
-                    ErrorType::InternalError,
-                    ErrorSource::Internal,
-                    Some("missing jwt public key".into()),
-                    None,
-                ));
             };
 
             let Some((claims, payload)) =

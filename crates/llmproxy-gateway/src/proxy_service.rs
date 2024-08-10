@@ -49,12 +49,13 @@ impl TryFrom<ProxyConfigFile> for ProxyService {
     type Error = String;
 
     fn try_from(conf: ProxyConfigFile) -> Result<Self, Self::Error> {
-        // parsing backend
         if conf.backends.is_empty() {
             return Err("No backend defined".into());
         }
-        let mut health_check_tasks = Vec::with_capacity(conf.backends.len());
+
+        // parsing backend
         let mut backends = BTreeMap::new();
+        let mut health_check_tasks = Vec::with_capacity(conf.backends.len());
         for (id, backend) in conf.backends {
             let (backend, health_check) = create_backend(backend)
                 .map_err(|e| format!("error creating backend for {}: {}", id, e))?;
@@ -64,28 +65,27 @@ impl TryFrom<ProxyConfigFile> for ProxyService {
             backends.insert(id, backend);
         }
 
-        let hosts = {
-            if conf.hosts.is_empty() {
-                return Err("No hosts defined".into());
-            }
-            let mut hosts = BTreeMap::new();
-            for (host, endpoints) in conf.hosts {
-                let (endpoints, alt_names) =
-                    create_endpoints(endpoints, &backends).map_err(|e| {
-                        format!("Error parsing proxy config for host `{}`: {}", host.0, e)
-                    })?;
-                if hosts.insert(host.clone(), endpoints.clone()).is_some() {
-                    return Err(format!("duplicate alternative hostname `{}`", host.0));
-                }
-                for alt in alt_names {
-                    if hosts.insert(alt.0, endpoints.clone()).is_some() {
-                        return Err(format!("duplicate alternative hostname `{}`", host.0));
-                    }
-                }
-            }
-            hosts.into_iter().collect()
-        };
+        if conf.hosts.is_empty() {
+            return Err("No hosts defined".into());
+        }
 
+        // parsing hosts
+        let mut hosts = BTreeMap::new();
+        for (host, endpoints) in conf.hosts {
+            let host_name = host.0.clone();
+            let (endpoints, host_set) = create_endpoints_group(host, endpoints, &backends)
+                .map_err(|e| {
+                    format!("Error parsing proxy config for host `{}`: {}", host_name, e)
+                })?;
+            for host in host_set {
+                if hosts.insert(host.0, endpoints.clone()).is_some() {
+                    return Err(format!("duplicate alternative hostname `{}`", host_name));
+                }
+            }
+        }
+        let hosts = hosts.into_iter().collect();
+
+        // parsing the rest of the sections.
         let listen = conf.listen.try_into()?;
         let prometheus = conf.prometheus.map(|addr| {
             let mut service = listening::Service::prometheus_http_service();
@@ -103,94 +103,81 @@ impl TryFrom<ProxyConfigFile> for ProxyService {
     }
 }
 
-pub struct EndPoints {
-    pub jwt_public_key: Option<DecodingKey>,
-    pub endpoints: Vec<(String, EndPoint)>,
-}
+pub type EndPoints = Vec<(String, EndPoint)>;
 
 #[derive(Clone)]
 pub struct EndPoint {
-    /// the endpoint path to look up
-    pub endpoint_path: String,
-    /// rewrite the request uri if any
-    pub rewrite_to: Option<Uri>,
+    pub rewrite_to: Option<Uri>, // rewrite the request uri to canonical form.
     pub load_balancer: Arc<LoadBalancer<RoundRobin>>,
     pub ip_rate_limiter: Option<Arc<RateLimiter>>,
     pub methods_allowed: Option<Vec<Method>>,
     pub auth: AuthSettings,
-    /// override host jwt public key
-    pub jwt_public_key: Option<DecodingKey>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub enum AuthSettings {
     Private {
         rate: Option<Arc<RateLimiter>>,
         auth: AuthMethod,
+        jwt_public_key: Arc<DecodingKey>,
     },
     Public,
 }
 
-fn create_endpoints(
-    conf: EndpointsConfig,
+/// Create the endpoints group that belongs to a common set
+/// of host names.
+///
+/// Returns two items:
+/// 1. mapping from endpoint paths to endpoint backends.
+/// 2. a list of acceptable hosts for these endpoints.
+fn create_endpoints_group(
+    host: Host,
+    mut conf: EndpointsConfig,
     backends: &BTreeMap<String, Arc<LoadBalancer<RoundRobin>>>,
 ) -> Result<(Arc<EndPoints>, Vec<Host>), String> {
-    let jwt_public_key = match conf.jwt_public_key {
+    let group_jwt_public_key = match conf.jwt_public_key {
         None => None,
-        Some(path) => Some(auth::load_decoding_key(path)?),
+        Some(path) => Some(Arc::new(auth::load_decoding_key(path)?)),
     };
     let mut endpoints = BTreeMap::new();
     for (endpoint_path, endpoint_config) in conf.endpoints {
+        let endpoint_path_name = endpoint_path.0.clone();
         let Some(load_balancer) = backends.get(&endpoint_config.backend) else {
             return Err(format!(
                 "backend id `{}` not found is backends definition for endpoint {}",
-                endpoint_config.backend, endpoint_path.0
+                endpoint_config.backend, endpoint_path_name
             ));
         };
-        let endpoint = create_endpoint(
-            endpoint_path.clone(),
+
+        let endpoint_path_name = endpoint_path.0.clone();
+        let endpoint_alts = create_endpoint_alts(
+            endpoint_path,
             endpoint_config,
-            load_balancer.clone(),
+            load_balancer,
+            &group_jwt_public_key,
         )
-        .map_err(|e| format!("config error for endpoint `{}`: {}", endpoint_path.0, e))?;
-        for alt in endpoint {
-            if matches!(alt.auth, AuthSettings::Private { .. })
-                && jwt_public_key.is_none()
-                && alt.jwt_public_key.is_none()
-            {
-                return Err(format!(
-                    "endpoint `{}` is private but jwt key is missing",
-                    endpoint_path.0
-                ));
-            } else if matches!(alt.auth, AuthSettings::Public) && alt.jwt_public_key.is_some() {
-                return Err(format!(
-                    "endpoint `{}` is public but jwt key is provided",
-                    endpoint_path.0
-                ));
-            }
-            if endpoints
-                .insert(alt.endpoint_path.clone(), alt.clone())
-                .is_some()
-            {
-                return Err(format!("duplicate endpoint path `{}`", endpoint_path.0));
+        .map_err(|e| format!("config error for endpoint `{}`: {}", endpoint_path_name, e))?;
+        // update endpoints jwt settings.
+        for (alt_path, endpoint) in endpoint_alts {
+            if endpoints.insert(alt_path, endpoint).is_some() {
+                return Err(format!("duplicate endpoint path `{}`", endpoint_path_name));
             }
         }
     }
     let endpoints = endpoints.into_iter().collect();
-    Ok((
-        Arc::new(EndPoints {
-            jwt_public_key,
-            endpoints,
-        }),
-        conf.alternative_hostnames,
-    ))
+    let mut hosts = Vec::with_capacity(conf.alternative_hostnames.len() + 1);
+    hosts.push(host);
+    hosts.append(&mut conf.alternative_hostnames);
+    Ok((Arc::new(endpoints), hosts))
 }
 
-fn create_endpoint(
+// Returns a mapping from lookup path to endpoint.
+fn create_endpoint_alts(
     endpoint_path: EndpointPath,
     conf: EndpointConfig,
-    load_balancer: Arc<LoadBalancer<RoundRobin>>,
-) -> Result<Vec<EndPoint>, String> {
+    load_balancer: &Arc<LoadBalancer<RoundRobin>>,
+    group_jwt_public_key: &Option<Arc<DecodingKey>>,
+) -> Result<Vec<(String, EndPoint)>, String> {
     let ip_rate_limiter = create_rate_limiter(conf.ip_rate_limit_per_sec)?;
 
     let methods_allowed = if conf.methods_allowed.is_empty() {
@@ -199,43 +186,64 @@ fn create_endpoint(
         Some(conf.methods_allowed.into_iter().map(|m| m.0).collect())
     };
 
-    let auth = match conf.auth {
-        None => AuthSettings::Public,
-        Some(auth) => AuthSettings::Private {
-            rate: create_rate_limiter(conf.user_id_rate_limit_per_sec)?,
-            auth,
-        },
-    };
-
     let jwt_public_key = match conf.jwt_public_key {
         None => None,
-        Some(path) => Some(auth::load_decoding_key(path)?),
+        Some(path) => Some(Arc::new(auth::load_decoding_key(path)?)),
+    };
+
+    let auth = match conf.auth {
+        None => {
+            if jwt_public_key.is_some() {
+                return Err(format!(
+                    "endpoint `{}` is public but endpoint jwt key is provided, double check!",
+                    endpoint_path.0
+                ));
+            }
+            AuthSettings::Public
+        }
+        Some(auth) => {
+            // prioritizes endpoint jwt public key over group jwt public key
+            let Some(jwt_public_key) = jwt_public_key.or_else(|| group_jwt_public_key.clone())
+            else {
+                return Err(format!(
+                    "endpoint `{}` is private but jwt key is missing",
+                    endpoint_path.0
+                ));
+            };
+            AuthSettings::Private {
+                rate: create_rate_limiter(conf.user_id_rate_limit_per_sec)?,
+                auth,
+                jwt_public_key,
+            }
+        }
     };
 
     let mut endpoints = Vec::with_capacity(1 + conf.alternative_paths.len());
-    endpoints.push(EndPoint {
-        endpoint_path: endpoint_path.0.clone(),
-        load_balancer: load_balancer.clone(),
-        ip_rate_limiter: ip_rate_limiter.clone(),
-        methods_allowed: methods_allowed.clone(),
-        auth: auth.clone(),
-        rewrite_to: None,
-        jwt_public_key: jwt_public_key.clone(),
-    });
+    endpoints.push((
+        endpoint_path.0.clone(),
+        EndPoint {
+            load_balancer: load_balancer.clone(),
+            ip_rate_limiter: ip_rate_limiter.clone(),
+            methods_allowed: methods_allowed.clone(),
+            auth: auth.clone(),
+            rewrite_to: None,
+        },
+    ));
 
     // prepare alternative paths
     let canonical =
         Uri::from_str(&endpoint_path).map_err(|_| "invalid endpoint_path (should never happen)")?;
     for alt in conf.alternative_paths {
-        endpoints.push(EndPoint {
-            endpoint_path: alt.0,
-            load_balancer: load_balancer.clone(),
-            ip_rate_limiter: ip_rate_limiter.clone(),
-            methods_allowed: methods_allowed.clone(),
-            auth: auth.clone(),
-            rewrite_to: Some(canonical.clone()),
-            jwt_public_key: jwt_public_key.clone(),
-        });
+        endpoints.push((
+            alt.0,
+            EndPoint {
+                load_balancer: load_balancer.clone(),
+                ip_rate_limiter: ip_rate_limiter.clone(),
+                methods_allowed: methods_allowed.clone(),
+                auth: auth.clone(),
+                rewrite_to: Some(canonical.clone()), // canonical path for rewrite
+            },
+        ));
     }
 
     Ok(endpoints)
@@ -340,10 +348,8 @@ impl TryFrom<ListenConfig> for Listen {
 impl Debug for EndPoint {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EndPoint")
-            .field("endpoint_path", &self.endpoint_path)
             .field("ip_rate_limiter", &self.ip_rate_limiter)
             .field("methods_allowed", &self.methods_allowed)
-            .field("auth", &self.auth)
             .field("rewrite_to", &self.rewrite_to)
             .finish()
     }
@@ -381,11 +387,15 @@ impl Debug for Listen {
     }
 }
 
-impl Debug for EndPoints {
+impl Debug for AuthSettings {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("EndPoints")
-            .field("jwt_public_key", &self.jwt_public_key.is_some())
-            .field("endpoints", &self.endpoints)
-            .finish()
+        match self {
+            AuthSettings::Private { rate, auth, .. } => f
+                .debug_struct("AuthSettings::Private")
+                .field("rate", rate)
+                .field("auth", auth)
+                .finish(),
+            AuthSettings::Public => f.write_str("AuthSettings::Public"),
+        }
     }
 }
