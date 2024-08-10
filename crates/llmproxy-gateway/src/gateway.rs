@@ -103,10 +103,7 @@ impl ProxyHttp for GateWay {
             let Some(token) = (match auth {
                 AuthMethod::Cookie { name } => Self::extract_cookie(name, session),
                 AuthMethod::Query { name } => Self::process_query(name, session, ctx),
-                AuthMethod::Bearer => session
-                    .get_header(AUTHORIZATION)
-                    .and_then(|value| value.to_str().ok())
-                    .and_then(|value| auth::extract_bearer_jwt(value)),
+                AuthMethod::Bearer => Self::extract_bearer(session),
             }) else {
                 // no authorization header
                 return Self::reject(StatusCode::UNAUTHORIZED, session, ctx).await;
@@ -289,6 +286,25 @@ impl ProxyHttp for GateWay {
 }
 
 impl GateWay {
+    /// Extract the bearer token from the header,
+    /// and also strips the `bearer` prefix.
+    fn extract_bearer(session: &Session) -> Option<&str> {
+        session
+            .get_header(AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| {
+                value.split_once(' ').and_then(|(auth_type, token)| {
+                    const BEARER: &str = "bearer";
+                    if auth_type.to_lowercase() != BEARER {
+                        None
+                    } else {
+                        Some(token)
+                    }
+                })
+            })
+    }
+
+    /// Iterate and find the first cookie that matches `name`.
     fn extract_cookie<'a>(name: &str, session: &'a Session) -> Option<&'a str> {
         session
             .get_header(COOKIE)
@@ -304,6 +320,9 @@ impl GateWay {
             })
     }
 
+    /// This does several things.
+    /// - Iterate through the query string and returns the first value of `name`.
+    /// - Remove all pairs that have `name` as key.
     fn process_query<'a>(
         name: &str,
         session: &'a Session,
@@ -318,16 +337,18 @@ impl GateWay {
                 let mut code_found = None;
                 let mut non_secret_queries = Vec::new();
                 for pair in q.split('&') {
-                    if let Some((q_name, value)) = pair.split_once('=') {
-                        if q_name == name {
-                            // only take the first one.
-                            if code_found.is_none() {
-                                code_found = Some(value);
-                            }
-                            continue;
-                        } /* else push non_secret_queries */
-                    } /* else push non_secret_queries */
-                    non_secret_queries.push(pair);
+                    let (q_name, value) = pair.split_once('=').unwrap_or((pair, ""));
+                    if q_name == name {
+                        // Only take the first one.
+                        // We expect the query string to have only one `name`.
+                        // Anything otherwise is considered implementation error.
+                        if code_found.is_none() {
+                            code_found = Some(value);
+                        }
+                    } else {
+                        // push non_secret_queries
+                        non_secret_queries.push(pair);
+                    }
                 }
                 // remove sensitive query strings that are already verified.
                 if code_found.is_some() {

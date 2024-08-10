@@ -5,18 +5,6 @@ pub const REFRESH_TOKEN_NAME: &str = "refresh_token";
 
 pub type RandBytes = [u8; 16];
 
-/// strip the bearer.
-pub fn extract_bearer_jwt(header_value: &str) -> Option<&str> {
-    header_value.split_once(' ').and_then(|(auth_type, token)| {
-        const BEARER: &str = "bearer";
-        if auth_type.to_lowercase() != BEARER {
-            None
-        } else {
-            Some(token)
-        }
-    })
-}
-
 /// General JWtClaims.
 #[derive(Serialize, Deserialize, Hash)]
 pub struct JWTClaims<Extension> {

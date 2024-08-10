@@ -65,6 +65,10 @@ impl TryFrom<ProxyConfigFile> for ProxyService {
             backends.insert(id, backend);
         }
 
+        // parsing listen
+        let listen = conf.listen.try_into()?;
+        let is_unix_domain = matches!(listen, Listen::NoTlsUnix { .. });
+
         if conf.hosts.is_empty() {
             return Err("No hosts defined".into());
         }
@@ -73,10 +77,10 @@ impl TryFrom<ProxyConfigFile> for ProxyService {
         let mut hosts = BTreeMap::new();
         for (host, endpoints) in conf.hosts {
             let host_name = host.0.clone();
-            let (endpoints, host_set) = create_endpoints_group(host, endpoints, &backends)
-                .map_err(|e| {
-                    format!("Error parsing proxy config for host `{}`: {}", host_name, e)
-                })?;
+            let (endpoints, host_set) =
+                create_endpoints_group(host, endpoints, &backends, is_unix_domain).map_err(
+                    |e| format!("Error parsing proxy config for host `{}`: {}", host_name, e),
+                )?;
             for host in host_set {
                 if hosts.insert(host.0, endpoints.clone()).is_some() {
                     return Err(format!("duplicate alternative hostname `{}`", host_name));
@@ -86,7 +90,6 @@ impl TryFrom<ProxyConfigFile> for ProxyService {
         let hosts = hosts.into_iter().collect();
 
         // parsing the rest of the sections.
-        let listen = conf.listen.try_into()?;
         let prometheus = conf.prometheus.map(|addr| {
             let mut service = listening::Service::prometheus_http_service();
             service.add_tcp(&addr.to_string());
@@ -134,6 +137,7 @@ fn create_endpoints_group(
     host: Host,
     mut conf: EndpointsConfig,
     backends: &BTreeMap<String, Arc<LoadBalancer<RoundRobin>>>,
+    is_unix_domain: bool,
 ) -> Result<(Arc<EndPoints>, Vec<Host>), String> {
     let group_jwt_public_key = match conf.jwt_public_key {
         None => None,
@@ -155,6 +159,7 @@ fn create_endpoints_group(
             endpoint_config,
             load_balancer,
             &group_jwt_public_key,
+            is_unix_domain,
         )
         .map_err(|e| format!("config error for endpoint `{}`: {}", endpoint_path_name, e))?;
         // update endpoints jwt settings.
@@ -177,8 +182,15 @@ fn create_endpoint_alts(
     conf: EndpointConfig,
     load_balancer: &Arc<LoadBalancer<RoundRobin>>,
     group_jwt_public_key: &Option<Arc<DecodingKey>>,
+    is_unix_domain: bool,
 ) -> Result<Vec<(String, EndPoint)>, String> {
     let ip_rate_limiter = create_rate_limiter(conf.ip_rate_limit_per_sec)?;
+    if is_unix_domain && ip_rate_limiter.is_some() {
+        return Err(format!(
+            "ip rate limiter is not supported for unix domain sockets: {}",
+            endpoint_path.0
+        ));
+    }
 
     let methods_allowed = if conf.methods_allowed.is_empty() {
         None
