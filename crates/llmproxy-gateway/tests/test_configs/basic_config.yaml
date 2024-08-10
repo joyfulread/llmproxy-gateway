@@ -25,6 +25,12 @@ hosts:
         alternative_paths: ["/query/"]
         auth: null
 
+      "/drain":
+        backend: "example_api_backend"
+        methods_allowed: ["POST"]
+        body_size_limit: 1048576
+        auth: null
+
       "/refresh":
         backend: "example_api_backend"
         methods_allowed: ["POST"]
@@ -62,6 +68,12 @@ hosts:
         backend: "example_api_backend"
         methods_allowed: ["GET"]
         alternative_paths: ["/query/"]
+        auth: null
+
+      "/drain":
+        backend: "example_api_backend"
+        methods_allowed: ["POST"]
+        body_size_limit: 1048576
         auth: null
 
       "/refresh":

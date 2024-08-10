@@ -37,6 +37,11 @@ pub fn default_rate_limit() -> Option<isize> {
     DEFAULT_RATE_LIMIT
 }
 
+/// Default endpoint body size limit: 1KB.
+pub fn default_body_size_limit() -> Option<usize> {
+    Some(1024)
+}
+
 /// Default authentication method.
 pub fn default_auth() -> Option<AuthMethod> {
     Some(AuthMethod::Bearer)

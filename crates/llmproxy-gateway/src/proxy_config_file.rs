@@ -178,6 +178,12 @@ pub struct EndpointConfig {
     /// Default: None.
     #[serde(default)]
     pub jwt_public_key: Option<PathBuf>,
+    /// Default body size limit in bytes.
+    /// Set to 0 to require empty body.
+    /// Set to null to disable limit.
+    /// Default: 1KB.
+    #[serde(default = "default_body_size_limit")]
+    pub body_size_limit: Option<usize>,
 }
 
 #[derive(Deserialize, Hash, PartialEq, Eq, Debug)]

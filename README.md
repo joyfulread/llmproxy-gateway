@@ -5,8 +5,16 @@
 - llmproxy-gateway: service gateway
 - auth-server: authentication service
 
+## Gateway functions
+- [x] routing
+- [x] authentication
+- [x] rate limit
+- [x] body size limit
+- [x] health check
+- [x] load balance
+- [ ] health change observation
+- [ ] bandwidth limit
+
 ## Todo
 
 - [ ] openai reverse proxy implementation
-- [ ] llmproxy-gateway: allow configure bandwidth limit
-- [ ] llmproxy-gateway: health change observation
