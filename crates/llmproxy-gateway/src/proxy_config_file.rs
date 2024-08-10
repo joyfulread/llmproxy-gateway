@@ -51,7 +51,7 @@ pub struct BackEndGroup {
 pub struct UpStream {
     pub addr: SocketAddr,
     #[serde(default = "default_load_balancing_weight")]
-    pub weight: Option<usize>,
+    pub weight: usize,
 }
 
 #[derive(Deserialize, Debug)]

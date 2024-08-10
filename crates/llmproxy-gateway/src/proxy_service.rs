@@ -224,7 +224,8 @@ fn create_endpoint(
     });
 
     // prepare alternative paths
-    let canonical = Uri::from_str(&endpoint_path).ok();
+    let canonical =
+        Uri::from_str(&endpoint_path).map_err(|_| "invalid endpoint_path (should never happen)")?;
     for alt in conf.alternative_paths {
         endpoints.push(EndPoint {
             endpoint_path: alt.0,
@@ -232,7 +233,7 @@ fn create_endpoint(
             ip_rate_limiter: ip_rate_limiter.clone(),
             methods_allowed: methods_allowed.clone(),
             auth: auth.clone(),
-            rewrite_to: canonical.clone(),
+            rewrite_to: Some(canonical.clone()),
             jwt_public_key: jwt_public_key.clone(),
         });
     }
@@ -245,31 +246,29 @@ type OptionDynService = Option<Box<dyn Service>>;
 fn create_backend(
     backend: BackEndGroup,
 ) -> Result<(Arc<LoadBalancer<RoundRobin>>, OptionDynService), &'static str> {
-    match backend.up_streams.len() {
-        0 => Err("no upstreams specified"),
-        // We use static discovery. Updating upstreams requires restarting the server.
-        _ => {
-            let discovery = discovery::Static::new(
-                backend
-                    .up_streams
-                    .into_iter()
-                    .map(|up| Backend {
-                        addr: match up.addr {
-                            SocketAddr::Inet(addr) => l4::socket::SocketAddr::Inet(addr),
-                            SocketAddr::Unix(addr) => l4::socket::SocketAddr::Unix(addr),
-                        },
-                        weight: up.weight.unwrap_or(1),
-                        ext: Extensions::new(),
-                    })
-                    .collect(),
-            );
-            let mut lb = LoadBalancer::from_backends(Backends::new(discovery));
-            lb.set_health_check(TcpHealthCheck::new());
-            lb.health_check_frequency = DEFAULT_HEALTH_CHECK_FREQ;
-            let hc = Box::new(background_service("health check", lb));
-            Ok((hc.task(), Some(hc as Box<dyn Service>)))
-        }
+    if backend.up_streams.is_empty() {
+        return Err("no upstreams specified");
     }
+    // We use static discovery. Updating upstreams requires restarting the server.
+    let discovery = discovery::Static::new(
+        backend
+            .up_streams
+            .into_iter()
+            .map(|up| Backend {
+                addr: match up.addr {
+                    SocketAddr::Inet(addr) => l4::socket::SocketAddr::Inet(addr),
+                    SocketAddr::Unix(addr) => l4::socket::SocketAddr::Unix(addr),
+                },
+                weight: up.weight,
+                ext: Extensions::new(),
+            })
+            .collect(),
+    );
+    let mut lb = LoadBalancer::from_backends(Backends::new(discovery));
+    lb.set_health_check(TcpHealthCheck::new());
+    lb.health_check_frequency = DEFAULT_HEALTH_CHECK_FREQ;
+    let hc = Box::new(background_service("health check", lb));
+    Ok((hc.task(), Some(hc as Box<dyn Service>)))
 }
 
 fn create_rate_limiter(
