@@ -10,4 +10,3 @@
 - [ ] openai reverse proxy implementation
 - [ ] llmproxy-gateway: allow configure bandwidth limit
 - [ ] llmproxy-gateway: health change observation
-- [ ] x-rate-limit header
