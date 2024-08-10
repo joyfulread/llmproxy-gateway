@@ -1299,6 +1299,7 @@ version = "0.2.0"
 dependencies = [
  "async-trait",
  "auth",
+ "bytes",
  "clap",
  "cookie",
  "env_logger",

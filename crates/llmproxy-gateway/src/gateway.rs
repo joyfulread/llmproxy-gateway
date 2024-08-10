@@ -1,0 +1,415 @@
+//! Main gateway logic here.
+use crate::counters::*;
+use crate::defaults::{DEFAULT_PEER_OPTIONS, ROBIN_ROUND_MAX_ITER};
+use crate::proxy_config_file::AuthMethod;
+use crate::proxy_service::{AuthSettings, Hosts};
+use async_trait::async_trait;
+use bytes::Bytes;
+use cookie::Cookie;
+use http::header::{COOKIE, HOST};
+use http::{
+    header::{AUTHORIZATION, STRICT_TRANSPORT_SECURITY},
+    uri::{Parts, PathAndQuery},
+    HeaderValue, StatusCode, Uri,
+};
+use pingora_core::{prelude::*, upstreams::peer::Scheme};
+use pingora_http::{RequestHeader, ResponseHeader};
+use pingora_limits::rate::Rate;
+use pingora_load_balancing::{prelude::RoundRobin, LoadBalancer};
+use pingora_proxy::{ProxyHttp, Session};
+use std::{fmt::Debug, hash::Hash, str::FromStr as _, sync::Arc, time::Duration};
+
+pub struct GateWay {
+    pub hosts: Hosts,
+    pub tls: bool,
+}
+
+pub struct RequestCtx {
+    /// authentication information.
+    claims: Option<String>,
+    /// caching the load balancer.
+    load_balancer: Option<Arc<LoadBalancer<RoundRobin>>>,
+    /// whether should rewrite the path
+    path_rewrite: Option<Uri>,
+    /// query string rewrite.
+    query_rewrite: Option<String>,
+    /// whether the request is barred by `request_filter`.
+    filtered: bool,
+}
+
+#[async_trait]
+impl ProxyHttp for GateWay {
+    type CTX = RequestCtx;
+    fn new_ctx(&self) -> Self::CTX {
+        RequestCtx {
+            claims: None,
+            load_balancer: None,
+            path_rewrite: None,
+            query_rewrite: None,
+            filtered: false,
+        }
+    }
+
+    async fn request_filter(&self, session: &mut Session, ctx: &mut Self::CTX) -> Result<bool> {
+        // get hosts from h2 / http1.1
+        let host_uri = session
+            .get_header(HOST)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|host_uri| Uri::from_str(host_uri).ok());
+        let option_host = if session.is_http2() {
+            session.req_header().uri.host()
+        } else {
+            host_uri.as_ref().and_then(|host_uri| host_uri.host())
+        };
+
+        let Some(host) = option_host else {
+            // HOST missing
+            return Self::reject(StatusCode::BAD_REQUEST, session, ctx).await;
+        };
+        let Some(endpoints) = self.hosts.get(host) else {
+            // Unknown HOST
+            return Self::reject(StatusCode::NOT_FOUND, session, ctx).await;
+        };
+        let Some(endpoint) = endpoints.get(session.req_header().uri.path()) else {
+            // Unknown endpoint
+            return Self::reject(StatusCode::NOT_FOUND, session, ctx).await;
+        };
+        if let Some(methods_allowed) = &endpoint.methods_allowed {
+            if !methods_allowed.contains(&session.req_header().method) {
+                // Method not allowed
+                return Self::reject(StatusCode::METHOD_NOT_ALLOWED, session, ctx).await;
+            }
+        }
+
+        // ip rate limiting
+        if let Some(ip_rate_limiter) = &endpoint.ip_rate_limiter {
+            let Some(client_addrs) = session.client_addr() else {
+                // Unknown client address
+                return Self::reject(StatusCode::INTERNAL_SERVER_ERROR, session, ctx).await;
+            };
+            if !ip_rate_limiter.should_allow(client_addrs) {
+                // Rate limit exceeded
+                return Self::rate_limit_response(session, ctx).await;
+            }
+        }
+
+        // Authentication required
+        if let AuthSettings::Private {
+            rate,
+            auth,
+            jwt_public_key,
+        } = &endpoint.auth
+        {
+            let Some(token) = (match auth {
+                AuthMethod::Cookie { name } => Self::extract_cookie(name, session),
+                AuthMethod::Query { name } => Self::process_query(name, session, ctx),
+                AuthMethod::Bearer => Self::extract_bearer(session),
+            }) else {
+                // no authorization header
+                return Self::reject(StatusCode::UNAUTHORIZED, session, ctx).await;
+            };
+
+            let Some((claims, payload)) =
+                auth::decode_claims::<auth::Claims>(token, jwt_public_key)
+            else {
+                // invalid jwt
+                return Self::reject(StatusCode::UNAUTHORIZED, session, ctx).await;
+            };
+
+            if let Some(rate_limiter) = rate {
+                if !rate_limiter.should_allow(&claims.sub) {
+                    // Rate limit exceeded
+                    return Self::rate_limit_response(session, ctx).await;
+                }
+            }
+
+            ctx.claims = Some(payload.to_string());
+        }
+
+        ctx.load_balancer = Some(endpoint.load_balancer.clone());
+        ctx.path_rewrite = endpoint.rewrite_to.clone();
+        ctx.filtered = false;
+        Ok(false)
+    }
+
+    async fn upstream_peer(
+        &self,
+        _session: &mut Session,
+        ctx: &mut Self::CTX,
+    ) -> Result<Box<HttpPeer>> {
+        let Some(backend) = ctx
+            .load_balancer
+            .as_ref()
+            .and_then(|lb| lb.select(&[], ROBIN_ROUND_MAX_ITER))
+        else {
+            return Err(Error::create(
+                ErrorType::ConnectNoRoute,
+                ErrorSource::Internal,
+                Some("failed to select upstream peer".into()),
+                None,
+            ));
+        };
+
+        let peer = Box::new(HttpPeer {
+            _address: backend.addr,
+            scheme: Scheme::HTTP,
+            sni: String::new(),
+            proxy: None,
+            client_cert_key: None,
+            group_key: 0,
+            options: DEFAULT_PEER_OPTIONS,
+        });
+        Ok(peer)
+    }
+
+    async fn upstream_request_filter(
+        &self,
+        session: &mut Session,
+        upstream_request: &mut RequestHeader,
+        ctx: &mut Self::CTX,
+    ) -> Result<()>
+    where
+        Self::CTX: Send + Sync,
+    {
+        if let Some(claims) = &ctx.claims {
+            // authorized connections read userid from authorization headers
+            upstream_request.insert_header(AUTHORIZATION, claims)?;
+        }
+        if ctx.path_rewrite.is_none() && ctx.query_rewrite.is_none() {
+            return Ok(());
+        } /* else rewrite url */
+        let mut new_url_parts = Parts::default();
+        new_url_parts.scheme = upstream_request.uri.scheme().cloned();
+        new_url_parts.authority = upstream_request.uri.authority().cloned();
+        let path = match &ctx.path_rewrite {
+            Some(rewrite_path) => rewrite_path.path(),
+            None => upstream_request.uri.path(),
+        };
+        let query = match &ctx.query_rewrite {
+            Some(rewrite_query) => Some(rewrite_query.as_str()),
+            None => upstream_request
+                .uri
+                .path_and_query()
+                .and_then(|p| p.query()),
+        };
+        let path_and_query = query
+            .and_then(|query| if query.is_empty() { None } else { Some(query) })
+            .map_or_else(|| path.to_string(), |query| format!("{}?{}", path, query));
+        new_url_parts.path_and_query =
+            PathAndQuery::from_maybe_shared(Bytes::from(path_and_query)).ok();
+        let uri = Uri::from_parts(new_url_parts).unwrap_or_default();
+        upstream_request.set_uri(uri.clone());
+        session.req_header_mut().set_uri(uri); // change this for removing credential from logging
+        Ok(())
+    }
+
+    async fn response_filter(
+        &self,
+        _session: &mut Session,
+        upstream_response: &mut ResponseHeader,
+        _ctx: &mut Self::CTX,
+    ) -> Result<()>
+    where
+        Self::CTX: Send + Sync,
+    {
+        const HSTS_STR: &str = "max-age=31536000; includeSubDomains; preload";
+        const HSTS: HeaderValue = HeaderValue::from_static(HSTS_STR);
+
+        if self.tls {
+            upstream_response.insert_header(STRICT_TRANSPORT_SECURITY, HSTS)?;
+        }
+        Ok(())
+    }
+
+    fn suppress_error_log(&self, _session: &Session, _ctx: &Self::CTX, error: &Error) -> bool {
+        match error.esource() {
+            // suppress downstream error
+            ErrorSource::Downstream => true,
+            _ => false,
+        }
+    }
+
+    async fn logging(
+        &self,
+        session: &mut Session,
+        e: Option<&pingora_core::Error>,
+        ctx: &mut Self::CTX,
+    ) {
+        let response_code = session
+            .response_written()
+            .map_or(StatusCode::PROCESSING, |resp| resp.status);
+
+        // log error
+        if let Some(e) = e {
+            GATEWAY_ERROR_COUNT.inc();
+            log::warn!(
+                "{} response code: {}, error: {}",
+                self.request_summary(session, ctx),
+                response_code.as_u16(),
+                e
+            );
+        }
+
+        GATEWAY_REQUESTS_TOTAL.inc();
+        if ctx.filtered {
+            // request rejected
+            match response_code {
+                StatusCode::BAD_REQUEST => GATEWAY_REQUESTS_BAD_REQUEST.inc(),
+                StatusCode::NOT_FOUND => GATEWAY_REQUESTS_NOT_FOUND.inc(),
+                StatusCode::METHOD_NOT_ALLOWED => GATEWAY_REQUESTS_METHOD_NOT_ALLOWED.inc(),
+                StatusCode::TOO_MANY_REQUESTS => GATEWAY_REQUESTS_TOO_MANY_REQUESTS.inc(),
+                StatusCode::UNAUTHORIZED => GATEWAY_REQUESTS_UNAUTHORIZED.inc(),
+                StatusCode::INTERNAL_SERVER_ERROR => {}
+                _ => {}
+            }
+        } else {
+            // request accepted
+            if ctx.claims.is_some() {
+                GATEWAY_REQUESTS_PRIVATE.inc();
+            } else {
+                GATEWAY_REQUESTS_PUBLIC.inc();
+            }
+            let protocal = if session.is_http2() {
+                "HTTP/2"
+            } else {
+                "HTTP/1.x"
+            };
+            // log accepted requests
+            log::info!(
+                "{} {} response code: {}",
+                protocal,
+                self.request_summary(session, ctx),
+                response_code.as_u16()
+            );
+        }
+    }
+}
+
+impl GateWay {
+    /// Extract the bearer token from the header,
+    /// and also strips the `bearer` prefix.
+    fn extract_bearer(session: &Session) -> Option<&str> {
+        session
+            .get_header(AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| {
+                value.split_once(' ').and_then(|(auth_type, token)| {
+                    const BEARER: &str = "bearer";
+                    if auth_type.to_lowercase() != BEARER {
+                        None
+                    } else {
+                        Some(token)
+                    }
+                })
+            })
+    }
+
+    /// Iterate and find the first cookie that matches `name`.
+    fn extract_cookie<'a>(name: &str, session: &'a Session) -> Option<&'a str> {
+        session
+            .get_header(COOKIE)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| {
+                Cookie::split_parse(value).find_map(|cookie| {
+                    if cookie.as_ref().is_ok_and(|cookie| cookie.name() == name) {
+                        cookie.ok().as_ref().and_then(Cookie::value_raw)
+                    } else {
+                        None
+                    }
+                })
+            })
+    }
+
+    /// This does several things.
+    /// - Iterate through the query string and returns the first value of `name`.
+    /// - Remove all pairs that have `name` as key.
+    fn process_query<'a>(
+        name: &str,
+        session: &'a Session,
+        ctx: &mut RequestCtx,
+    ) -> Option<&'a str> {
+        session
+            .req_header()
+            .uri
+            .path_and_query()
+            .and_then(|pq| pq.query())
+            .and_then(|q| {
+                let mut code_found = None;
+                let mut non_secret_queries = Vec::new();
+                for pair in q.split('&') {
+                    let (q_name, value) = pair.split_once('=').unwrap_or((pair, ""));
+                    if q_name == name {
+                        // Only take the first one.
+                        // We expect the query string to have only one `name`.
+                        // Anything otherwise is considered implementation error.
+                        if code_found.is_none() {
+                            code_found = Some(value);
+                        }
+                    } else {
+                        // push non_secret_queries
+                        non_secret_queries.push(pair);
+                    }
+                }
+                // remove sensitive query strings that are already verified.
+                if code_found.is_some() {
+                    ctx.query_rewrite = Some(non_secret_queries.join("&"))
+                }
+                code_found
+            })
+    }
+
+    async fn reject(code: StatusCode, session: &mut Session, ctx: &mut RequestCtx) -> Result<bool> {
+        ctx.filtered = true;
+        session.respond_error(code.as_u16()).await?;
+        Ok(true)
+    }
+
+    async fn rate_limit_response(session: &mut Session, ctx: &mut RequestCtx) -> Result<bool> {
+        ctx.filtered = true;
+        session
+            .respond_error(StatusCode::TOO_MANY_REQUESTS.as_u16())
+            .await?;
+        Ok(true)
+    }
+}
+
+pub struct RateLimiter {
+    rate: Rate,
+    limit: isize,
+}
+
+impl RateLimiter {
+    pub fn new(limit: isize) -> Self {
+        Self {
+            rate: Rate::new(Duration::from_secs(1)),
+            limit,
+        }
+    }
+
+    /// throttle if rate limit of previous second is exceeded
+    /// or if rate limit of current second is exceeded
+    pub fn should_allow<T: Hash>(&self, key: &T) -> bool {
+        self.rate.rate(key) <= self.limit as f64 && self.rate.observe(key, 1) <= self.limit
+    }
+}
+
+/// Extension trait for Vec to facilitate linear search for a key.
+/// For cases where we have fewer than 100 keys,
+/// linear search performs significantly faster than maps.
+trait VecGet<V> {
+    fn get(&self, k: &str) -> Option<&V>;
+}
+
+impl<V> VecGet<V> for Vec<(String, V)> {
+    fn get(&self, key: &str) -> Option<&V> {
+        self.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+    }
+}
+
+impl Debug for RateLimiter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RateLimiter")
+            .field("limit", &self.limit)
+            .finish()
+    }
+}

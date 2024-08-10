@@ -1,4 +1,4 @@
-use gateway::proxy_service::ProxyService;
+use gateway::ProxyService;
 use std::{fs, path::Path};
 
 #[test]
@@ -676,14 +676,13 @@ listen:
     assert!(result.is_err());
     assert!(result
         .unwrap_err()
-        .contains("public but jwt key is provided"));
+        .contains("public but endpoint jwt key is provided"));
 }
 
 #[test]
 fn allow_no_host_jwt_public_key() {
     let yaml = r#"
 version: 1
-invalid_field: 2
 hosts:
   example.com:
     endpoints:
@@ -698,7 +697,32 @@ backends:
 listen:
   addr: "127.0.0.1:8080"
 "#;
-    let result = load_invalid_config("invalid_field_temp.yaml", yaml);
+    let result = load_invalid_config("allow_no_host_jwt_public_key_temp.yaml", yaml);
+    assert!(result.is_ok());
+}
+
+#[test]
+fn forbid_ip_rate_limit_for_unix_domain() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    endpoints:
+      "/":
+        jwt_public_key: "../../keys/eddsa_mock_public.pem"
+        backend: "example_backend1"
+        ip_rate_limit_per_sec: 100
+        methods_allowed: ["GET"]
+backends:
+  example_backend1:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "unix:/tmp/some.sock"
+"#;
+    let result = load_invalid_config("forbid_ip_rate_limit_for_unix_domain_temp.yaml", yaml);
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("unknown field"));
+    assert!(result
+        .unwrap_err()
+        .contains("ip rate limiter is not supported for unix domain sockets"));
 }

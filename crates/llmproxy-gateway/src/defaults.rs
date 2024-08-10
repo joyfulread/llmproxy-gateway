@@ -28,8 +28,8 @@ pub fn default_h2c() -> bool {
 }
 
 /// Default load balancing weight.
-pub fn default_load_balancing_weight() -> Option<usize> {
-    Some(1)
+pub fn default_load_balancing_weight() -> usize {
+    1
 }
 
 /// Default endpoint rate limit.
