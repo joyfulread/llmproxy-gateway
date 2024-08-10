@@ -697,7 +697,7 @@ backends:
 listen:
   addr: "127.0.0.1:8080"
 "#;
-    let result = load_invalid_config("allow_no_host_jwt_public_key.yaml", yaml);
+    let result = load_invalid_config("allow_no_host_jwt_public_key_temp.yaml", yaml);
     assert!(result.is_ok());
 }
 
@@ -720,7 +720,7 @@ backends:
 listen:
   addr: "unix:/tmp/some.sock"
 "#;
-    let result = load_invalid_config("forbid_ip_rate_limit_for_unix_domain.yaml", yaml);
+    let result = load_invalid_config("forbid_ip_rate_limit_for_unix_domain_temp.yaml", yaml);
     assert!(result.is_err());
     assert!(result
         .unwrap_err()
