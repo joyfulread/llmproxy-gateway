@@ -5,6 +5,7 @@ pub(crate) mod proxy_config_file;
 pub mod proxy_service;
 
 use async_trait::async_trait;
+use bytes::Bytes;
 use counters::*;
 use defaults::{DEFAULT_PEER_OPTIONS, ROBIN_ROUND_MAX_ITER};
 use http::{
@@ -118,17 +119,11 @@ impl ProxyHttp for GateWay {
                 .path_and_query()
                 .and_then(|p| p.query()),
         };
-        let path_and_query = match query {
-            Some(qeury) => {
-                if qeury.is_empty() {
-                    path.to_string()
-                } else {
-                    format!("{}?{}", path, qeury)
-                }
-            }
-            None => path.to_string(),
-        };
-        new_url_parts.path_and_query = PathAndQuery::from_maybe_shared(path_and_query).ok();
+        let path_and_query = query
+            .and_then(|query| if query.is_empty() { None } else { Some(query) })
+            .map_or_else(|| path.to_string(), |query| format!("{}?{}", path, query));
+        new_url_parts.path_and_query =
+            PathAndQuery::from_maybe_shared(Bytes::from(path_and_query)).ok();
         let uri = Uri::from_parts(new_url_parts).unwrap_or_default();
         upstream_request.set_uri(uri.clone());
         session.req_header_mut().set_uri(uri); // change this for removing credential from logging

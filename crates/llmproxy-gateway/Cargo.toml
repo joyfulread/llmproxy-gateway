@@ -15,6 +15,7 @@ path = "src/main.rs"
 async-trait = "0.1"
 prometheus = "0.13"
 serde_with = "3.9"
+bytes = "1.7.1"
 
 auth.workspace = true
 clap.workspace = true

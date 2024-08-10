@@ -47,6 +47,8 @@ hosts:
         # The authentication requirement for this endpoint.
         # Can be `null`, `bearer`, `query`, `cookie` type auth.
         # See the example below for more details.
+        # For `query`, the query pairs with the specified name will
+        # be removed for downstream requests.
         # Default: bearer.
         auth: null # public endpoint
 
@@ -66,7 +68,8 @@ hosts:
         # The authentication requirement for this endpoint.
         # Set to null for public endpoints.
         auth:
-          # can be `"cookie"` or `"bearer"`
+          # Type can be `"cookie"`, `"query"` or `"bearer"`, and
+          # `name` is required for `"cookie"` and `"query"` types.
           type: "bearer"
 
       "/refresh":
