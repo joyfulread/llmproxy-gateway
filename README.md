@@ -14,7 +14,6 @@
 - [x] health check
 - [x] load balance
 - [ ] health change observation
-- [ ] bandwidth limit
 
 ## Todo
 
