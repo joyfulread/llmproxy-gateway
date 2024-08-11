@@ -46,6 +46,21 @@ hosts:
           type: "query"
           name: "code"
 
+      - path: "/wildcard/prioritized"
+        backend: "example_api_backend"
+        methods_allowed: ["GET"]
+        auth: null
+
+      - path: "/wildcard/*"
+        backend: "example_api_backend"
+        methods_allowed: ["GET"]
+        auth: null
+
+      - path: "/wildcard/ignored"
+        backend: "example_api_backend"
+        methods_allowed: ["PUT"]
+        auth: null
+
   www.example.com:
     jwt_public_key: "keys/eddsa_mock_public.pem"
     endpoints:
@@ -90,6 +105,21 @@ hosts:
         auth:
           type: "query"
           name: "code"
+
+      - path: "/wildcard/prioritized"
+        backend: "example_api_backend"
+        methods_allowed: ["GET"]
+        auth: null
+
+      - path: "/wildcard/*"
+        backend: "example_api_backend"
+        methods_allowed: ["GET"]
+        auth: null
+
+      - path: "/wildcard/ignored"
+        backend: "example_api_backend"
+        methods_allowed: ["PUT"]
+        auth: null
 
 backends:
   example_root_backend:

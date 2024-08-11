@@ -58,6 +58,8 @@ hosts:
         body_size_limit: 512
 
       # Endpoint configuration for a specific path "/api"
+      # Paths can use `*`-wildcard at the end to match any
+      # path starting with the prefix.
       - path: "/api"
         # Backend identifier as in the backends section
         backend: "example_api_backend"
@@ -65,6 +67,7 @@ hosts:
         methods_allowed: []
         # Alternative paths, useful for dealing with trailing slash
         # Note that the paths will be rewritten to the canonical path,
+        # Alternative paths are not allowed if the path uses `*`-wildcard.
         # in this case `/api`.
         alternative_paths: ["/api/"]
         # Example rate limits
