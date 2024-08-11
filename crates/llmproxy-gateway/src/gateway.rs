@@ -12,6 +12,7 @@ use http::{
     uri::{Parts, PathAndQuery},
     HeaderValue, StatusCode, Uri,
 };
+use net_parse::EndpointMatch;
 use pingora_core::{prelude::*, upstreams::peer::Scheme};
 use pingora_http::{RequestHeader, ResponseHeader};
 use pingora_limits::rate::Rate;
@@ -432,9 +433,15 @@ trait VecGet<V> {
     fn get(&self, k: &str) -> Option<&V>;
 }
 
-impl<V> VecGet<V> for Vec<(String, V)> {
+impl<V> VecGet<V> for Box<[(String, V)]> {
     fn get(&self, key: &str) -> Option<&V> {
         self.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+    }
+}
+
+impl<V> VecGet<V> for Box<[(EndpointMatch, V)]> {
+    fn get(&self, key: &str) -> Option<&V> {
+        self.iter().find(|(k, _)| k.matches(key)).map(|(_, v)| v)
     }
 }
 

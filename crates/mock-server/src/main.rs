@@ -7,7 +7,7 @@ use axum::{
     },
     response::{IntoResponse, Response},
     routing::{get, post},
-    Json,
+    Json, Router,
 };
 use base64::{prelude::BASE64_STANDARD, Engine as _};
 use futures::StreamExt as _;
@@ -92,6 +92,12 @@ fn main() -> std::io::Result<()> {
         )
         .route("/refresh", post(refresh))
         .route("/query_test", get(query_jwt_test))
+        .nest(
+            "/wildcard",
+            Router::new()
+                .route("/prioritized", get(wildcard_prioritized))
+                .fallback(wildcard_others),
+        )
         .with_state(state);
 
     let rt = tokio::runtime::Builder::new_current_thread()
@@ -177,6 +183,15 @@ async fn drain(req: Request) -> impl IntoResponse {
         }
     }
     StatusCode::OK
+}
+
+/// /wildcard/prioritized
+async fn wildcard_prioritized() -> impl IntoResponse {
+    (StatusCode::OK, "wildcard_prioritized").into_response()
+}
+
+async fn wildcard_others(req: Request) -> impl IntoResponse {
+    (StatusCode::OK, req.uri().path().to_string()).into_response()
 }
 
 static AUTH_SIGNIN: LazyLock<url::Url> =

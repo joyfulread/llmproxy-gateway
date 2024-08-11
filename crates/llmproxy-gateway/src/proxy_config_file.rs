@@ -1,6 +1,6 @@
 use crate::defaults::*;
 use http::{uri::Scheme, Uri};
-use net_parse::{EndpointPath, Host, SocketAddr};
+use net_parse::{EndpointMatch, Host, SocketAddr};
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, HashSet},
@@ -123,8 +123,7 @@ pub struct EndpointsConfig {
     /// jwt public key path for verifying jwt token.
     pub jwt_public_key: Option<PathBuf>,
     /// list of endpoints for the host.
-    #[serde(with = "serde_with::rust::maps_duplicate_key_is_error")]
-    pub endpoints: BTreeMap<EndpointPath, EndpointConfig>,
+    pub endpoints: Vec<EndpointConfig>,
     /// alternative hostnames.
     #[serde(default)]
     pub alternative_hostnames: Vec<Host>,
@@ -149,6 +148,8 @@ pub enum AuthMethod {
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct EndpointConfig {
+    /// The path matcher of this endpoint.
+    pub path: EndpointMatch,
     /// The identifier of the backend as defined in the backends section.
     pub backend: String,
     /// Methods allowed.
@@ -158,7 +159,7 @@ pub struct EndpointConfig {
     /// Alternative paths to the endpoint.
     /// Useful for dealing with trailing slash.
     #[serde(default)]
-    pub alternative_paths: Vec<EndpointPath>,
+    pub alternative_paths: Vec<EndpointMatch>,
     /// Rate limit for the endpoint in requests per second by ip.
     /// You may want to raise this higher for private APIs.
     /// Note that this sums up all methods allowed.
@@ -196,41 +197,5 @@ impl TryFrom<&str> for Method {
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         let inner = http::Method::from_str(value).map_err(|_| "invalid method")?;
         Ok(Method(inner))
-    }
-}
-
-#[cfg(test)]
-mod config_tests {
-    use super::*;
-
-    #[test]
-    fn test_endpoint_empty() {
-        assert!(EndpointPath::try_from("").is_err());
-    }
-
-    #[test]
-    fn test_endpoint_root_path() {
-        assert!(&*EndpointPath::try_from("/").unwrap() == "/");
-    }
-
-    #[test]
-    fn test_endpoint_empty_path() {
-        assert!(Uri::try_from("www.baidu.com").unwrap().path().is_empty())
-    }
-
-    #[test]
-    fn test_endpoint_with_host_and_path() {
-        // does not support this format
-        assert!(Uri::try_from("www.baidu.com/query").is_err())
-    }
-
-    #[test]
-    fn test_endpoint_with_schema_path() {
-        assert!(Uri::try_from("https://www.baidu.com").unwrap().path() == "/")
-    }
-
-    #[test]
-    fn test_endpoint_with_path() {
-        assert!(Uri::try_from("/auth?ok").unwrap().path() == "/auth")
     }
 }

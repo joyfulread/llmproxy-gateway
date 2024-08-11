@@ -28,7 +28,7 @@ hosts:
     # Define the endpoints for "example.com"
     endpoints:
       # Endpoint configuration for the root path
-      "/":
+      - path: "/"
         # Backend identifier as in the backends section
         backend: "example_root_backend"
         # HTTP methods allowed for this endpoint. An empty list allows all methods.
@@ -58,13 +58,16 @@ hosts:
         body_size_limit: 512
 
       # Endpoint configuration for a specific path "/api"
-      "/api":
+      # Paths can use `*`-wildcard at the end to match any
+      # path starting with the prefix.
+      - path: "/api"
         # Backend identifier as in the backends section
         backend: "example_api_backend"
         # Allow all HTTP methods
         methods_allowed: []
         # Alternative paths, useful for dealing with trailing slash
         # Note that the paths will be rewritten to the canonical path,
+        # Alternative paths are not allowed if the path uses `*`-wildcard.
         # in this case `/api`.
         alternative_paths: ["/api/"]
         # Example rate limits
@@ -77,7 +80,7 @@ hosts:
           # `name` is required for `"cookie"` and `"query"` types.
           type: "bearer"
 
-      "/refresh":
+      - path: "/refresh"
         backend: "example_api_backend"
         methods_allowed: ["POST"]
         # override the jwt public key for this endpoint

@@ -32,7 +32,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_root_backend"
         methods_allowed:
           - "GET"
@@ -54,7 +54,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
         ip_rate_limit_per_sec: 0
@@ -80,7 +80,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
         user_id_rate_limit_per_sec: 0
@@ -122,7 +122,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends:
@@ -145,7 +145,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends:
@@ -166,7 +166,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "undefined_backend"
         methods_allowed: ["GET"]
 backends:
@@ -191,7 +191,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "https://bad_scheme":
+      - path: "https://bad_scheme"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends:
@@ -216,7 +216,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/path?query=foo":
+      - path: "/path?query=foo"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends:
@@ -241,7 +241,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends:
@@ -263,7 +263,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends:
@@ -288,7 +288,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends:
@@ -314,7 +314,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
 backends:
   example_backend:
@@ -338,7 +338,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends:
@@ -364,7 +364,7 @@ hosts:
   "https://example.com":
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends:
@@ -387,7 +387,7 @@ version: 1
 hosts:
   "example.com":
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends:
@@ -412,7 +412,7 @@ hosts:
   "example.com/path":
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends:
@@ -435,7 +435,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends: {}
@@ -455,7 +455,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends:
@@ -477,7 +477,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends:
@@ -503,7 +503,7 @@ hosts:
   example.com:
     jwt_public_key: "../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends:
@@ -526,14 +526,14 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
-      "/b":
+      - path: "/b"
         backend: "example_backend"
         methods_allowed: ["GET"]
         alternative_paths: ["/aa"]
-      "/aa":
+      - path: "/aa"
         backend: "example_backend"
         methods_allowed: ["GET"]
 backends:
@@ -556,10 +556,10 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend1"
         methods_allowed: ["GET"]
-      "/":
+      - path: "/"
         backend: "example_backend2"
         methods_allowed: ["POST"]
 backends:
@@ -574,7 +574,7 @@ listen:
 "#;
     let result = load_invalid_config("duplicate_endpoint_paths_temp.yaml", yaml);
     assert!(result.is_err());
-    assert!(result.unwrap_err().contains("found duplicate key"));
+    assert!(result.unwrap_err().contains("duplicate endpoint path"));
 }
 
 #[test]
@@ -586,7 +586,7 @@ hosts:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     alternative_hostnames: ["example.com"]
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend1"
         methods_allowed: ["GET"]
 backends:
@@ -615,7 +615,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend1"
         methods_allowed: ["GET"]
 backends:
@@ -638,7 +638,7 @@ hosts:
   example.com:
     jwt_public_key: "../../keys/eddsa_mock_public.pem"
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend1"
         methods_allowed: ["GET, POST"]
 backends:
@@ -660,7 +660,7 @@ version: 1
 hosts:
   example.com:
     endpoints:
-      "/":
+      - path: "/"
         backend: "example_backend1"
         methods_allowed: ["GET", "POST"]
         jwt_public_key: "../../keys/eddsa_mock_public.pem"
@@ -686,7 +686,7 @@ version: 1
 hosts:
   example.com:
     endpoints:
-      "/":
+      - path: "/"
         jwt_public_key: "../../keys/eddsa_mock_public.pem"
         backend: "example_backend1"
         methods_allowed: ["GET"]
@@ -708,7 +708,7 @@ version: 1
 hosts:
   example.com:
     endpoints:
-      "/":
+      - path: "/"
         jwt_public_key: "../../keys/eddsa_mock_public.pem"
         backend: "example_backend1"
         ip_rate_limit_per_sec: 100
@@ -725,4 +725,30 @@ listen:
     assert!(result
         .unwrap_err()
         .contains("ip rate limiter is not supported for unix domain sockets"));
+}
+
+#[test]
+fn path_matches_alt_name_not_allowed() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    endpoints:
+      - path: "/some_path/*"
+        jwt_public_key: "../../keys/eddsa_mock_public.pem"
+        backend: "example_backend1"
+        methods_allowed: ["GET"]
+        alternative_paths: ["/alt_path"]
+backends:
+  example_backend1:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8443"
+"#;
+    let result = load_invalid_config("path_matches_alt_name_not_allowed_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result
+        .unwrap_err()
+        .contains("alternative paths not supported for match`*` endpoint"));
 }

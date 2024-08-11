@@ -7,6 +7,7 @@
 
 ## Gateway functions
 - [x] routing
+    - [x] basic wildcard support (startswith match)
 - [x] authentication
 - [x] rate limit
 - [x] body size limit

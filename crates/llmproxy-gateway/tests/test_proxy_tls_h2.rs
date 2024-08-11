@@ -281,6 +281,30 @@ async fn test_16_body_size_limit() {
 }
 
 #[tokio::test]
+async fn test_17_wildcard_prioritized() {
+    let url = reqwest::Url::try_from(format!("{}/wildcard/prioritized", URL_ALT).as_str()).unwrap();
+    let response = CLIENT.request(Method::GET, url).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.text().await.unwrap(), "wildcard_prioritized");
+}
+
+#[tokio::test]
+async fn test_18_wildcard_many() {
+    let url = reqwest::Url::try_from(format!("{}/wildcard/other", URL_ALT).as_str()).unwrap();
+    let response = CLIENT.request(Method::GET, url).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.text().await.unwrap(), "/other");
+
+    let url = reqwest::Url::try_from(
+        format!("{}/wildcard/other/even/longer?some=params", URL_ALT).as_str(),
+    )
+    .unwrap();
+    let response = CLIENT.request(Method::GET, url).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.text().await.unwrap(), "/other/even/longer");
+}
+
+#[tokio::test]
 async fn test_99_http_request_invalid() {
     let result = CLIENT
         .request(Method::GET, "http://example.com:8443")
