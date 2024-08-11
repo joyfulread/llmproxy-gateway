@@ -188,7 +188,7 @@ dependencies = [
 
 [[package]]
 name = "auth-server"
-version = "0.2.1"
+version = "0.2.0"
 dependencies = [
  "auth",
  "axum",
