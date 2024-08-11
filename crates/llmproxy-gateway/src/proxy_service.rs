@@ -8,7 +8,7 @@ use crate::{
 };
 use auth::DecodingKey;
 use http::{Extensions, Method, Uri};
-use net_parse::{EndpointPath, Host, SocketAddr};
+use net_parse::{EndpointMatch, Host, SocketAddr};
 use pingora_core::{
     apps::prometheus_http_app::PrometheusServer,
     listeners::TlsSettings,
@@ -21,7 +21,13 @@ use pingora_load_balancing::{
     prelude::{RoundRobin, TcpHealthCheck},
     Backend, Backends, LoadBalancer,
 };
-use std::{collections::BTreeMap, fmt::Debug, path::Path, str::FromStr, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt::Debug,
+    path::Path,
+    str::FromStr,
+    sync::Arc,
+};
 
 pub struct ProxyService {
     pub hosts: Hosts,
@@ -43,7 +49,7 @@ pub enum Listen {
     Tls { addr: String, tls: TlsSettings },
 }
 
-pub type Hosts = Vec<(String, Arc<EndPoints>)>;
+pub type Hosts = Box<[(String, Arc<EndPoints>)]>;
 
 impl TryFrom<ProxyConfigFile> for ProxyService {
     type Error = String;
@@ -106,7 +112,7 @@ impl TryFrom<ProxyConfigFile> for ProxyService {
     }
 }
 
-pub type EndPoints = Vec<(String, EndPoint)>;
+pub type EndPoints = Box<[(EndpointMatch, EndPoint)]>;
 
 #[derive(Clone)]
 pub struct EndPoint {
@@ -144,20 +150,19 @@ fn create_endpoints_group(
         None => None,
         Some(path) => Some(Arc::new(auth::load_decoding_key(path)?)),
     };
-    let mut endpoints = BTreeMap::new();
-    for (endpoint_path, endpoint_config) in conf.endpoints {
-        let endpoint_path_name = endpoint_path.0.clone();
-        let Some(load_balancer) = backends.get(&endpoint_config.backend) else {
+    let mut endpoints = Vec::new();
+    let mut path_dup_checker = BTreeSet::new();
+    for endpoint in conf.endpoints {
+        let endpoint_path_name = endpoint.path.to_string();
+        let Some(load_balancer) = backends.get(&endpoint.backend) else {
             return Err(format!(
                 "backend id `{}` not found is backends definition for endpoint {}",
-                endpoint_config.backend, endpoint_path_name
+                endpoint.backend, endpoint_path_name
             ));
         };
 
-        let endpoint_path_name = endpoint_path.0.clone();
         let endpoint_alts = create_endpoint_alts(
-            endpoint_path,
-            endpoint_config,
+            endpoint,
             load_balancer,
             &group_jwt_public_key,
             is_unix_domain,
@@ -165,31 +170,30 @@ fn create_endpoints_group(
         .map_err(|e| format!("config error for endpoint `{}`: {}", endpoint_path_name, e))?;
         // update endpoints jwt settings.
         for (alt_path, endpoint) in endpoint_alts {
-            if endpoints.insert(alt_path, endpoint).is_some() {
+            if !path_dup_checker.insert(alt_path.clone()) {
                 return Err(format!("duplicate endpoint path `{}`", endpoint_path_name));
             }
+            endpoints.push((alt_path, endpoint));
         }
     }
-    let endpoints = endpoints.into_iter().collect();
     let mut hosts = Vec::with_capacity(conf.alternative_hostnames.len() + 1);
     hosts.push(host);
     hosts.append(&mut conf.alternative_hostnames);
-    Ok((Arc::new(endpoints), hosts))
+    Ok((Arc::new(endpoints.into_boxed_slice()), hosts))
 }
 
 // Returns a mapping from lookup path to endpoint.
 fn create_endpoint_alts(
-    endpoint_path: EndpointPath,
     conf: EndpointConfig,
     load_balancer: &Arc<LoadBalancer<RoundRobin>>,
     group_jwt_public_key: &Option<Arc<DecodingKey>>,
     is_unix_domain: bool,
-) -> Result<Vec<(String, EndPoint)>, String> {
+) -> Result<Vec<(EndpointMatch, EndPoint)>, String> {
     let ip_rate_limiter = create_rate_limiter(conf.ip_rate_limit_per_sec)?;
     if is_unix_domain && ip_rate_limiter.is_some() {
         return Err(format!(
             "ip rate limiter is not supported for unix domain sockets: {}",
-            endpoint_path.0
+            conf.path
         ));
     }
 
@@ -209,7 +213,7 @@ fn create_endpoint_alts(
             if jwt_public_key.is_some() {
                 return Err(format!(
                     "endpoint `{}` is public but endpoint jwt key is provided, double check!",
-                    endpoint_path.0
+                    conf.path
                 ));
             }
             AuthSettings::Public
@@ -220,7 +224,7 @@ fn create_endpoint_alts(
             else {
                 return Err(format!(
                     "endpoint `{}` is private but jwt key is missing",
-                    endpoint_path.0
+                    conf.path
                 ));
             };
             AuthSettings::Private {
@@ -233,7 +237,7 @@ fn create_endpoint_alts(
 
     let mut endpoints = Vec::with_capacity(1 + conf.alternative_paths.len());
     endpoints.push((
-        endpoint_path.0.clone(),
+        conf.path.clone(),
         EndPoint {
             load_balancer: load_balancer.clone(),
             ip_rate_limiter: ip_rate_limiter.clone(),
@@ -244,12 +248,21 @@ fn create_endpoint_alts(
         },
     ));
 
+    if conf.alternative_paths.is_empty() {
+        return Ok(endpoints);
+    }
+
+    // now that there are some alternative_paths:
+    let EndpointMatch::Full(endpoint_path) = conf.path else {
+        return Err("alternative paths not supported for match`*` endpoint".into());
+    };
+
     // prepare alternative paths
     let canonical =
         Uri::from_str(&endpoint_path).map_err(|_| "invalid endpoint_path (should never happen)")?;
     for alt in conf.alternative_paths {
         endpoints.push((
-            alt.0,
+            alt,
             EndPoint {
                 load_balancer: load_balancer.clone(),
                 ip_rate_limiter: ip_rate_limiter.clone(),

@@ -1,6 +1,10 @@
 use hyper::Uri;
 use serde::{Deserialize, Deserializer};
-use std::{ops::Deref, str::FromStr as _};
+use std::{
+    fmt::{Display, Write},
+    ops::Deref,
+    str::FromStr as _,
+};
 
 pub fn deserialize_uri<'de, D>(deserializer: D) -> Result<Uri, D::Error>
 where
@@ -38,7 +42,7 @@ impl TryFrom<&str> for SocketAddr {
 }
 
 /// Represents a host in the proxy configuration.
-#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord, Debug)]
+#[derive(Deserialize, PartialEq, Hash, Eq, PartialOrd, Ord, Debug)]
 #[serde(try_from = "&str")]
 pub struct Host(pub String);
 
@@ -70,8 +74,63 @@ impl TryFrom<&str> for Host {
     }
 }
 
+#[derive(Deserialize, PartialEq, Hash, Eq, PartialOrd, Ord, Clone, Debug)]
+#[serde(try_from = "&str")]
+pub enum EndpointMatch {
+    Full(String),
+    StartsWith(String),
+}
+
+impl Deref for EndpointMatch {
+    type Target = str;
+
+    fn deref(&self) -> &Self::Target {
+        match self {
+            EndpointMatch::Full(s) => s,
+            EndpointMatch::StartsWith(s) => s,
+        }
+    }
+}
+
+impl Display for EndpointMatch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self)?;
+        if let EndpointMatch::StartsWith(_) = self {
+            f.write_char('*')?;
+        }
+        Ok(())
+    }
+}
+
+impl TryFrom<&str> for EndpointMatch {
+    type Error = &'static str;
+
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
+        if let Some(value) = value.strip_suffix('*') {
+            if value.ends_with('/') {
+                Ok(EndpointMatch::StartsWith(EndpointPath::try_from(value)?.0))
+            } else {
+                Ok(EndpointMatch::StartsWith(
+                    EndpointPath::try_from(format!("{}/", value).as_str())?.0,
+                ))
+            }
+        } else {
+            Ok(EndpointMatch::Full(EndpointPath::try_from(value)?.0))
+        }
+    }
+}
+
+impl EndpointMatch {
+    pub fn matches(&self, path: &str) -> bool {
+        match self {
+            EndpointMatch::Full(s) => s == path,
+            EndpointMatch::StartsWith(s) => path.starts_with(s),
+        }
+    }
+}
+
 /// Represents a path for an endpoint in the proxy configuration.
-#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord, Clone, Debug)]
+#[derive(Deserialize, PartialEq, Hash, Eq, PartialOrd, Ord, Clone, Debug)]
 #[serde(try_from = "&str")]
 pub struct EndpointPath(pub String);
 
@@ -107,5 +166,65 @@ impl TryFrom<&str> for EndpointPath {
             return Err("endpoint path should not be `*`");
         }
         Ok(Self(path.to_string()))
+    }
+}
+
+#[cfg(test)]
+mod config_tests {
+    use super::*;
+
+    #[test]
+    fn test_endpoint_empty() {
+        assert!(EndpointPath::try_from("").is_err());
+    }
+
+    #[test]
+    fn test_endpoint_match_star_match_all() {
+        let em = EndpointMatch::try_from("*").unwrap();
+        assert!(&*em == "/");
+    }
+
+    #[test]
+    fn test_endpoint_match_star() {
+        let em = EndpointMatch::try_from("/query/*").unwrap();
+        assert!(&*em == "/query/");
+        assert!(em.matches("/query/some/path"));
+        assert!(!em.matches("/query"));
+        assert!(!em.matches("/queryok"));
+    }
+
+    #[test]
+    fn test_endpoint_match_star2() {
+        let em = EndpointMatch::try_from("/query*").unwrap();
+        assert!(&*em == "/query/");
+        assert!(em.matches("/query/some/path"));
+        assert!(!em.matches("/query"));
+        assert!(!em.matches("/queryok"));
+    }
+
+    #[test]
+    fn test_endpoint_root_path() {
+        assert!(&*EndpointPath::try_from("/").unwrap() == "/");
+    }
+
+    #[test]
+    fn test_endpoint_empty_path() {
+        assert!(Uri::try_from("www.baidu.com").unwrap().path().is_empty())
+    }
+
+    #[test]
+    fn test_endpoint_with_host_and_path() {
+        // does not support this format
+        assert!(Uri::try_from("www.baidu.com/query").is_err())
+    }
+
+    #[test]
+    fn test_endpoint_with_schema_path() {
+        assert!(Uri::try_from("https://www.baidu.com").unwrap().path() == "/")
+    }
+
+    #[test]
+    fn test_endpoint_with_path() {
+        assert!(Uri::try_from("/auth?ok").unwrap().path() == "/auth")
     }
 }
