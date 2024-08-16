@@ -60,6 +60,13 @@ jobs:
           echo "127.0.0.1 auth.example.com" | sudo tee -a /etc/hosts > /dev/null
           python3 ./crates/auth-server/tests/integration_tests_py.py
 
+      - name: Add custom CA to trusted store
+        run: sudo cp certs/ca.crt /usr/local/share/ca-certificates/ && sudo update-ca-certificates
+
+      - name: Run quic-proxy tests
+        run: |
+          python3 crates/quic-proxy/tests/test_proxy.py
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:

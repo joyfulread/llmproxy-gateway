@@ -1,17 +1,17 @@
 use crate::quic::defaults::*;
-use quinn::{crypto::rustls::QuicClientConfig, rustls};
+use quinn::{crypto::rustls::QuicClientConfig, rustls, Endpoint};
 use rustls_platform_verifier::Verifier;
-use std::{fs, io, path::PathBuf, sync::Arc};
+use std::{fs, io, net::Ipv6Addr, path::PathBuf, sync::Arc};
 
-pub struct ClientConfig {
+pub struct ClientAuthConfig {
     /// client auth key
-    key: PathBuf,
+    pub key: PathBuf,
     /// client auth cert
-    cert: PathBuf,
+    pub cert: PathBuf,
 }
 
 /// Best save this for reuse.
-pub fn quinn_client_config(config: ClientConfig) -> io::Result<Arc<quinn::ClientConfig>> {
+pub fn quinn_client_config(config: ClientAuthConfig) -> io::Result<quinn::ClientConfig> {
     let key = fs::read(config.key)?;
     let key = rustls_pemfile::private_key(&mut &*key)?
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "no private key found"))?;
@@ -36,5 +36,9 @@ pub fn quinn_client_config(config: ClientConfig) -> io::Result<Arc<quinn::Client
         })?,
     ));
     client_config.transport_config(DEFAULT_TRANSPORT_CONFIG.clone());
-    Ok(Arc::new(client_config))
+    Ok(client_config)
+}
+
+pub fn quinn_client() -> io::Result<Endpoint> {
+    quinn::Endpoint::client((Ipv6Addr::UNSPECIFIED, 0).into())
 }

@@ -28,11 +28,15 @@ clap = { version = "4.5", features = ["derive"] }
 cookie = "0.18"
 env_logger = "0.11.5"
 http = "1.1"
-hyper = { version = "1", default-features = false, features = ["http2"] }
+hyper = { version = "1", default-features = false, features = [
+    "http1",
+    "http2",
+] }
 hyper-util = { version = "0.1", default-features = false, features = [
     "server",
     "client",
     "client-legacy",
+    "http1",
     "http2",
     "tokio",
     "service",

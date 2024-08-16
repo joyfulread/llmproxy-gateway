@@ -1,6 +1,7 @@
-mod opts;
-use opts::CONF;
-use quic_proxy::{proxy_server::run_proxy_server, quic::server::init_server};
+use quic_proxy::{
+    quic::server::init_server,
+    server::{opts::CONF, run_proxy_server},
+};
 
 fn main() -> std::io::Result<()> {
     env_logger::init();

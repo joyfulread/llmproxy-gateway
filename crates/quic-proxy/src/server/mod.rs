@@ -1,3 +1,5 @@
+pub mod opts;
+
 use crate::{error::Error, quic::stream::QuicStream, HOST_NAME_MAX, PING, SUCCESS};
 use net_parse::Host;
 use quinn::{Connection, Endpoint, Incoming, RecvStream};
@@ -82,8 +84,8 @@ async fn proxy_server_loop(
                     stream = conn.accept_bi() => match stream {
                         Ok(sr) => sr,
                         Err(e) => {
-                            log::error!("error accepting bidi stream {e}");
-                            continue;
+                            log::info!("bidi stream closed: {e}");
+                            break;
                         },
                     },
                     _ = shutdown_tx.closed() => break,
@@ -130,7 +132,7 @@ async fn proxy_to_addr(
     };
 
     if let Err(e) = tokio::io::copy_bidirectional(&mut tcp_stream, &mut quic_connection).await {
-        log::error!("error proxying during bidirectional copy: {e}");
+        log::info!("bidirectional copy closed: {e}");
     }
 
     log::debug!("quic stream dropped");
@@ -204,7 +206,10 @@ async fn resolve_addr(mut r: RecvStream) -> Result<SocketAddr, Error> {
     if r.read_exact(&mut bytes[0..host_len]).await.is_err() {
         return Err(Error::IncompleteHostName);
     }
-    let host = std::str::from_utf8(&bytes).map_err(|e| {
+    let Ok(port) = r.read_u16().await else {
+        return Err(Error::IncompleteHostName);
+    };
+    let host = std::str::from_utf8(&bytes[0..host_len]).map_err(|e| {
         log::error!("error parsing host name: {}", e);
         Error::HostNameError
     })?;
@@ -214,7 +219,7 @@ async fn resolve_addr(mut r: RecvStream) -> Result<SocketAddr, Error> {
     })?;
 
     // DNS lookup
-    let mut addr = lookup_host(&host.0).await.map_err(|e| {
+    let mut addr = lookup_host((host.0.as_str(), port)).await.map_err(|e| {
         log::error!("error looking up host {} :{}", host.0, e);
         Error::DnsLookupError
     })?;

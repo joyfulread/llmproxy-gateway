@@ -1,3 +1,4 @@
+use crate::defaults::*;
 use clap::Parser;
 use net_parse::Host;
 use serde::Deserialize;
@@ -47,10 +48,6 @@ pub struct ProxyServerConfig {
 fn default_workers() -> usize {
     available_parallelism().unwrap().into()
 }
-
-const DEFAULT_GRACEFUL_SHUTDOWN: Option<Duration> = Some(Duration::from_secs(15));
-const DEFAULT_QUIC_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
-const DEFAULT_TCP_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
 const fn default_grace_period() -> Option<Duration> {
     DEFAULT_GRACEFUL_SHUTDOWN
