@@ -17,8 +17,8 @@ static QUIC_CONFIG: LazyLock<quinn::ClientConfig> = LazyLock::new(|| {
     .unwrap()
 });
 static ENDPOINT: LazyLock<Endpoint> = LazyLock::new(|| quinn_client().unwrap());
-static PROXY_CLIENT_CONFIG: LazyLock<ProxyClientConfig> = LazyLock::new(|| client_config());
-static TLS_CONFIG: LazyLock<Arc<rustls::ClientConfig>> = LazyLock::new(|| tls_client_config());
+static PROXY_CLIENT_CONFIG: LazyLock<ProxyClientConfig> = LazyLock::new(client_config);
+static TLS_CONFIG: LazyLock<Arc<rustls::ClientConfig>> = LazyLock::new(tls_client_config);
 
 fn client_config() -> ProxyClientConfig {
     ProxyClientConfig {
