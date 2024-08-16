@@ -16,29 +16,28 @@ static QUIC_CONFIG: LazyLock<quinn::ClientConfig> = LazyLock::new(|| {
     })
     .unwrap()
 });
-static ENDPOINT: LazyLock<Endpoint> = LazyLock::new(|| quinn_client().unwrap());
-static PROXY_CLIENT_CONFIG: LazyLock<ProxyClientConfig> = LazyLock::new(client_config);
+static PROXY_CLIENT_CONFIG: LazyLock<ProxyClientConfig> =
+    LazyLock::new(|| client_config("httpbin.org"));
+static PROXY_CLIENT_CONFIG_2: LazyLock<ProxyClientConfig> =
+    LazyLock::new(|| client_config("nghttp2.org"));
+static PROXY_CLIENT_CONFIG_3: LazyLock<ProxyClientConfig> =
+    LazyLock::new(|| client_config("postman-echo.com"));
 static TLS_CONFIG: LazyLock<Arc<rustls::ClientConfig>> = LazyLock::new(tls_client_config);
 
-fn client_config() -> ProxyClientConfig {
+fn client_config(host: &str) -> ProxyClientConfig {
     ProxyClientConfig {
         proxy_server_addr: "127.0.0.1:8090".parse().unwrap(),
         proxy_server_name: "proxy-1.example.com".into(),
-        target_host: "httpbin.org".try_into().unwrap(),
+        target_host: host.try_into().unwrap(),
         target_port: 443,
         connection_config: Default::default(),
     }
 }
 
-async fn create_client() -> ProxyClient<Full<Bytes>> {
-    proxy_client(
-        &ENDPOINT,
-        QUIC_CONFIG.clone(),
-        PROXY_CLIENT_CONFIG.clone(),
-        TLS_CONFIG.clone(),
-    )
-    .await
-    .unwrap()
+async fn create_client(ep: &Endpoint, pcc: &ProxyClientConfig) -> ProxyClient<Full<Bytes>> {
+    proxy_client(ep, QUIC_CONFIG.clone(), pcc.clone(), TLS_CONFIG.clone())
+        .await
+        .unwrap()
 }
 
 #[derive(Deserialize)]
@@ -47,8 +46,9 @@ struct HttpBinGet {
 }
 
 #[tokio::test]
-async fn test_proxy() {
-    let client = create_client().await;
+async fn test_proxy_1() {
+    let ep = quinn_client().unwrap();
+    let client = create_client(&ep, &PROXY_CLIENT_CONFIG).await;
     let response = client
         .get("https://httpbin.org/get".try_into().unwrap())
         .await
@@ -61,4 +61,63 @@ async fn test_proxy() {
     }
     let http_bin_get: HttpBinGet = serde_json::from_slice(&all_bytes).unwrap();
     assert_eq!(http_bin_get.url, "https://httpbin.org/get");
+    drop(body);
+    drop(client);
+    ep.wait_idle().await;
+}
+
+#[tokio::test]
+async fn test_proxy_2() {
+    let ep = quinn_client().unwrap();
+    let client = create_client(&ep, &PROXY_CLIENT_CONFIG_2).await;
+    let response = client
+        .get("https://nghttp2.org/httpbin/get".try_into().unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let mut body = response.into_body().into_data_stream();
+    let mut all_bytes = Vec::new();
+    while let Some(Ok(bytes)) = body.next().await {
+        all_bytes.extend(bytes);
+    }
+    let http_bin_get: HttpBinGet = serde_json::from_slice(&all_bytes).unwrap();
+    assert_eq!(http_bin_get.url, "https://nghttp2.org/httpbin/get");
+    drop(body);
+    drop(client);
+    ep.wait_idle().await;
+}
+
+#[tokio::test]
+async fn test_proxy_3() {
+    let ep = quinn_client().unwrap();
+    let client = create_client(&ep, &PROXY_CLIENT_CONFIG_3).await;
+    let response = client
+        .get("https://postman-echo.com/get".try_into().unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let mut body = response.into_body().into_data_stream();
+    let mut all_bytes = Vec::new();
+    while let Some(Ok(bytes)) = body.next().await {
+        all_bytes.extend(bytes);
+    }
+    let http_bin_get: HttpBinGet = serde_json::from_slice(&all_bytes).unwrap();
+    assert_eq!(http_bin_get.url, "https://postman-echo.com/get");
+    drop(body);
+
+    let response = client
+        .get(
+            "https://postman-echo.com/server-events/5"
+                .try_into()
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let mut body = response.into_body().into_data_stream();
+    while let Some(Ok(bytes)) = body.next().await {
+        println!("{}", std::str::from_utf8(&bytes).unwrap());
+    }
+    drop(body);
+    drop(client);
+    ep.wait_idle().await;
 }

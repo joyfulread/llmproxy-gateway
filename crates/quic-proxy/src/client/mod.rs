@@ -116,7 +116,10 @@ async fn connect_quic_handshake(
 ) -> Result<quinn::Connection, Error> {
     let conn = endpoint
         .connect_with(quic_config, proxy_server_addr, proxy_server_name)
-        .expect("no default client config (SHOULD NEVER HAPPEN)")
+        .map_err(|e| {
+            log::error!("error creating QUIC endpoint {e}");
+            Error::ConnectionError
+        })?
         .await
         .map_err(|e| Error::IoError(e.into()))?;
     let (s, r) = conn.open_bi().await.map_err(|e| Error::IoError(e.into()))?;

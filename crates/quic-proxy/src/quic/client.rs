@@ -1,4 +1,4 @@
-use crate::quic::defaults::*;
+use crate::defaults::*;
 use quinn::{crypto::rustls::QuicClientConfig, rustls, Endpoint};
 use rustls_platform_verifier::Verifier;
 use std::{fs, io, net::Ipv6Addr, path::PathBuf, sync::Arc};

@@ -1,4 +1,4 @@
-use crate::quic::defaults::*;
+use crate::defaults::*;
 use net_parse::Host;
 use quinn::{
     crypto::rustls::QuicServerConfig,
