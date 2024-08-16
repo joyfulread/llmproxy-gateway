@@ -7,6 +7,7 @@ members = [
     "crates/h2c-server",
     "crates/net-parse",
     "crates/h2c-client",
+    "crates/quic-proxy",
 ]
 resolver = "2"
 
@@ -27,11 +28,15 @@ clap = { version = "4.5", features = ["derive"] }
 cookie = "0.18"
 env_logger = "0.11.5"
 http = "1.1"
-hyper = { version = "1", default-features = false, features = ["http2"] }
+hyper = { version = "1", default-features = false, features = [
+    "http1",
+    "http2",
+] }
 hyper-util = { version = "0.1", default-features = false, features = [
     "server",
     "client",
     "client-legacy",
+    "http1",
     "http2",
     "tokio",
     "service",
@@ -43,6 +48,7 @@ pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "731b721
 pingora-core = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }
 pingora-load-balancing = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }
 pingora-proxy = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }
+quinn = "0.11.3"
 rand = "0.8"
 redis = { version = "0.26.1", features = ["tokio-comp"] }
 serde = { version = "1.0", features = ["derive"] }

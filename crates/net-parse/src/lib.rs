@@ -42,7 +42,7 @@ impl TryFrom<&str> for SocketAddr {
 }
 
 /// Represents a host in the proxy configuration.
-#[derive(Deserialize, PartialEq, Hash, Eq, PartialOrd, Ord, Debug)]
+#[derive(Deserialize, PartialEq, Clone, Hash, Eq, PartialOrd, Ord, Debug)]
 #[serde(try_from = "&str")]
 pub struct Host(pub String);
 
