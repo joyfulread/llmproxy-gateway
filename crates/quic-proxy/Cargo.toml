@@ -1,0 +1,27 @@
+[package]
+name = "quic-proxy"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "quic_proxy"
+path = "src/lib.rs"
+
+[[bin]]
+name = "quic-proxy-server"
+path = "src/main.rs"
+
+[dependencies]
+log.workspace = true
+env_logger.workspace = true
+quinn.workspace = true
+tokio.workspace = true
+hyper.workspace = true
+tower.workspace = true
+hyper-util.workspace = true
+net-parse.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_yml.workspace = true
+rustls-pemfile = "2.1.3"
+rustls-platform-verifier = "0.3.3"

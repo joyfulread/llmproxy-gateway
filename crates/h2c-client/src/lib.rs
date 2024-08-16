@@ -27,6 +27,8 @@ impl Default for ClientConfig {
 
 pub type H2cClient<B> = Client<H2cConnector, B>;
 
+/// Starts an h2c client that makes http2-clear-text requests
+/// to a fixed socket address (no DNS resolution).
 pub fn client_h2c<B>(
     addr: net_parse::SocketAddr,
     config: ClientConfig,
