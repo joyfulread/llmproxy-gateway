@@ -1,7 +1,7 @@
 use eventsource_stream::Eventsource;
 use futures::StreamExt;
 use http_body_util::{BodyExt, Full};
-use hyper::{body::Bytes, StatusCode};
+use hyper::{body::Bytes, StatusCode, Version};
 use quic_proxy::{
     client::{proxy_client, tls_client_config, ProxyClient, ProxyClientConfig},
     quic::client::{quinn_client, quinn_client_config, ClientAuthConfig},
@@ -55,6 +55,7 @@ async fn test_proxy_1() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.version(), Version::HTTP_2);
     let mut body = response.into_body().into_data_stream();
     let mut all_bytes = Vec::new();
     while let Some(Ok(bytes)) = body.next().await {
@@ -76,6 +77,7 @@ async fn test_proxy_2() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.version(), Version::HTTP_2);
     let mut body = response.into_body().into_data_stream();
     let mut all_bytes = Vec::new();
     while let Some(Ok(bytes)) = body.next().await {
@@ -97,6 +99,7 @@ async fn test_proxy_3() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.version(), Version::HTTP_2);
     let mut body = response.into_body().into_data_stream();
     let mut all_bytes = Vec::new();
     while let Some(Ok(bytes)) = body.next().await {
@@ -114,6 +117,8 @@ async fn test_proxy_3() {
         )
         .await
         .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.version(), Version::HTTP_2);
     let mut events = response.into_body().into_data_stream().eventsource();
 
     let mut count = 1;
