@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use axum::{
     extract::State,
     response::{IntoResponse, Response},
@@ -14,6 +16,17 @@ use tokio::sync::oneshot;
 use crate::{openai_chat::chat_complete, AppState};
 
 pub type UserID = u64;
+const INSUFFICIENT_BALANCE_MSG: &str =
+    "You exceeded your current quota, please check your plan and billing details.";
+static INSUFFICIENT_BALANCE_ERR: LazyLock<String> = LazyLock::new(|| {
+    serde_json::to_string(&ApiError {
+        message: INSUFFICIENT_BALANCE_MSG.to_string(),
+        r#type: Some("insufficient_quota".to_string()),
+        param: None,
+        code: Some("insufficient_quota".to_string()),
+    })
+    .unwrap()
+});
 
 #[allow(dead_code)]
 pub enum CheckCredit {
@@ -54,16 +67,12 @@ pub async fn handle_chat_completion(
             return StatusCode::UNAUTHORIZED.into_response();
         }
         CheckCredit::InsufficentBalance => {
-            // API returns 429 also when:
-            let error = ApiError {
-                message:
-                    "You exceeded your current quota, please check your plan and billing details."
-                        .to_string(),
-                r#type: Some("insufficient_quota".to_string()),
-                param: None,
-                code: Some(StatusCode::TOO_MANY_REQUESTS.as_u16().to_string()),
-            };
-            return (StatusCode::TOO_MANY_REQUESTS, Json(error)).into_response();
+            // API returns 429 also when insufficient balance.
+            let rsp = (
+                StatusCode::TOO_MANY_REQUESTS,
+                INSUFFICIENT_BALANCE_ERR.as_str(),
+            );
+            return rsp.into_response();
         }
     };
     let (result, usage) = chat_complete(&app.client, request).await;

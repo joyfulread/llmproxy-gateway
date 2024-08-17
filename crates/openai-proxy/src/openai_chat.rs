@@ -83,7 +83,7 @@ impl IntoResponse for ChatCompletionResult {
         match rsp {
             ChatCompletionResponse::Stream(stream) => {
                 use tokio_stream::StreamExt as _;
-                Sse::new(stream.filter_map(move |result| match result {
+                let event_stream = stream.filter_map(move |r| match r {
                     Ok((rsp, ev)) => {
                         if let Some(rsp) = rsp {
                             if let Some(usage) = rsp.usage {
@@ -92,15 +92,13 @@ impl IntoResponse for ChatCompletionResult {
                                 return None;
                             }
                         }
-                        let mut event = Event::default().event(ev.event).id(ev.id).data(ev.data);
-                        if let Some(retry) = ev.retry {
-                            event = event.retry(retry);
-                        }
+                        // TODO: I think we don't have retry in event?
+                        let event = Event::default().event(ev.event).id(ev.id).data(ev.data);
                         Some(Ok(event))
                     }
                     Err(e) => Some(Err(e)),
-                }))
-                .into_response()
+                });
+                Sse::new(event_stream).into_response()
             }
             ChatCompletionResponse::NonStream((rsp, bytes)) => {
                 if let Some(usage) = rsp.usage {
