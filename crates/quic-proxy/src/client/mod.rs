@@ -23,10 +23,15 @@ pub type ProxyClient<B> = Client<ProxyConnector, B>;
 
 #[derive(Clone)]
 pub struct ProxyClientConfig {
+    /// Ip address of proxy server.
     pub proxy_server_addr: SocketAddr,
+    /// Proxy server SNI.
     pub proxy_server_name: Host,
+    /// Target host SNI (proxy server does DNS lookup).
     pub target_host: Host,
+    /// The port of of target host (for DNS lookup).
     pub target_port: u16,
+    /// Some timeout configurations.
     pub connection_config: ConnectionConfig,
 }
 
@@ -36,6 +41,8 @@ pub struct ConnectionConfig {
     pub quic_connect_timeout: Duration,
     /// timeout for remote tcp connection
     pub tcp_connect_timeout: Duration,
+    /// h2 config
+    pub h2_config: H2Config,
 }
 
 #[derive(Clone)]
@@ -48,6 +55,15 @@ impl Default for ConnectionConfig {
         Self {
             quic_connect_timeout: DEFAULT_QUIC_CONNECT_TIMEOUT,
             tcp_connect_timeout: DEFAULT_TCP_CONNECT_TIMEOUT,
+            h2_config: Default::default(),
+        }
+    }
+}
+
+impl Default for H2Config {
+    fn default() -> Self {
+        Self {
+            h2_keep_alive_timeout: DEFAULT_H2_KEEP_ALIVE_TIMEOUT,
         }
     }
 }
@@ -86,6 +102,9 @@ where
     };
     let client = hyper_util::client::legacy::Client::builder(TokioExecutor::new())
         .timer(TokioTimer::new())
+        .http2_keep_alive_while_idle(true)
+        .http2_keep_alive_interval(DEFAULT_H2_KEEP_ALIVE_INTERVAL)
+        .http2_keep_alive_timeout(DEFAULT_H2_KEEP_ALIVE_TIMEOUT)
         .build(ProxyConnector {
             timeout: conn_config.tcp_connect_timeout,
             inner: connection,

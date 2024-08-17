@@ -23,6 +23,7 @@ pub static CONF: LazyLock<Config> = LazyLock::new(|| {
 });
 
 pub type OpenaiClient = openai::OpenaiClient<ProxyClient<Full<Bytes>>>;
+
 #[derive(Clone)]
 pub struct AppState {
     client: Arc<OpenaiClient>,

@@ -13,7 +13,7 @@ pub struct ClientConfig {
     h2_keep_alive_interval: Option<Duration>,
 }
 
-const DEFAULT_H2_KEEP_ALIVE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+const DEFAULT_H2_KEEP_ALIVE_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_H2_KEEP_ALIVE_INTERVAL: Option<Duration> = Some(Duration::from_secs(60));
 
 impl Default for ClientConfig {
