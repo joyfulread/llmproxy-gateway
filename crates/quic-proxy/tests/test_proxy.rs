@@ -1,3 +1,4 @@
+use eventsource_stream::Eventsource;
 use futures::StreamExt;
 use http_body_util::{BodyExt, Full};
 use hyper::{body::Bytes, StatusCode};
@@ -113,11 +114,14 @@ async fn test_proxy_3() {
         )
         .await
         .unwrap();
-    let mut body = response.into_body().into_data_stream();
-    while let Some(Ok(bytes)) = body.next().await {
-        println!("{}", std::str::from_utf8(&bytes).unwrap());
+    let mut events = response.into_body().into_data_stream().eventsource();
+
+    let mut count = 1;
+    while let Some(Ok(event)) = events.next().await {
+        assert_eq!(event.id, count.to_string());
+        count += 1;
     }
-    drop(body);
+    drop(events);
     drop(client);
     ep.wait_idle().await;
 }
