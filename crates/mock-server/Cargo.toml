@@ -13,6 +13,6 @@ env_logger.workspace = true
 serde.workspace = true
 net-parse.workspace = true
 rand.workspace = true
+futures.workspace = true
 regex = "1.10"
 url = "2.5.2"
-futures = { version = "0.3.30", default-features = false }

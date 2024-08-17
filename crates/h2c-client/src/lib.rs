@@ -40,6 +40,7 @@ where
     let client = hyper_util::client::legacy::Client::builder(TokioExecutor::new())
         .http2_only(true)
         .timer(TokioTimer::new())
+        .http2_keep_alive_while_idle(true)
         .http2_keep_alive_timeout(config.h2_keep_alive_timeout)
         .http2_keep_alive_interval(config.h2_keep_alive_interval)
         .build(H2cConnector::new(addr)?);

@@ -24,7 +24,7 @@ pub type ProxyClient<B> = Client<ProxyConnector, B>;
 #[derive(Clone)]
 pub struct ProxyClientConfig {
     pub proxy_server_addr: SocketAddr,
-    pub proxy_server_name: String,
+    pub proxy_server_name: Host,
     pub target_host: Host,
     pub target_port: u16,
     pub connection_config: ConnectionConfig,
@@ -36,7 +36,6 @@ pub struct ConnectionConfig {
     pub quic_connect_timeout: Duration,
     /// timeout for remote tcp connection
     pub tcp_connect_timeout: Duration,
-    pub h2_config: H2Config,
 }
 
 #[derive(Clone)]
@@ -49,15 +48,6 @@ impl Default for ConnectionConfig {
         Self {
             quic_connect_timeout: DEFAULT_QUIC_CONNECT_TIMEOUT,
             tcp_connect_timeout: DEFAULT_TCP_CONNECT_TIMEOUT,
-            h2_config: Default::default(),
-        }
-    }
-}
-
-impl Default for H2Config {
-    fn default() -> Self {
-        Self {
-            h2_keep_alive_timeout: DEFAULT_H2_KEEP_ALIVE_TIMEOUT,
         }
     }
 }
@@ -96,7 +86,6 @@ where
     };
     let client = hyper_util::client::legacy::Client::builder(TokioExecutor::new())
         .timer(TokioTimer::new())
-        .http2_keep_alive_timeout(conn_config.h2_config.h2_keep_alive_timeout)
         .build(ProxyConnector {
             timeout: conn_config.tcp_connect_timeout,
             inner: connection,
@@ -110,14 +99,14 @@ async fn connect_quic_handshake(
     endpoint: &quinn::Endpoint,
     quic_config: quinn::ClientConfig,
     proxy_server_addr: SocketAddr,
-    proxy_server_name: &str,
+    proxy_server_name: &Host,
     target_host: &Host,
     target_port: u16,
 ) -> Result<quinn::Connection, Error> {
     let conn = endpoint
         .connect_with(quic_config, proxy_server_addr, proxy_server_name)
         .map_err(|e| {
-            log::error!("error creating QUIC endpoint {e}");
+            log::error!("error making QUIC connection {e}");
             Error::ConnectionError
         })?
         .await

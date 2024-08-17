@@ -16,6 +16,17 @@ where
         .map_err(|e| serde::de::Error::custom(format!("error parsing uri {e}")))
 }
 
+pub fn deserialize_uri_option<'de, D>(deserializer: D) -> Result<Option<Uri>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let buf = String::deserialize(deserializer)?;
+
+    let uri = Uri::from_maybe_shared(buf)
+        .map_err(|e| serde::de::Error::custom(format!("error parsing uri {e}")))?;
+    Ok(Some(uri))
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(try_from = "&str")]
 pub enum SocketAddr {

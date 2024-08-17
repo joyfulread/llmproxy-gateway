@@ -1,0 +1,88 @@
+mod handler;
+mod openai_chat;
+mod opts;
+
+use axum::routing::post;
+use clap::Parser as _;
+use handler::handle_chat_completion;
+use http_body_util::Full;
+use hyper::body::Bytes;
+use openai::OpenAIConfig;
+use opts::{Config, Opts};
+use quic_proxy::{
+    client::{proxy_client, tls_client_config, ProxyClient, ProxyClientConfig},
+    quic::client::{quinn_client, quinn_client_config, ClientAuthConfig},
+};
+use std::sync::{Arc, LazyLock};
+use tokio::runtime;
+
+pub static CONF: LazyLock<Config> = LazyLock::new(|| {
+    let opts = Opts::parse();
+    let conf_file = std::fs::read(opts.config_file).unwrap();
+    serde_yml::from_slice(&conf_file).unwrap()
+});
+
+pub type OpenaiClient = openai::OpenaiClient<ProxyClient<Full<Bytes>>>;
+#[derive(Clone)]
+pub struct AppState {
+    client: Arc<OpenaiClient>,
+}
+
+fn main() -> std::io::Result<()> {
+    env_logger::init();
+
+    let runtime = runtime::Builder::new_multi_thread()
+        .worker_threads(CONF.workers)
+        .enable_all()
+        .build()
+        .expect("failed to build runtime");
+
+    let endpoint = quinn_client()?;
+    let proxy_client_config = ProxyClientConfig {
+        proxy_server_addr: CONF.proxy_server_addr,
+        proxy_server_name: CONF.proxy_server_name.clone(),
+        target_host: CONF.target_host.clone(),
+        target_port: CONF.target_port,
+        connection_config: Default::default(),
+    };
+    let tls_client_config = tls_client_config();
+    let quic_config = quinn_client_config(ClientAuthConfig {
+        key: CONF.key.clone(),
+        cert: CONF.cert.clone(),
+    })?;
+
+    runtime.block_on(async move {
+        {
+            let http_client = proxy_client(
+                &endpoint,
+                quic_config,
+                proxy_client_config,
+                tls_client_config,
+            )
+            .await
+            .expect("failed to init QUIC client");
+
+            let mut openai_config = OpenAIConfig::default().with_api_key(&CONF.api_key);
+            if let Some(openai_base) = &CONF.openai_base {
+                openai_config = openai_config.with_api_base(openai_base.to_string());
+            }
+            let open_ai_client = OpenaiClient::new(http_client, openai_config);
+
+            let state = AppState {
+                client: Arc::new(open_ai_client),
+            };
+
+            let app = axum::Router::new()
+                .route("/chat/completions", post(handle_chat_completion))
+                .with_state(state);
+
+            if let Err(e) = h2c_server::run_server_h2c(&app, &CONF.bind, Default::default()).await {
+                log::error!("server error {e}");
+            }
+        }
+
+        endpoint.wait_idle().await;
+    });
+
+    Ok(())
+}
