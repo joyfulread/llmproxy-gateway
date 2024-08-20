@@ -105,7 +105,7 @@ pub async fn handle_chat_completion(
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
-    log::info!("got new chat request ChatId={}", chat_id);
+    log::info!("new chat request ChatId={}", chat_id);
     let (result, usage) = chat_complete(&app.openai_client, request).await;
     app.unfreeze_and_deduct(bearer.to_string(), model, chat_id, usage)
         .await;

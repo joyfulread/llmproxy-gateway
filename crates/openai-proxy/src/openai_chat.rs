@@ -50,7 +50,6 @@ pub async fn chat_complete(
             .map(ChatCompletionResponse::NonStream)
     };
     let (usage_cb, usage) = oneshot::channel();
-    log::info!("upon chat_completion request");
     (
         ChatCompletionResult {
             usage_cb: Some(usage_cb),
@@ -114,19 +113,21 @@ impl IntoResponse for ChatCompletionResult {
 // token count utilities.
 
 pub fn count_prompt(model: &str, tokenizer: CoreBPE, request: &CreateChatCompletionRequest) -> i32 {
-    let (tokens_per_message, tokens_per_name) = if model.starts_with("gpt-3.5") {
+    let (tokens_per_message, tokens_per_name, extra) = if model.starts_with("gpt-3.5") {
         (
             4,  // every message follows <im_start>{role/name}\n{content}<im_end>\n
             -1, // if there's a name, the role is omitted
+            0,
         )
     } else {
-        (3, 1)
+        (3, 1, 3)
     };
     request
         .messages
         .iter()
         .map(|msg| count_token(tokens_per_message, tokens_per_name, &tokenizer, msg))
         .sum::<i32>()
+        + extra // can't explain where this extra three token comes from
 }
 
 fn count_token(

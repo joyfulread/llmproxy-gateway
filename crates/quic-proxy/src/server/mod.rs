@@ -78,7 +78,7 @@ async fn proxy_server_loop(
                         return;
                     }
                 };
-            log::info!("got new connection to {}", addr);
+            log::info!("new connection to {}", addr);
             loop {
                 let (s, r) = tokio::select! {
                     biased;
