@@ -13,7 +13,7 @@ use quinn::rustls;
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    time::timeout,
+    time::{sleep, timeout},
 };
 
 const ALPN_H2: &[u8] = b"h2";
@@ -122,14 +122,26 @@ async fn connect_quic_handshake(
     target_host: &Host,
     target_port: u16,
 ) -> Result<quinn::Connection, Error> {
-    let conn = endpoint
-        .connect_with(quic_config, proxy_server_addr, proxy_server_name)
-        .map_err(|e| {
-            log::error!("error making QUIC connection {e}");
-            Error::ConnectionError
-        })?
-        .await
-        .map_err(|e| Error::IoError(e.into()))?;
+    let conn = loop {
+        match endpoint
+            .connect_with(quic_config.clone(), proxy_server_addr, proxy_server_name)
+            .map_err(|e| {
+                log::error!("error making QUIC connection {e}");
+                Error::ConnectionError
+            })?
+            .await
+        {
+            Ok(conn) => break conn,
+            Err(e) => {
+                log::warn!(
+                    "failed to connect to {}, retrying: {}",
+                    proxy_server_addr,
+                    e
+                );
+                sleep(Duration::from_secs(1)).await;
+            }
+        }
+    };
     let (s, r) = conn.open_bi().await.map_err(|e| Error::IoError(e.into()))?;
     let mut quic_stream = QuicStream { s, r };
     if target_host.len() > HOST_NAME_MAX {

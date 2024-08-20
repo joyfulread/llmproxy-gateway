@@ -2,9 +2,6 @@ import atexit
 from typing import Dict, List
 import subprocess
 from threading import Thread
-import time
-import os
-import signal
 
 
 __all__ = [
@@ -78,7 +75,6 @@ def run_all_services():
     cargo_build_release()
     run_quic_proxy()
     run_mock_server()
-    time.sleep(1)
     run_openai_proxy()
     run_gateway()
 
