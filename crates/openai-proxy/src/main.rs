@@ -1,9 +1,11 @@
 mod handler;
 mod openai_chat;
 mod opts;
+mod upstreams;
 
-use axum::routing::post;
+use axum::{body::Body, routing::post};
 use clap::Parser as _;
+use h2c_client::H2cClient;
 use handler::handle_chat_completion;
 use http_body_util::Full;
 use hyper::body::Bytes;
@@ -26,7 +28,8 @@ pub type OpenaiClient = openai::OpenaiClient<ProxyClient<Full<Bytes>>>;
 
 #[derive(Clone)]
 pub struct AppState {
-    client: Arc<OpenaiClient>,
+    openai_client: Arc<OpenaiClient>,
+    h2c_client: Arc<H2cClient<Body>>,
 }
 
 fn main() -> std::io::Result<()> {
@@ -38,7 +41,6 @@ fn main() -> std::io::Result<()> {
         .build()
         .expect("failed to build runtime");
 
-    let endpoint = quinn_client()?;
     let proxy_client_config = ProxyClientConfig {
         proxy_server_addr: CONF.proxy_server_addr,
         proxy_server_name: CONF.proxy_server_name.clone(),
@@ -53,6 +55,7 @@ fn main() -> std::io::Result<()> {
     })?;
 
     runtime.block_on(async move {
+        let endpoint = quinn_client()?;
         {
             let http_client = proxy_client(
                 &endpoint,
@@ -70,7 +73,11 @@ fn main() -> std::io::Result<()> {
             let open_ai_client = OpenaiClient::new(http_client, openai_config);
 
             let state = AppState {
-                client: Arc::new(open_ai_client),
+                openai_client: Arc::new(open_ai_client),
+                h2c_client: Arc::new(
+                    h2c_client::client_h2c(CONF.upstream_addr.clone(), Default::default())
+                        .expect("failed to init h2c client"),
+                ),
             };
 
             let app = axum::Router::new()
@@ -83,7 +90,8 @@ fn main() -> std::io::Result<()> {
         }
 
         endpoint.wait_idle().await;
-    });
+        std::io::Result::Ok(())
+    })?;
 
     Ok(())
 }

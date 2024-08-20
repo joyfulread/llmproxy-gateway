@@ -19,6 +19,9 @@ serde_json.workspace = true
 clap.workspace = true
 serde_yml.workspace = true
 h2c-server.workspace = true
+h2c-client.workspace = true
+mime.workspace = true
 axum-extra = { version = "0.9.3", default-features = false, features = [
     "typed-header",
 ] }
+tiktoken-rs = "0.5.9"

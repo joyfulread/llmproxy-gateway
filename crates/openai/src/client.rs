@@ -7,8 +7,10 @@ use futures::{Stream, StreamExt as _};
 use http_body_util::{BodyExt as _, Full};
 use hyper::{
     body::{Bytes, Incoming},
-    HeaderMap, Method, Request, Response, StatusCode,
+    header::{self, HeaderValue},
+    HeaderMap, Method, Request, Response, StatusCode, Version,
 };
+use mime::APPLICATION_JSON;
 use quic_proxy::HttpClient;
 use serde::{de::DeserializeOwned, Serialize};
 use url::Url;
@@ -36,7 +38,7 @@ impl<H: HttpClient<Full<Bytes>>, C: Config> Client<H, C> {
         I: Serialize,
         O: DeserializeOwned,
     {
-        let request_maker = || async { request_maker(Method::POST, &request, path, &self.config) };
+        let request_maker = || request_maker(Method::POST, &request, path, &self.config);
         self.execute(request_maker).await
     }
 
@@ -50,21 +52,15 @@ impl<H: HttpClient<Full<Bytes>>, C: Config> Client<H, C> {
         I: Serialize,
         O: DeserializeOwned + std::marker::Send + 'static,
     {
-        let request_maker = || async { request_maker(Method::POST, &request, path, &self.config) };
+        let request_maker = || request_maker(Method::POST, &request, path, &self.config);
         let incoming = self.execute_raw(request_maker).await;
         stream(incoming).await
     }
 
-    /// Execute a HTTP request and retry on rate limit
-    ///
-    /// request_maker serves one purpose: to be able to create request again
-    /// to retry API call after getting rate limited. request_maker is async because
-    /// reqwest::multipart::Form is created by async calls to read files for uploads.
-    async fn execute<O, M, Fut>(&self, request_maker: M) -> Result<(O, Bytes), OpenAIError>
+    async fn execute<O, M>(&self, request_maker: M) -> Result<(O, Bytes), OpenAIError>
     where
         O: DeserializeOwned,
-        M: Fn() -> Fut,
-        Fut: core::future::Future<Output = Result<Request<Full<Bytes>>, OpenAIError>>,
+        M: Fn() -> Result<Request<Full<Bytes>>, OpenAIError>,
     {
         let bytes = self
             .execute_raw(request_maker)
@@ -86,15 +82,14 @@ impl<H: HttpClient<Full<Bytes>>, C: Config> Client<H, C> {
     /// request_maker serves one purpose: to be able to create request again
     /// to retry API call after getting rate limited. request_maker is async because
     /// reqwest::multipart::Form is created by async calls to read files for uploads.
-    async fn execute_raw<M, Fut>(&self, request_maker: M) -> Result<Response<Incoming>, OpenAIError>
+    async fn execute_raw<M>(&self, request_maker: M) -> Result<Response<Incoming>, OpenAIError>
     where
-        M: Fn() -> Fut,
-        Fut: core::future::Future<Output = Result<Request<Full<Bytes>>, OpenAIError>>,
+        M: Fn() -> Result<Request<Full<Bytes>>, OpenAIError>,
     {
         let client = &self.http_client;
 
         backoff::future::retry(self.backoff.clone(), || async {
-            let request = request_maker().await.map_err(backoff::Error::Permanent)?;
+            let request = request_maker().map_err(backoff::Error::Permanent)?;
             let response = client
                 .request(request)
                 .await
@@ -208,6 +203,7 @@ fn request_maker<C: Config, I: Serialize>(
     let body = serde_json::to_vec(&request).map_err(OpenAIError::JSONSerialize)?;
     let mut req = Request::new(Full::new(Bytes::from(body)));
     *req.method_mut() = method;
+    *req.version_mut() = Version::HTTP_2;
     let mut url: Url = config
         .url(path)
         .parse()
@@ -218,6 +214,10 @@ fn request_maker<C: Config, I: Serialize>(
         .parse()
         .map_err(|e| OpenAIError::InvalidArgument(format!("invalid path {e}")))?;
     replace_headers(req.headers_mut(), config.headers());
+    req.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static(APPLICATION_JSON.as_ref()),
+    );
     Ok(req)
 }
 

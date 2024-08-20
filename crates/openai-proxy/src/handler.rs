@@ -10,15 +10,27 @@ use axum_extra::{
     TypedHeader,
 };
 use hyper::StatusCode;
-use openai::{chat::CreateChatCompletionRequest, error::ApiError, types::CompletionUsage};
-use tokio::sync::oneshot;
+use openai::{chat::CreateChatCompletionRequest, error::ApiError};
 
-use crate::{openai_chat::chat_complete, AppState};
+use crate::{
+    openai_chat::{chat_complete, count_prompt},
+    AppState,
+};
 
-pub type UserID = u64;
 const INSUFFICIENT_BALANCE_MSG: &str =
     "You exceeded your current quota, please check your plan and billing details.";
-static INSUFFICIENT_BALANCE_ERR: LazyLock<String> = LazyLock::new(|| {
+const INVALID_API_MSG: &str = "Incorrect API key provided";
+const RATE_LIMIT_MSG: &str = "Rate limit reached for requests";
+static INVALID_MODEL_NAME: LazyLock<String> = LazyLock::new(|| {
+    serde_json::to_string(&ApiError {
+        message: "The model does not exist or you do not have access to it.".to_string(),
+        r#type: Some("invalid_request_error".to_string()),
+        param: None,
+        code: Some("model_not_found".to_string()),
+    })
+    .unwrap()
+});
+static INSUFFICIENT_QUOTA: LazyLock<String> = LazyLock::new(|| {
     serde_json::to_string(&ApiError {
         message: INSUFFICIENT_BALANCE_MSG.to_string(),
         r#type: Some("insufficient_quota".to_string()),
@@ -27,27 +39,33 @@ static INSUFFICIENT_BALANCE_ERR: LazyLock<String> = LazyLock::new(|| {
     })
     .unwrap()
 });
+static INVALID_API_KEY_ERR: LazyLock<String> = LazyLock::new(|| {
+    serde_json::to_string(&ApiError {
+        message: INVALID_API_MSG.to_string(),
+        r#type: Some("invalid_request_error".to_string()),
+        param: None,
+        code: Some("invalid_api_key".to_string()),
+    })
+    .unwrap()
+});
+static RATE_LIMIT_ERR: LazyLock<String> = LazyLock::new(|| {
+    serde_json::to_string(&ApiError {
+        message: RATE_LIMIT_MSG.to_string(),
+        r#type: Some("rate_limit_error".to_string()),
+        param: None,
+        code: Some("rate_limit_exceeded".to_string()),
+    })
+    .unwrap()
+});
 
-#[allow(dead_code)]
-pub enum CheckCredit {
-    Ok(UserID),
-    InvalidToken,
+pub type ChatID = u64;
+
+pub enum CheckQuota {
+    Ok(ChatID),
+    InvalidApiKey,
+    RateLimit,
     InsufficentBalance,
-}
-
-async fn fast_check_permission(_bearer: &str) -> bool {
-    false
-}
-
-async fn check_credit(_model: &str, _bearer: &str, _token_estimate: usize) -> CheckCredit {
-    CheckCredit::InvalidToken
-}
-
-fn deduct_credit(
-    _user_id: UserID,
-    _model: &str,
-    _usage: oneshot::Receiver<Result<CompletionUsage, ()>>,
-) {
+    InternalError,
 }
 
 pub async fn handle_chat_completion(
@@ -56,26 +74,40 @@ pub async fn handle_chat_completion(
     Json(request): Json<CreateChatCompletionRequest>,
 ) -> Response {
     let bearer = auth.token();
-    if !fast_check_permission(bearer).await {
+    if !app.check_api_key(bearer).await {
         return StatusCode::UNAUTHORIZED.into_response();
     }
 
     let model = request.model.clone();
-    let user_id = match check_credit(&model, bearer, 0).await {
-        CheckCredit::Ok(user_id) => user_id,
-        CheckCredit::InvalidToken => {
-            return StatusCode::UNAUTHORIZED.into_response();
-        }
-        CheckCredit::InsufficentBalance => {
-            // API returns 429 also when insufficient balance.
-            let rsp = (
-                StatusCode::TOO_MANY_REQUESTS,
-                INSUFFICIENT_BALANCE_ERR.as_str(),
-            );
+    let Ok(tokenizer) = tiktoken_rs::get_bpe_from_model(&model) else {
+        let rsp = (StatusCode::NOT_FOUND, INVALID_MODEL_NAME.as_str());
+        return rsp.into_response();
+    };
+    let prompt_token_estimate = count_prompt(&model, tokenizer, &request);
+    let chat_id = match app
+        .check_and_freeze_quota(&model, bearer, prompt_token_estimate)
+        .await
+    {
+        CheckQuota::Ok(chat_id) => chat_id,
+        CheckQuota::InvalidApiKey => {
+            let rsp = (StatusCode::UNAUTHORIZED, INVALID_API_KEY_ERR.as_str());
             return rsp.into_response();
         }
+        CheckQuota::RateLimit => {
+            let rsp = (StatusCode::TOO_MANY_REQUESTS, RATE_LIMIT_ERR.as_str());
+            return rsp.into_response();
+        }
+        CheckQuota::InsufficentBalance => {
+            let rsp = (StatusCode::TOO_MANY_REQUESTS, INSUFFICIENT_QUOTA.as_str());
+            return rsp.into_response();
+        }
+        CheckQuota::InternalError => {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
     };
-    let (result, usage) = chat_complete(&app.client, request).await;
-    deduct_credit(user_id, &model, usage);
+    log::info!("got new chat request ChatId={}", chat_id);
+    let (result, usage) = chat_complete(&app.openai_client, request).await;
+    app.unfreeze_and_deduct(bearer.to_string(), model, chat_id, usage)
+        .await;
     result.into_response()
 }

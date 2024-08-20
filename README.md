@@ -17,4 +17,7 @@
 
 ## Todo
 
-- [ ] openai reverse proxy implementation
+- [ ] authentication
+- [ ] payment
+- [ ] admin management
+- [ ] service monitoring (e.g. prometheus)

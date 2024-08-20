@@ -50,6 +50,7 @@ hyper-util = { version = "0.1", default-features = false, features = [
 ] }
 jsonwebtoken = "9.3"
 log = "0.4"
+mime = "0.3"
 pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }
 pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }
 pingora-core = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }

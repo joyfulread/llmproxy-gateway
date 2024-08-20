@@ -6,12 +6,15 @@ use openai::{
         ChatCompletionResponseStream, CreateChatCompletionRequest, CreateChatCompletionResponse,
     },
     error::OpenAIError,
-    types::{ChatCompletionStreamOptions, CompletionUsage},
+    types::{ChatCompletionRequestMessage, ChatCompletionStreamOptions, CompletionUsage},
 };
+use tiktoken_rs::CoreBPE;
 use tokio::sync::oneshot;
 
 pub struct ChatCompletionResult {
-    /// Err(()) is sent if api result is error, otherwise Ok(Usage).
+    /// Err(bool) is sent if api result is error, otherwise Ok(Usage).
+    /// The bool value indicates whether frozen credit should be force
+    /// deducted.
     /// It should be considered an error if nothing is received and sender
     /// is dropped.
     usage_cb: Option<oneshot::Sender<Result<CompletionUsage, ()>>>,
@@ -47,6 +50,7 @@ pub async fn chat_complete(
             .map(ChatCompletionResponse::NonStream)
     };
     let (usage_cb, usage) = oneshot::channel();
+    log::info!("upon chat_completion request");
     (
         ChatCompletionResult {
             usage_cb: Some(usage_cb),
@@ -83,20 +87,17 @@ impl IntoResponse for ChatCompletionResult {
         match rsp {
             ChatCompletionResponse::Stream(stream) => {
                 use tokio_stream::StreamExt as _;
-                let event_stream = stream.filter_map(move |r| match r {
+                let event_stream = stream.map(move |r| match r {
                     Ok((rsp, ev)) => {
                         if let Some(rsp) = rsp {
                             if let Some(usage) = rsp.usage {
                                 usage_cb.take().map(|s| s.send(Ok(usage)));
-                                // skip this response to user, since this is solely for `usage`.
-                                return None;
                             }
                         }
-                        // TODO: I think we don't have retry in event?
                         let event = Event::default().event(ev.event).id(ev.id).data(ev.data);
-                        Some(Ok(event))
+                        Ok(event)
                     }
-                    Err(e) => Some(Err(e)),
+                    Err(e) => Err(e),
                 });
                 Sse::new(event_stream).into_response()
             }
@@ -108,4 +109,81 @@ impl IntoResponse for ChatCompletionResult {
             }
         }
     }
+}
+
+// token count utilities.
+
+pub fn count_prompt(model: &str, tokenizer: CoreBPE, request: &CreateChatCompletionRequest) -> i32 {
+    let (tokens_per_message, tokens_per_name) = if model.starts_with("gpt-3.5") {
+        (
+            4,  // every message follows <im_start>{role/name}\n{content}<im_end>\n
+            -1, // if there's a name, the role is omitted
+        )
+    } else {
+        (3, 1)
+    };
+    request
+        .messages
+        .iter()
+        .map(|msg| count_token(tokens_per_message, tokens_per_name, &tokenizer, msg))
+        .sum::<i32>()
+}
+
+fn count_token(
+    tokens_per_message: i32,
+    tokens_per_name: i32,
+    tokenizer: &CoreBPE,
+    msg: &ChatCompletionRequestMessage,
+) -> i32 {
+    let mut num_tokens = 0i32;
+    match msg {
+        openai::types::ChatCompletionRequestMessage::System(msg) => {
+            num_tokens += tokenizer.encode_with_special_tokens("system").len() as i32;
+            num_tokens += tokenizer.encode_with_special_tokens(&msg.content).len() as i32;
+            if let Some(name) = &msg.name {
+                num_tokens += tokenizer.encode_with_special_tokens(name).len() as i32;
+                num_tokens += tokens_per_name;
+            }
+        }
+        openai::types::ChatCompletionRequestMessage::User(msg) => {
+            num_tokens += tokenizer.encode_with_special_tokens("user").len() as i32;
+            num_tokens += match &msg.content {
+                openai::types::ChatCompletionRequestUserMessageContent::Text(text) => {
+                    tokenizer.encode_with_special_tokens(text).len()
+                }
+                openai::types::ChatCompletionRequestUserMessageContent::Array(texts) => texts
+                    .iter()
+                    .map(|text| match text {
+                        openai::types::ChatCompletionRequestMessageContentPart::Text(text) => {
+                            tokenizer.encode_with_special_tokens(&text.text).len()
+                        }
+                        // TODO: handle image token counts
+                        openai::types::ChatCompletionRequestMessageContentPart::ImageUrl(_) => 0,
+                    })
+                    .sum::<usize>(),
+            } as i32;
+            if let Some(name) = &msg.name {
+                num_tokens += tokenizer.encode_with_special_tokens(name).len() as i32;
+                num_tokens += tokens_per_name;
+            }
+        }
+        openai::types::ChatCompletionRequestMessage::Assistant(msg) => {
+            num_tokens += tokenizer.encode_with_special_tokens("assistant").len() as i32;
+            num_tokens += tokenizer
+                .encode_with_special_tokens(
+                    msg.content.as_ref().map(String::as_str).unwrap_or_default(),
+                )
+                .len() as i32;
+            // TODO: handle these Tool and Function
+            if let Some(name) = &msg.name {
+                num_tokens += tokenizer.encode_with_special_tokens(name).len() as i32;
+                num_tokens += tokens_per_name;
+            }
+        }
+        // TODO: handle these Tool and Function
+        openai::types::ChatCompletionRequestMessage::Tool(_) => {}
+        openai::types::ChatCompletionRequestMessage::Function(_) => {}
+    }
+    num_tokens += tokens_per_message;
+    num_tokens
 }

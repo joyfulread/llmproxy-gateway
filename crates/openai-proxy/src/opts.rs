@@ -20,7 +20,7 @@ pub struct Config {
     // QUIC client tls auth.
     pub key: PathBuf,
     pub cert: PathBuf,
-    // proxy settings.
+    // openai proxy settings.
     pub proxy_server_addr: std::net::SocketAddr,
     pub proxy_server_name: Host,
     pub target_host: Host,
@@ -30,6 +30,9 @@ pub struct Config {
     #[serde(deserialize_with = "deserialize_uri_option")]
     pub openai_base: Option<Uri>,
     pub api_key: String,
+    // upstream
+    pub upstream_addr: SocketAddr,
+    // runtime.
     #[serde(default = "default_workers")]
     pub workers: usize,
 }
