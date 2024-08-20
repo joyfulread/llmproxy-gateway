@@ -123,12 +123,13 @@ async fn connect_quic_handshake(
     target_port: u16,
 ) -> Result<quinn::Connection, Error> {
     let conn = loop {
+        let log_connect_err = |e| {
+            log::error!("error making QUIC connection {e}");
+            Error::ConnectionError
+        };
         match endpoint
             .connect_with(quic_config.clone(), proxy_server_addr, proxy_server_name)
-            .map_err(|e| {
-                log::error!("error making QUIC connection {e}");
-                Error::ConnectionError
-            })?
+            .map_err(log_connect_err)?
             .await
         {
             Ok(conn) => break conn,

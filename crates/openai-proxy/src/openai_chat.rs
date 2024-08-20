@@ -170,9 +170,7 @@ fn count_token(
         openai::types::ChatCompletionRequestMessage::Assistant(msg) => {
             num_tokens += tokenizer.encode_with_special_tokens("assistant").len() as i32;
             num_tokens += tokenizer
-                .encode_with_special_tokens(
-                    msg.content.as_ref().map(String::as_str).unwrap_or_default(),
-                )
+                .encode_with_special_tokens(msg.content.as_deref().unwrap_or_default())
                 .len() as i32;
             // TODO: handle these Tool and Function
             if let Some(name) = &msg.name {
