@@ -21,6 +21,7 @@ cookie.workspace = true
 base64.workspace = true
 redis.workspace = true
 serde_yml.workspace = true
+mime.workspace = true
 
 [dev-dependencies]
 reqwest = { version = "0.12", default-features = false, features = [

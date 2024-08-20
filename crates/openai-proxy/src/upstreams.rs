@@ -1,0 +1,182 @@
+use std::{sync::LazyLock, time::Duration};
+
+use axum::{body::Body, http::HeaderValue};
+use http_body_util::BodyExt as _;
+use hyper::{
+    body::Buf as _,
+    header::{AUTHORIZATION, CONTENT_TYPE},
+    Method, Request, StatusCode, Uri, Version,
+};
+use mime::APPLICATION_JSON;
+use openai::types::CompletionUsage;
+use serde::Serialize;
+use tokio::{sync::oneshot, time::sleep};
+
+use crate::{
+    handler::{ChatID, CheckQuota},
+    AppState,
+};
+
+static CHECK_API_KEY_URI: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal/user/check_api_key"));
+static CHECK_AND_FREEZE_QUOTA_URI: LazyLock<Uri> =
+    // TODO: this has to be atomic. Over-time freeze quota should be deducted.
+    LazyLock::new(|| Uri::from_static("http://internal/user/check_and_freeze_quota"));
+static DEDUCT_AND_UNFREEZE_URI: LazyLock<Uri> =
+    // TODO: this has to be atomic, return 200 even if balance not enough
+    LazyLock::new(|| Uri::from_static("http://internal/user/deduct_and_unfreeze_quota"));
+
+impl AppState {
+    pub async fn check_api_key(&self, bearer: &str) -> bool {
+        let req = match Request::builder()
+            .version(Version::HTTP_2)
+            .method(Method::GET)
+            .uri(CHECK_API_KEY_URI.clone())
+            .header(AUTHORIZATION, format!("bearer {}", bearer))
+            .body(Body::empty())
+        {
+            Ok(req) => req,
+            Err(e) => {
+                log::warn!("error building request to check_api_key: {}", e);
+                return false;
+            }
+        };
+        self.h2c_client
+            .request(req)
+            .await
+            .is_ok_and(|rsp| rsp.status().is_success())
+    }
+
+    /// check credit and freeze credit
+    pub async fn check_and_freeze_quota(
+        &self,
+        model_id: &str,
+        bearer: &str,
+        input_token_estimate: i32,
+    ) -> CheckQuota {
+        #[derive(Serialize)]
+        struct CreditCheck<'a> {
+            model_id: &'a str,
+            input_token_estimate: i32,
+        }
+
+        let Ok(json_value) = serde_json::to_string(&CreditCheck {
+            model_id,
+            input_token_estimate,
+        }) else {
+            return CheckQuota::InternalError;
+        };
+
+        let req = match Request::builder()
+            .version(Version::HTTP_2)
+            .method(Method::POST)
+            .uri(CHECK_AND_FREEZE_QUOTA_URI.clone())
+            .header(AUTHORIZATION, format!("bearer {}", bearer))
+            .header(
+                CONTENT_TYPE,
+                HeaderValue::from_static(APPLICATION_JSON.as_ref()),
+            )
+            .body(json_value.into())
+        {
+            Ok(req) => req,
+            Err(e) => {
+                log::warn!("error building request to check_and_freeze_quota: {}", e);
+                return CheckQuota::InternalError;
+            }
+        };
+        let Ok(rsp) = self.h2c_client.request(req).await else {
+            log::error!("error calling check_and_freeze_quota");
+            return CheckQuota::InternalError;
+        };
+        match rsp.status() {
+            StatusCode::OK => {
+                let Ok(rsp) = rsp.into_body().collect().await else {
+                    return CheckQuota::InternalError;
+                };
+                let mut rsp = rsp.aggregate();
+                if rsp.remaining() != 8 {
+                    return CheckQuota::InternalError;
+                }
+                CheckQuota::Ok(rsp.get_u64())
+            }
+            StatusCode::UNAUTHORIZED => CheckQuota::InvalidApiKey,
+            StatusCode::TOO_MANY_REQUESTS => {
+                let Ok(rsp) = rsp.into_body().collect().await else {
+                    return CheckQuota::InternalError;
+                };
+                if rsp.to_bytes().starts_with(b"insufficient_quota") {
+                    CheckQuota::InsufficentBalance
+                } else {
+                    CheckQuota::RateLimit
+                }
+            }
+            _ => CheckQuota::InternalError,
+        }
+    }
+
+    // returns true on success
+    pub async fn unfreeze_and_deduct(
+        &self,
+        bearer: String,
+        model_id: String,
+        chat_id: ChatID,
+        usage: oneshot::Receiver<Result<CompletionUsage, ()>>,
+    ) {
+        #[derive(Serialize)]
+        struct DeductQuota<'a> {
+            model_id: &'a str,
+            chat_id: ChatID,
+            usage: &'a Option<CompletionUsage>,
+        }
+        let h2_client = self.h2c_client.clone();
+        tokio::spawn(async move {
+            let usage = match usage.await {
+                Ok(Ok(usage)) => Some(usage),
+                Ok(Err(_)) => {
+                    log::warn!("error from openai before getting usage");
+                    None
+                }
+                Err(_) => {
+                    log::warn!("connection finished before getting usage");
+                    None
+                }
+            };
+            log::info!("usage for chat id {}: {:?}", chat_id, usage);
+            loop {
+                let Ok(json_value) = serde_json::to_string(&DeductQuota {
+                    model_id: &model_id,
+                    chat_id,
+                    usage: &usage,
+                }) else {
+                    log::error!("`DeductQuota` json serialization error");
+                    return false;
+                };
+                let req = match Request::builder()
+                    .version(Version::HTTP_2)
+                    .method(Method::POST)
+                    .uri(DEDUCT_AND_UNFREEZE_URI.clone())
+                    .header(AUTHORIZATION, format!("bearer {}", bearer))
+                    .header(
+                        CONTENT_TYPE,
+                        HeaderValue::from_static(APPLICATION_JSON.as_ref()),
+                    )
+                    .body(json_value.into())
+                {
+                    Ok(req) => req,
+                    Err(e) => {
+                        log::warn!("error building request to deduct_and_unfreeze_quota: {}", e);
+                        return false;
+                    }
+                };
+                if let Ok(rsp) = h2_client.request(req).await {
+                    if rsp.status().is_success() {
+                        return true;
+                    }
+                } else {
+                    log::error!("error calling check_and_freeze_quota");
+                    sleep(Duration::from_secs(1)).await;
+                };
+            }
+        });
+    }
+}

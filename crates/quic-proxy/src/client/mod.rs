@@ -13,7 +13,7 @@ use quinn::rustls;
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    time::timeout,
+    time::{sleep, timeout},
 };
 
 const ALPN_H2: &[u8] = b"h2";
@@ -23,10 +23,15 @@ pub type ProxyClient<B> = Client<ProxyConnector, B>;
 
 #[derive(Clone)]
 pub struct ProxyClientConfig {
+    /// Ip address of proxy server.
     pub proxy_server_addr: SocketAddr,
-    pub proxy_server_name: String,
+    /// Proxy server SNI.
+    pub proxy_server_name: Host,
+    /// Target host SNI (proxy server does DNS lookup).
     pub target_host: Host,
+    /// The port of of target host (for DNS lookup).
     pub target_port: u16,
+    /// Some timeout configurations.
     pub connection_config: ConnectionConfig,
 }
 
@@ -36,6 +41,7 @@ pub struct ConnectionConfig {
     pub quic_connect_timeout: Duration,
     /// timeout for remote tcp connection
     pub tcp_connect_timeout: Duration,
+    /// h2 config
     pub h2_config: H2Config,
 }
 
@@ -96,7 +102,9 @@ where
     };
     let client = hyper_util::client::legacy::Client::builder(TokioExecutor::new())
         .timer(TokioTimer::new())
-        .http2_keep_alive_timeout(conn_config.h2_config.h2_keep_alive_timeout)
+        .http2_keep_alive_while_idle(true)
+        .http2_keep_alive_interval(DEFAULT_H2_KEEP_ALIVE_INTERVAL)
+        .http2_keep_alive_timeout(DEFAULT_H2_KEEP_ALIVE_TIMEOUT)
         .build(ProxyConnector {
             timeout: conn_config.tcp_connect_timeout,
             inner: connection,
@@ -110,18 +118,34 @@ async fn connect_quic_handshake(
     endpoint: &quinn::Endpoint,
     quic_config: quinn::ClientConfig,
     proxy_server_addr: SocketAddr,
-    proxy_server_name: &str,
+    proxy_server_name: &Host,
     target_host: &Host,
     target_port: u16,
 ) -> Result<quinn::Connection, Error> {
-    let conn = endpoint
-        .connect_with(quic_config, proxy_server_addr, proxy_server_name)
-        .map_err(|e| {
-            log::error!("error creating QUIC endpoint {e}");
+    let conn = loop {
+        let log_connect_err = |e| {
+            log::error!("error making QUIC connection {e}");
             Error::ConnectionError
-        })?
-        .await
-        .map_err(|e| Error::IoError(e.into()))?;
+        };
+        match endpoint
+            .connect_with(quic_config.clone(), proxy_server_addr, proxy_server_name)
+            .map_err(log_connect_err)?
+            .await
+        {
+            Ok(conn) => {
+                log::warn!("successfully connect to {}", proxy_server_addr);
+                break conn;
+            }
+            Err(e) => {
+                log::warn!(
+                    "failed to connect to {}, retrying: {}",
+                    proxy_server_addr,
+                    e
+                );
+                sleep(Duration::from_secs(1)).await;
+            }
+        }
+    };
     let (s, r) = conn.open_bi().await.map_err(|e| Error::IoError(e.into()))?;
     let mut quic_stream = QuicStream { s, r };
     if target_host.len() > HOST_NAME_MAX {

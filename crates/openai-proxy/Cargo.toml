@@ -1,0 +1,27 @@
+[package]
+name = "openai-proxy"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+axum.workspace = true
+env_logger.workspace = true
+quic-proxy.workspace = true
+openai.workspace = true
+hyper.workspace = true
+http-body-util.workspace = true
+log.workspace = true
+tokio-stream.workspace = true
+tokio.workspace = true
+net-parse.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+serde_yml.workspace = true
+h2c-server.workspace = true
+h2c-client.workspace = true
+mime.workspace = true
+axum-extra = { version = "0.9.3", default-features = false, features = [
+    "typed-header",
+] }
+tiktoken-rs = "0.5.9"

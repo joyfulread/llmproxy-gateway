@@ -8,6 +8,8 @@ members = [
     "crates/net-parse",
     "crates/h2c-client",
     "crates/quic-proxy",
+    "crates/openai-proxy",
+    "crates/openai",
 ]
 resolver = "2"
 
@@ -17,6 +19,8 @@ h2c-server = { path = "crates/h2c-server" }
 h2c-client = { path = "crates/h2c-client" }
 llmproxy-gateway = { path = "crates/llmproxy-gateway" }
 net-parse = { path = "crates/net-parse" }
+openai = { path = "crates/openai" }
+quic-proxy = { path = "crates/quic-proxy" }
 
 axum = { version = "0.7", default-features = false, features = [
     "tokio",
@@ -27,7 +31,10 @@ base64 = "0.22"
 clap = { version = "4.5", features = ["derive"] }
 cookie = "0.18"
 env_logger = "0.11.5"
+eventsource-stream = "0.2.3"
+futures = { version = "0.3", default-features = false }
 http = "1.1"
+http-body-util = "0.1.2"
 hyper = { version = "1", default-features = false, features = [
     "http1",
     "http2",
@@ -43,6 +50,7 @@ hyper-util = { version = "0.1", default-features = false, features = [
 ] }
 jsonwebtoken = "9.3"
 log = "0.4"
+mime = "0.3"
 pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }
 pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }
 pingora-core = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }
@@ -56,3 +64,4 @@ serde_json = "1.0"
 serde_yml = "0.0.11"
 tower = { version = "0.4", default-features = false }
 tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", default-features = false }

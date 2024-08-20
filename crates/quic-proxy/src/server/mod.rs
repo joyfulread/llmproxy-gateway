@@ -78,6 +78,7 @@ async fn proxy_server_loop(
                         return;
                     }
                 };
+            log::info!("new connection to {}", addr);
             loop {
                 let (s, r) = tokio::select! {
                     biased;
@@ -130,6 +131,8 @@ async fn proxy_to_addr(
             return;
         }
     };
+
+    log::info!("start proxying new tcp stream");
 
     if let Err(e) = tokio::io::copy_bidirectional(&mut tcp_stream, &mut quic_connection).await {
         log::info!("bidirectional copy closed: {e}");

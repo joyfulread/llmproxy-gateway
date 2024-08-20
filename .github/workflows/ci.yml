@@ -74,3 +74,6 @@ jobs:
           path: |
             target/release/llmproxy-gateway
             target/release/auth-server
+            target/release/quic-proxy-server
+            target/release/openai-proxy
+            target/release/mock-server

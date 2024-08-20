@@ -10,7 +10,7 @@ pub struct ClientAuthConfig {
     pub cert: PathBuf,
 }
 
-/// Best save this for reuse.
+/// Best save this for reuse (Blocking).
 pub fn quinn_client_config(config: ClientAuthConfig) -> io::Result<quinn::ClientConfig> {
     let key = fs::read(config.key)?;
     let key = rustls_pemfile::private_key(&mut &*key)?

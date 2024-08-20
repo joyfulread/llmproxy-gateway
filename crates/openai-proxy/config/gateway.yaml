@@ -1,0 +1,23 @@
+version: 1
+
+hosts:
+  api.example.com:
+    jwt_public_key: "keys/eddsa_mock_public.pem"
+    endpoints:
+      - path: "/chat/completions"
+        backend: "api_backend"
+        methods_allowed: ["POST"]
+        ip_rate_limit_per_sec: null
+        body_size_limit: 2097152
+        auth: null
+
+backends:
+  api_backend:
+    up_streams:
+      - addr: "unix:/tmp/openai-node-1.sock"
+
+listen:
+  addr: "127.0.0.1:8443"
+  enable_h2: true
+  cert_path: "./certs/example.com.crt"
+  key_path: "./certs/example.com.key"
