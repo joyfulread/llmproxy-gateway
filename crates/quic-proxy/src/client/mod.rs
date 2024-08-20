@@ -132,7 +132,10 @@ async fn connect_quic_handshake(
             .map_err(log_connect_err)?
             .await
         {
-            Ok(conn) => break conn,
+            Ok(conn) => {
+                log::warn!("successfully connect to {}", proxy_server_addr);
+                break conn;
+            }
             Err(e) => {
                 log::warn!(
                     "failed to connect to {}, retrying: {}",
