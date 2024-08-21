@@ -17,7 +17,8 @@
 
 ## Todo
 
-- [ ] authentication
+- [ ] email verification rate limit
+- [ ] sign up
 - [ ] payment
 - [ ] admin management
 - [ ] service monitoring (e.g. prometheus)

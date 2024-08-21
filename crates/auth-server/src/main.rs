@@ -1,5 +1,4 @@
 pub mod app;
-pub mod keystore;
 pub mod opts;
 pub mod tokens;
 pub mod upstream;

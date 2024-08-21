@@ -1,4 +1,4 @@
-use auth::{RefreshToken, SigninChallengeToken};
+use auth::{RandBytes, RefreshToken, SigninChallengeToken};
 use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::response::Response;
@@ -12,12 +12,12 @@ use axum::{
 use base64::{prelude::BASE64_STANDARD, Engine as _};
 use h2c_client::H2cClient;
 use hyper::Uri;
+use keystore::KeyStore;
 use rand::rngs::StdRng;
 use std::sync::{Arc, Mutex};
 
 use crate::CONF;
 use crate::{
-    keystore::KeyStore,
     tokens::{
         new_access_token, new_refresh_token, set_cookie_refresh_token, DELETE_COOKIE_REFRESH_TOKEN,
     },
@@ -33,8 +33,6 @@ pub struct AuthApp {
     pub client: H2cClient<Body>,
     pub rng: Arc<Mutex<StdRng>>,
 }
-
-pub type JTIBytes = [u8; 16];
 
 impl AuthApp {
     fn new_access_token(&self, sub: u64) -> Option<String> {
@@ -56,7 +54,9 @@ impl AuthApp {
         match gen_result {
             Ok((token, jti_bytes)) => {
                 // write new token to key store
-                self.key_store.insert_jti(&jti_bytes).await;
+                self.key_store
+                    .insert_ex(&jti_bytes, CONF.refresh_token_valid_for_secs)
+                    .await;
                 Some(token)
             }
             Err(e) => {
@@ -122,11 +122,11 @@ pub async fn signout(State(app): State<AuthApp>, req: Request) -> impl IntoRespo
         return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    let Ok(jti_bytes) = jti_bytes.try_into() else {
+    let Ok(jti_bytes): Result<RandBytes, _> = jti_bytes.try_into() else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    if app.key_store.remove_jti(&jti_bytes).await {
+    if app.key_store.remove(&jti_bytes).await {
         let Ok(response) = Response::builder()
             .status(StatusCode::NO_CONTENT)
             .header(SET_COOKIE, DELETE_COOKIE_REFRESH_TOKEN.as_str())
@@ -155,11 +155,11 @@ pub async fn refresh(State(app): State<AuthApp>, req: Request) -> impl IntoRespo
         return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    let Ok(jti_bytes) = jti_bytes.try_into() else {
+    let Ok(jti_bytes): Result<RandBytes, _> = jti_bytes.try_into() else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    if let Some(true) = app.key_store.contains_jti(&jti_bytes).await {
+    if let Some(true) = app.key_store.contains(&jti_bytes).await {
         app.new_access_token(refresh_token.sub).map_or_else(
             || StatusCode::INTERNAL_SERVER_ERROR.into_response(),
             |token| (StatusCode::OK, token).into_response(),

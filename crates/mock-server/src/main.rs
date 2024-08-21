@@ -1,4 +1,4 @@
-use auth::SigninChallengeToken;
+use auth::{RandBytes, SigninChallengeToken};
 use axum::{
     extract::{RawQuery, Request, State},
     http::{
@@ -32,7 +32,7 @@ struct AppState {
     user_count: AtomicU64,
     mock_accounts: Mutex<HashMap<String, (String, u64)>>,
     passwords: Mutex<HashMap<u64, String>>,
-    mock_login_vaults: Mutex<HashMap<auth::RandBytes, u64>>,
+    mock_login_vaults: Mutex<HashMap<RandBytes, u64>>,
     rng: Mutex<StdRng>,
 }
 
@@ -353,7 +353,7 @@ async fn credentials(
     let Ok(code_bytes) = BASE64_STANDARD.decode(&challenge.ext.code) else {
         return StatusCode::UNAUTHORIZED;
     };
-    let Ok(code_bytes): Result<auth::RandBytes, _> = code_bytes.try_into() else {
+    let Ok(code_bytes): Result<RandBytes, _> = code_bytes.try_into() else {
         return StatusCode::UNAUTHORIZED;
     };
     let Some(user_id) = state.mock_login_vaults.lock().unwrap().remove(&code_bytes) else {
