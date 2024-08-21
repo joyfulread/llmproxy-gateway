@@ -412,9 +412,9 @@ pub struct RateLimiter {
 }
 
 impl RateLimiter {
-    pub fn new(limit: isize) -> Self {
+    pub fn new(limit: isize, duration: u64) -> Self {
         Self {
-            rate: Rate::new(Duration::from_secs(1)),
+            rate: Rate::new(Duration::from_secs(duration)),
             limit,
         }
     }

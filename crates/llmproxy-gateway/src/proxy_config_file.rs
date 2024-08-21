@@ -165,12 +165,12 @@ pub struct EndpointConfig {
     /// Note that this sums up all methods allowed.
     /// Default: 5.
     #[serde(default = "default_rate_limit")]
-    pub ip_rate_limit_per_sec: Option<isize>,
+    pub ip_rate_limit: Option<RateLimitConfig>,
     /// Rate limit for the endpoint in requests per second by user id.
     /// Note that this sums up all methods allowed.
     /// Default: 5.
     #[serde(default = "default_rate_limit")]
-    pub user_id_rate_limit_per_sec: Option<isize>,
+    pub user_id_rate_limit: Option<RateLimitConfig>,
     /// Whether the endpoint is public and does not require authentication.
     /// Default: Some(AuthMethod::AuthHeader).
     #[serde(default = "default_auth")]
@@ -185,6 +185,14 @@ pub struct EndpointConfig {
     /// Default: 1KB.
     #[serde(default = "default_body_size_limit")]
     pub body_size_limit: Option<usize>,
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RateLimitConfig {
+    pub limit: isize,
+    #[serde(default = "default_rate_limit_duration")]
+    pub duration: u64,
 }
 
 #[derive(Deserialize, Hash, PartialEq, Eq, Debug)]

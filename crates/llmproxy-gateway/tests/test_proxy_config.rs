@@ -37,8 +37,10 @@ hosts:
         methods_allowed:
           - "GET"
           - "POST"
-        ip_rate_limit_per_sec: 10
-        user_id_rate_limit_per_sec: 15
+        ip_rate_limit:
+          limit: 10
+        user_id_rate_limit:
+          limit: 15
         is_public: true
 "#;
     let result = load_invalid_config("malformed_yaml_temp.yaml", yaml);
@@ -57,7 +59,8 @@ hosts:
       - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
-        ip_rate_limit_per_sec: 0
+        ip_rate_limit:
+          limit: 0
 backends:
   example_backend:
     up_streams:
@@ -83,7 +86,8 @@ hosts:
       - path: "/"
         backend: "example_backend"
         methods_allowed: ["GET"]
-        user_id_rate_limit_per_sec: 0
+        user_id_rate_limit:
+          limit: 0
 backends:
   example_backend:
     up_streams:
@@ -711,7 +715,8 @@ hosts:
       - path: "/"
         jwt_public_key: "../../keys/eddsa_mock_public.pem"
         backend: "example_backend1"
-        ip_rate_limit_per_sec: 100
+        ip_rate_limit:
+          limit: 100
         methods_allowed: ["GET"]
 backends:
   example_backend1:
