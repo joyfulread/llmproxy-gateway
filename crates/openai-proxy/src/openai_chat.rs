@@ -9,7 +9,8 @@ use openai::{
     types::{ChatCompletionRequestMessage, ChatCompletionStreamOptions, CompletionUsage},
 };
 use tiktoken_rs::CoreBPE;
-use tokio::sync::oneshot;
+use tokio::sync::{mpsc::unbounded_channel, oneshot};
+use tokio_stream::{wrappers::UnboundedReceiverStream, StreamExt};
 
 pub struct ChatCompletionResult {
     /// Err(bool) is sent if api result is error, otherwise Ok(Usage).
@@ -85,19 +86,7 @@ impl IntoResponse for ChatCompletionResult {
         };
         match rsp {
             ChatCompletionResponse::Stream(stream) => {
-                use tokio_stream::StreamExt as _;
-                let event_stream = stream.map(move |r| match r {
-                    Ok((rsp, ev)) => {
-                        if let Some(rsp) = rsp {
-                            if let Some(usage) = rsp.usage {
-                                usage_cb.take().map(|s| s.send(Ok(usage)));
-                            }
-                        }
-                        let event = Event::default().event(ev.event).id(ev.id).data(ev.data);
-                        Ok(event)
-                    }
-                    Err(e) => Err(e),
-                });
+                let event_stream = process_response_stream(stream, usage_cb);
                 Sse::new(event_stream).into_response()
             }
             ChatCompletionResponse::NonStream((rsp, bytes)) => {
@@ -108,6 +97,32 @@ impl IntoResponse for ChatCompletionResult {
             }
         }
     }
+}
+
+fn process_response_stream(
+    mut chat_stream: ChatCompletionResponseStream,
+    mut usage_cb: Option<oneshot::Sender<Result<CompletionUsage, ()>>>,
+) -> UnboundedReceiverStream<Result<Event, OpenAIError>> {
+    let (s, r) = unbounded_channel();
+    tokio::spawn(async move {
+        while let Some(result) = chat_stream.next().await {
+            match result {
+                Ok((rsp, ev)) => {
+                    if let Some(rsp) = rsp {
+                        if let Some(usage) = rsp.usage {
+                            usage_cb.take().map(|s| s.send(Ok(usage)));
+                        }
+                    }
+                    let event = Event::default().event(ev.event).id(ev.id).data(ev.data);
+                    let _ = s.send(Ok(event));
+                }
+                Err(e) => {
+                    let _ = s.send(Err(e));
+                }
+            }
+        }
+    });
+    UnboundedReceiverStream::new(r)
 }
 
 // token count utilities.
