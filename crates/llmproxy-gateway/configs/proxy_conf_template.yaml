@@ -54,7 +54,7 @@ hosts:
         # Default body size limit in bytes.
         # Set to 0 to require empty body.
         # Set to null to disable limit.
-        # Default: 1KB.
+        # Default: 512 bytes.
         body_size_limit: 512
 
       # Endpoint configuration for a specific path "/api"

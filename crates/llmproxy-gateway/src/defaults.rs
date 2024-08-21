@@ -37,9 +37,9 @@ pub fn default_rate_limit() -> Option<isize> {
     DEFAULT_RATE_LIMIT
 }
 
-/// Default endpoint body size limit: 1KB.
+/// Default endpoint body size limit: 512 bytes.
 pub fn default_body_size_limit() -> Option<usize> {
-    Some(1024)
+    Some(512)
 }
 
 /// Default authentication method.
