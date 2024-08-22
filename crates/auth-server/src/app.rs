@@ -12,7 +12,7 @@ use axum::{
 use base64::{prelude::BASE64_STANDARD, Engine as _};
 use h2c_client::H2cClient;
 use hyper::Uri;
-use keystore::KeyStore;
+use keystore::{make_key, KeyStore};
 use rand::rngs::StdRng;
 use std::sync::{Arc, Mutex};
 
@@ -33,6 +33,8 @@ pub struct AuthApp {
     pub client: H2cClient<Body>,
     pub rng: Arc<Mutex<StdRng>>,
 }
+
+const REFRESH_PREFIX: &[u8] = b"refresh:";
 
 impl AuthApp {
     fn new_access_token(&self, sub: u64) -> Option<String> {
@@ -55,7 +57,10 @@ impl AuthApp {
             Ok((token, jti_bytes)) => {
                 // write new token to key store
                 self.key_store
-                    .insert_ex(&jti_bytes, CONF.refresh_token_valid_for_secs)
+                    .set_ex(
+                        make_key(REFRESH_PREFIX, &jti_bytes),
+                        CONF.refresh_token_valid_for_secs,
+                    )
                     .await;
                 Some(token)
             }
@@ -126,7 +131,11 @@ pub async fn signout(State(app): State<AuthApp>, req: Request) -> impl IntoRespo
         return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    if app.key_store.remove(&jti_bytes).await {
+    if app
+        .key_store
+        .del(make_key(REFRESH_PREFIX, &jti_bytes))
+        .await
+    {
         let Ok(response) = Response::builder()
             .status(StatusCode::NO_CONTENT)
             .header(SET_COOKIE, DELETE_COOKIE_REFRESH_TOKEN.as_str())
@@ -159,7 +168,11 @@ pub async fn refresh(State(app): State<AuthApp>, req: Request) -> impl IntoRespo
         return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    if let Some(true) = app.key_store.contains(&jti_bytes).await {
+    if let Some(true) = app
+        .key_store
+        .contains(make_key(REFRESH_PREFIX, &jti_bytes))
+        .await
+    {
         app.new_access_token(refresh_token.sub).map_or_else(
             || StatusCode::INTERNAL_SERVER_ERROR.into_response(),
             |token| (StatusCode::OK, token).into_response(),

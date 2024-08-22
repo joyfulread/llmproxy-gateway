@@ -24,4 +24,3 @@ mime.workspace = true
 http-body-util.workspace = true
 serde_json.workspace = true
 email-service.workspace = true
-regex = "1.10"

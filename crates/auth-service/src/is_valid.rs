@@ -1,15 +1,5 @@
-use regex::Regex;
 use serde::Deserialize;
 use std::fmt::Display;
-use std::sync::LazyLock;
-
-static EMAIL_REGEX: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$").unwrap());
-
-pub fn is_valid_email(email: &str) -> bool {
-    // Check if the email matches the regex
-    EMAIL_REGEX.is_match(email)
-}
 
 #[derive(Deserialize)]
 pub struct PasswordConfig {

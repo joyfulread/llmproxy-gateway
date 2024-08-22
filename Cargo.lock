@@ -271,7 +271,6 @@ dependencies = [
  "mime",
  "net-parse",
  "rand",
- "regex",
  "serde",
  "serde_json",
  "serde_yml",

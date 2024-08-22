@@ -80,9 +80,9 @@ fn main() -> std::io::Result<()> {
         };
 
         let app = axum::Router::new()
-            .route("/refresh", post(app::refresh).delete(app::signout))
+            .route("/refresh", post(app::refresh))
+            .route("/signout", post(app::signout))
             .route("/signin", get(app::signin))
-            .route("/signup", get(app::signin)) // for different rate limiting count
             .layer(axum::middleware::from_fn(requires_empty_body))
             .with_state(app_state);
 

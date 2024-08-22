@@ -27,18 +27,6 @@ hosts:
         auth:
           type: "query"
           name: "code"
-      - path: "/signup"
-        backend: "auth_backend"
-        methods_allowed: ["GET"]
-        jwt_public_key: "keys/eddsa_mock-auth_public.pem"
-        ip_rate_limit:
-          limit: 1
-        user_id_rate_limit:
-          limit: 1
-        body_size_limit: 0
-        auth:
-          type: "query"
-          name: "code"
   www.example.com:
     jwt_public_key: "keys/eddsa_mock_public.pem"
     endpoints:

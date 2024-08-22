@@ -27,7 +27,7 @@ mod test_send_mail {
             .build()
             .unwrap();
         let client: H2cClient<Body> = client_h2c(
-            "unix:/tmp/mail-service.sock".try_into().unwrap(),
+            "unix:/tmp/email-service.sock".try_into().unwrap(),
             Default::default(),
         )
         .unwrap();

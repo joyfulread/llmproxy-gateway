@@ -69,6 +69,9 @@ fn main() -> std::io::Result<()> {
     let app = axum::Router::new()
         .route("/signup", post(signup))
         .route("/signin", post(signin))
+        .route("/db/email", post(db_email))
+        .route("/db/signup", post(db_signup))
+        .route("/db/signin", post(db_signin))
         .route("/credentials", post(credentials))
         .route("/query", get(query))
         .route("/drain", post(drain))
@@ -206,8 +209,6 @@ async fn wildcard_others(req: Request) -> impl IntoResponse {
 
 static AUTH_SIGNIN: LazyLock<url::Url> =
     LazyLock::new(|| url::Url::try_from("https://auth.example.com:8443/signin").unwrap());
-static AUTH_SIGNUP: LazyLock<url::Url> =
-    LazyLock::new(|| url::Url::try_from("https://auth.example.com:8443/signup").unwrap());
 static SIGNIN_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
     LazyLock::new(|| auth::load_encoding_key("./keys/eddsa_mock-auth_private.pem").unwrap());
 const SIGNIN_CHALLENGE_VALID_FOR: u64 = 10;
@@ -291,6 +292,66 @@ fn redirect_to_auth(user_id: u64, state: Arc<AppState>, url: &url::Url) -> Respo
     (StatusCode::FOUND, [(LOCATION, url.as_str())]).into_response()
 }
 
+async fn db_signup(
+    State(state): State<Arc<AppState>>,
+    Json(account): Json<AccountBodyOwned>,
+) -> impl IntoResponse {
+    let (password, user_id) = match state.mock_accounts.lock().unwrap().entry(account.email) {
+        std::collections::hash_map::Entry::Occupied(_) => {
+            return (StatusCode::UNPROCESSABLE_ENTITY, "account exists").into_response();
+        }
+        std::collections::hash_map::Entry::Vacant(slot) => {
+            // create account if not exist.
+            let user_id = state
+                .user_count
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            slot.insert((account.password.clone(), user_id));
+            (account.password, user_id)
+        }
+    };
+
+    // write to passwords vault
+    state
+        .passwords
+        .lock()
+        .unwrap()
+        .insert(user_id, password.clone());
+
+    (StatusCode::OK, user_id.to_be_bytes()).into_response()
+}
+
+async fn db_signin(
+    State(state): State<Arc<AppState>>,
+    Json(account): Json<AccountBodyOwned>,
+) -> impl IntoResponse {
+    let user_id = match state.mock_accounts.lock().unwrap().entry(account.email) {
+        std::collections::hash_map::Entry::Occupied(info) => info.get().1,
+        std::collections::hash_map::Entry::Vacant(_) => {
+            return StatusCode::UNAUTHORIZED.into_response();
+        }
+    };
+
+    if state
+        .passwords
+        .lock()
+        .unwrap()
+        .get(&user_id)
+        .is_some_and(|pswd| pswd == &account.password)
+    {
+        (StatusCode::OK, user_id.to_be_bytes()).into_response()
+    } else {
+        StatusCode::UNAUTHORIZED.into_response()
+    }
+}
+
+async fn db_email(State(state): State<Arc<AppState>>, email: String) -> impl IntoResponse {
+    if state.mock_accounts.lock().unwrap().contains_key(&email) {
+        StatusCode::OK.into_response()
+    } else {
+        StatusCode::NOT_FOUND.into_response()
+    }
+}
+
 async fn signup(
     State(state): State<Arc<AppState>>,
     Json(account): Json<AccountBodyOwned>,
@@ -328,7 +389,7 @@ async fn signup(
         .unwrap()
         .insert(user_id, password.clone());
 
-    redirect_to_auth(user_id, state, &AUTH_SIGNUP)
+    redirect_to_auth(user_id, state, &AUTH_SIGNIN)
 }
 
 async fn signin(

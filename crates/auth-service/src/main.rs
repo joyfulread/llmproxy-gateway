@@ -11,6 +11,8 @@ use h2c_server::{run_server_h2c, ServerConfig};
 use keystore::KeyStore;
 use opts::{Config, Opts};
 use rand::{rngs::StdRng, SeedableRng as _};
+use signin::signin_email_password;
+use signup::{email_signup, email_signup_verify};
 use std::{
     io,
     sync::{Arc, LazyLock, Mutex},
@@ -28,6 +30,7 @@ static SIGNIN_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
 pub struct AppState {
     pub key_store: Arc<KeyStore>,
     pub db_client: Arc<H2cClient<Body>>,
+    pub email_client: Arc<H2cClient<Body>>,
     pub rng: Arc<Mutex<StdRng>>,
 }
 
@@ -51,14 +54,21 @@ fn main() -> io::Result<()> {
         let db_client = client_h2c(CONF.db_query_addr.clone(), ClientConfig::default())
             .expect("failed to create h2c client");
 
+        let email_client = client_h2c(CONF.email_service_addr.clone(), ClientConfig::default())
+            .expect("failed to create mailer");
+
         let app_state = AppState {
             key_store,
             db_client: Arc::new(db_client),
+            email_client: Arc::new(email_client),
             rng: Arc::new(Mutex::new(StdRng::from_entropy())),
         };
 
         let app = axum::Router::new()
-            .route("/credentials", post(credentials::credentials))
+            .route("/credentials", post(credentials::credentials)) // this is internal
+            .route("/signin/email", post(signin_email_password))
+            .route("/signup/email", post(email_signup))
+            .route("/signup/verify_email", post(email_signup_verify))
             .with_state(app_state);
 
         run_server_h2c(&app, &CONF.bind, ServerConfig::default()).await

@@ -138,10 +138,6 @@ def test_normal_flow(test_dat: Dict, ses: Session, thread_id: int):
         test_signup(email, ses)
         # test access
         test_access(email, ses)
-        # sign in
-        test_signin(email, ses)
-        # test access
-        test_access(email, ses)
         time.sleep(6)
         # access token timeout
         test_access_should_fail(email, ses, 401)
