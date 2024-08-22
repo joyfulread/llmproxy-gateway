@@ -86,13 +86,6 @@ impl ProxyHttp for GateWay {
             }
         }
 
-        if let Some(body_size_limit) = endpoint.body_size_limit {
-            ctx.body_size_limit = Some(body_size_limit);
-            if body_size_limit == 0 && !session.is_body_empty() {
-                return Self::reject(StatusCode::PAYLOAD_TOO_LARGE, session, ctx).await;
-            }
-        }
-
         // ip rate limiting
         if let Some(ip_rate_limiter) = &endpoint.ip_rate_limiter {
             let Some(client_addrs) = session.client_addr() else {

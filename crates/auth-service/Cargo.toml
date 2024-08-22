@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 axum.workspace = true
+axum-extra.workspace = true
 h2c-server.workspace = true
 h2c-client.workspace = true
 serde.workspace = true

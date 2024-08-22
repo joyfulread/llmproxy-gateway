@@ -258,6 +258,7 @@ version = "0.1.0"
 dependencies = [
  "auth",
  "axum",
+ "axum-extra",
  "base64 0.22.1",
  "clap",
  "email-service",
@@ -309,6 +310,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_path_to_error",
+ "serde_urlencoded",
  "sync_wrapper 1.0.1",
  "tokio",
  "tower",

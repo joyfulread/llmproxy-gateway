@@ -31,6 +31,10 @@ axum = { version = "0.7", default-features = false, features = [
     "tokio",
     "http2",
     "json",
+    "query",
+] }
+axum-extra = { version = "0.9", default-features = false, features = [
+    "typed-header",
 ] }
 base64 = "0.22"
 clap = { version = "4.5", features = ["derive"] }

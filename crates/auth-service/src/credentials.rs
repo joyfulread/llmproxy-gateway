@@ -14,17 +14,17 @@ use hyper::{
 };
 use keystore::make_key;
 use mime::APPLICATION_JSON;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use url::Url;
 
 use crate::{AppState, CONF, SIGNIN_PRIVATE_KEY};
 
 const SIGNIN_PREFIX: &[u8] = b"signin:";
 
-#[derive(Deserialize, Serialize)]
-pub struct AccountInfo {
-    pub email: String,
-    pub password: String,
+#[derive(Serialize)]
+pub struct AccountInfo<'a> {
+    pub email: &'a str,
+    pub password: &'a str,
 }
 
 /// internal API.
@@ -49,7 +49,7 @@ pub async fn credentials(
 /// auth server.
 pub async fn post_email_password_to_db(
     state: &AppState,
-    account: &AccountInfo,
+    account: &AccountInfo<'_>,
     db_uri: Uri,
     redirect_url: &Url,
 ) -> Response {
@@ -123,5 +123,5 @@ pub(crate) async fn redirect_to_auth(state: &AppState, user_id: u64, url: &url::
     // redirect to auth service for the user to finish signin.
     let mut url = url.clone();
     url.query_pairs_mut().append_pair("code", &token);
-    (StatusCode::FOUND, [(LOCATION, url.as_str())]).into_response()
+    (StatusCode::SEE_OTHER, [(LOCATION, url.as_str())]).into_response()
 }

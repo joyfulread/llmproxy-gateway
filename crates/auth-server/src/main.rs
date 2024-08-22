@@ -4,16 +4,10 @@ pub mod tokens;
 pub mod upstream;
 
 use app::AuthApp;
-use axum::{
-    extract::Request,
-    middleware::Next,
-    response::Response,
-    routing::{get, post},
-};
+use axum::routing::{get, post};
 use clap::Parser as _;
 use h2c_client::{client_h2c, ClientConfig};
 use h2c_server::{run_server_h2c, ServerConfig};
-use hyper::{body::Body, HeaderMap, StatusCode};
 use keystore::KeyStore;
 use opts::{Config, Opts};
 use rand::{rngs::StdRng, SeedableRng};
@@ -24,23 +18,6 @@ pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let conf_file = std::fs::read(opts.config_file).unwrap();
     serde_yml::from_slice(&conf_file).unwrap()
 });
-
-async fn requires_empty_body(
-    _header: HeaderMap,
-    request: Request,
-    next: Next,
-) -> Result<Response, StatusCode> {
-    if request
-        .body()
-        .size_hint()
-        .upper()
-        .is_some_and(|size| size == 0)
-    {
-        Ok(next.run(request).await)
-    } else {
-        Err(StatusCode::BAD_REQUEST)
-    }
-}
 
 fn main() -> std::io::Result<()> {
     env_logger::init();
@@ -83,7 +60,6 @@ fn main() -> std::io::Result<()> {
             .route("/refresh", post(app::refresh))
             .route("/signout", post(app::signout))
             .route("/signin", get(app::signin))
-            .layer(axum::middleware::from_fn(requires_empty_body))
             .with_state(app_state);
 
         run_server_h2c(&app, &CONF.bind, ServerConfig::default()).await

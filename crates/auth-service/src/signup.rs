@@ -6,10 +6,13 @@ use crate::{
     AppState, CONF,
 };
 use axum::{
-    extract::State,
+    extract::{Query, State},
     http::HeaderValue,
     response::{IntoResponse, Response},
-    Json,
+};
+use axum_extra::{
+    headers::{authorization::Basic, Authorization},
+    TypedHeader,
 };
 use email_service::{
     lettre::{message::Mailbox, Address},
@@ -54,15 +57,15 @@ fn signup_mail_body(code: &str) -> String {
 /// this should be protected be gateway rate limiter
 pub async fn email_signup(
     State(state): State<AppState>,
-    Json(account): Json<AccountInfo>,
+    TypedHeader(account): TypedHeader<Authorization<Basic>>,
 ) -> Response {
     // check password.
-    if let Err(e) = is_valid_pswd(&account.password, &CONF.password_config) {
+    if let Err(e) = is_valid_pswd(account.password(), &CONF.password_config) {
         return (StatusCode::UNPROCESSABLE_ENTITY, e.to_string()).into_response();
     }
 
     // check email
-    let Ok(to_mail) = Address::from_str(&account.email) else {
+    let Ok(to_mail) = Address::from_str(account.username()) else {
         return (StatusCode::UNPROCESSABLE_ENTITY, "invalid email address").into_response();
     };
 
@@ -71,7 +74,7 @@ pub async fn email_signup(
         .version(Version::HTTP_2)
         .method(Method::POST)
         .uri(CONF.db_query_email.clone())
-        .body(account.email.clone().into())
+        .body(account.username().to_string().into())
     else {
         log::error!("failed to build check email existence");
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -80,10 +83,12 @@ pub async fn email_signup(
         log::error!("failed to check email existence");
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    // we require return 404 if email not exists.
-    if rsp.status() != StatusCode::NOT_FOUND {
-        // account already exists
-        return (StatusCode::UNPROCESSABLE_ENTITY, "account already exists").into_response();
+    match rsp.status() {
+        StatusCode::OK => {
+            return (StatusCode::UNPROCESSABLE_ENTITY, "account already exists").into_response();
+        }
+        StatusCode::NOT_FOUND => {}
+        other_code => return other_code.into_response(),
     }
 
     // generate code
@@ -135,8 +140,8 @@ pub async fn email_signup(
     if !state
         .key_store
         .hset_ex(
-            make_key(SIGNUP_PREFIX, account.email.as_bytes()),
-            &[(PASSWORD, &account.password), (CODE, &code)],
+            make_key(SIGNUP_PREFIX, account.username().as_bytes()),
+            &[(PASSWORD, account.password()), (CODE, &code)],
             CONF.verification_code_valid_duration,
         )
         .await
@@ -149,26 +154,25 @@ pub async fn email_signup(
 }
 
 #[derive(Deserialize)]
-pub struct VerifyAccountInfo {
-    pub email: String,
-    pub password: String,
-    pub code: String,
+pub struct Code {
+    code: String,
 }
 
 pub async fn email_signup_verify(
     State(state): State<AppState>,
-    Json(verify): Json<VerifyAccountInfo>,
+    TypedHeader(verify): TypedHeader<Authorization<Basic>>,
+    Query(code): Query<Code>,
 ) -> Response {
-    let key = make_key(SIGNUP_PREFIX, verify.email.as_bytes());
+    let key = make_key(SIGNUP_PREFIX, verify.username().as_bytes());
     let Some(data) = state.key_store.hgetall(&key).await else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    if !data.get(CODE).is_some_and(|c| c == &verify.code) {
+    if !data.get(CODE).is_some_and(|c| c == &code.code) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     if !data
         .get(PASSWORD)
-        .is_some_and(|pswd| pswd == &verify.password)
+        .is_some_and(|pswd| pswd == &verify.password())
     {
         return (
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -180,8 +184,8 @@ pub async fn email_signup_verify(
     post_email_password_to_db(
         &state,
         &AccountInfo {
-            email: verify.email,
-            password: verify.password,
+            email: &verify.username(),
+            password: &verify.password(),
         },
         CONF.db_signup_email_password.clone(),
         &CONF.auth_signin,
