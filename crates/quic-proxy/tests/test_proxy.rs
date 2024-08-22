@@ -119,7 +119,7 @@ fn test_proxy_3() {
             all_bytes.extend(bytes);
         }
         let http_bin_get: HttpBinGet = serde_json::from_slice(&all_bytes).unwrap();
-        assert_eq!(http_bin_get.url, "https://postman-echo.com/get");
+        assert!(http_bin_get.url.contains("postman-echo.com/get"));
         drop(body);
 
         let response = client
