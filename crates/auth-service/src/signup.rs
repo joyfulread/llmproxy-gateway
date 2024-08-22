@@ -172,7 +172,7 @@ pub async fn email_signup_verify(
     }
     if !data
         .get(PASSWORD)
-        .is_some_and(|pswd| pswd == &verify.password())
+        .is_some_and(|pswd| pswd == verify.password())
     {
         return (
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -184,8 +184,8 @@ pub async fn email_signup_verify(
     post_email_password_to_db(
         &state,
         &AccountInfo {
-            email: &verify.username(),
-            password: &verify.password(),
+            email: verify.username(),
+            password: verify.password(),
         },
         CONF.db_signup_email_password.clone(),
         &CONF.auth_signin,
