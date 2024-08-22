@@ -300,3 +300,16 @@ async fn test_18_wildcard_many() {
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.text().await.unwrap(), "/other/even/longer");
 }
+
+#[tokio::test]
+async fn test_19_body_size_limit_one_byte() {
+    let data = vec![0u8; 1];
+    let response = CLIENT
+        .request(Method::POST, format!("{}/one_byte", URL))
+        .body(data)
+        .send()
+        .await;
+    if let Ok(response) = response {
+        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    }
+}

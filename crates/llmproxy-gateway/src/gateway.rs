@@ -131,6 +131,7 @@ impl ProxyHttp for GateWay {
             ctx.claims = Some(payload.to_string());
         }
 
+        ctx.body_size_limit = endpoint.body_size_limit;
         ctx.load_balancer = Some(endpoint.load_balancer.clone());
         ctx.path_rewrite = endpoint.rewrite_to.clone();
         ctx.filtered = false;
@@ -268,13 +269,16 @@ impl ProxyHttp for GateWay {
 
         // log error
         if let Some(e) = e {
-            GATEWAY_ERROR_COUNT.inc();
-            log::warn!(
-                "{} response code: {}, error: {}",
-                self.request_summary(session, ctx),
-                response_code.as_u16(),
-                e
-            );
+            // skip error caused by body size limit.
+            if response_code != StatusCode::PAYLOAD_TOO_LARGE {
+                GATEWAY_ERROR_COUNT.inc();
+                log::warn!(
+                    "{} response code: {}, error: {}",
+                    self.request_summary(session, ctx),
+                    response_code.as_u16(),
+                    e
+                );
+            }
         }
 
         GATEWAY_REQUESTS_TOTAL.inc();

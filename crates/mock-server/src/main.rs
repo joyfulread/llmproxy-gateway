@@ -75,6 +75,7 @@ fn main() -> std::io::Result<()> {
         .route("/credentials", post(credentials))
         .route("/query", get(query))
         .route("/drain", post(drain))
+        .route("/one_byte", post(one_byte))
         .route(
             "/",
             get(root)
@@ -186,6 +187,20 @@ async fn query_jwt_test(RawQuery(query): RawQuery, req: Request) -> impl IntoRes
 
 async fn drain(req: Request) -> impl IntoResponse {
     const LIMIT: usize = 1024 * 1024 * 1024;
+    let mut received: usize = 0;
+    let mut stream = req.into_body().into_data_stream();
+    while let Some(data) = stream.next().await {
+        received += data.unwrap().len();
+        if received > LIMIT {
+            // to differentiate from gateway's PAYLOAD_TOO_LARGE error.
+            return StatusCode::BAD_REQUEST;
+        }
+    }
+    StatusCode::OK
+}
+
+async fn one_byte(req: Request) -> impl IntoResponse {
+    const LIMIT: usize = 0;
     let mut received: usize = 0;
     let mut stream = req.into_body().into_data_stream();
     while let Some(data) = stream.next().await {

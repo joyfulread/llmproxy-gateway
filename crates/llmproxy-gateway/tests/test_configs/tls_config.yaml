@@ -36,6 +36,12 @@ hosts:
         body_size_limit: 1048576
         auth: null
 
+      - path: "/one_byte"
+        backend: "example_api_backend"
+        methods_allowed: ["POST"]
+        body_size_limit: 0
+        auth: null
+
       - path: "/refresh"
         backend: "example_api_backend"
         methods_allowed: ["POST"]

@@ -306,6 +306,19 @@ async fn test_18_wildcard_many() {
 }
 
 #[tokio::test]
+async fn test_19_body_size_limit_one_byte() {
+    let data = vec![0u8; 1];
+    let response = CLIENT
+        .request(Method::POST, format!("{}/one_byte", URL))
+        .body(data)
+        .send()
+        .await;
+    if let Ok(response) = response {
+        assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    }
+}
+
+#[tokio::test]
 async fn test_99_http_request_invalid() {
     let result = CLIENT
         .request(Method::GET, "http://example.com:8443")
