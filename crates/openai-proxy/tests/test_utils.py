@@ -2,6 +2,7 @@ import atexit
 from typing import Dict, List
 import subprocess
 from threading import Thread
+import time
 
 
 __all__ = [
@@ -88,3 +89,8 @@ def kill_all():
 
 
 atexit.register(kill_all)
+
+
+if __name__ == "__main__":
+    run_all_services()
+    time.sleep(3600)

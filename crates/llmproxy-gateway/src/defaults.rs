@@ -1,4 +1,4 @@
-use crate::proxy_config_file::AuthMethod;
+use crate::proxy_config_file::{AuthMethod, RateLimitConfig};
 use pingora_core::{
     protocols::{TcpKeepalive, ALPN},
     upstreams::peer::PeerOptions,
@@ -6,7 +6,7 @@ use pingora_core::{
 use std::{collections::BTreeMap, time::Duration};
 
 /// The default rate limit for any endpoint.
-pub const DEFAULT_RATE_LIMIT: Option<isize> = Some(5);
+pub const DEFAULT_RATE_LIMIT: isize = 5;
 
 /// Health check frequency.
 pub const DEFAULT_HEALTH_CHECK_FREQ: Option<Duration> = Some(Duration::from_secs(1));
@@ -33,13 +33,21 @@ pub fn default_load_balancing_weight() -> usize {
 }
 
 /// Default endpoint rate limit.
-pub fn default_rate_limit() -> Option<isize> {
-    DEFAULT_RATE_LIMIT
+pub fn default_rate_limit() -> Option<RateLimitConfig> {
+    Some(RateLimitConfig {
+        limit: DEFAULT_RATE_LIMIT,
+        duration: 1,
+    })
 }
 
-/// Default endpoint body size limit: 1KB.
+/// By default, rate limit by seconds.
+pub fn default_rate_limit_duration() -> u64 {
+    1
+}
+
+/// Default endpoint body size limit: 512 bytes.
 pub fn default_body_size_limit() -> Option<usize> {
-    Some(1024)
+    Some(512)
 }
 
 /// Default authentication method.

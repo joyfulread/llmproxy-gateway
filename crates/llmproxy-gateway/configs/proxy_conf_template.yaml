@@ -36,14 +36,16 @@ hosts:
         methods_allowed: ["GET", "POST"]
         # Rate limit for the endpoint in requests per second by IP address.
         # Note: This is always checked, even before decoding jwt (auth or not).
-        # Required fields: false
-        # Default: 5
-        ip_rate_limit_per_sec: 15
+        # Duration is used to specify the time window in seconds.
+        ip_rate_limit:
+          limit: 15
+          duration: 60
         # Rate limit for the endpoint in requests per second by user ID.
         # Note: This is used only when the endpoint requires authentication.
         # Required fields: false
         # Default: 5
-        user_id_rate_limit_per_sec: 10
+        user_id_rate_limit:
+          limit: 10
         # The authentication requirement for this endpoint.
         # Can be `null`, `bearer`, `query`, `cookie` type auth.
         # See the example below for more details.
@@ -54,7 +56,7 @@ hosts:
         # Default body size limit in bytes.
         # Set to 0 to require empty body.
         # Set to null to disable limit.
-        # Default: 1KB.
+        # Default: 512 bytes.
         body_size_limit: 512
 
       # Endpoint configuration for a specific path "/api"
@@ -71,8 +73,10 @@ hosts:
         # in this case `/api`.
         alternative_paths: ["/api/"]
         # Example rate limits
-        ip_rate_limit_per_sec: 30
-        user_id_rate_limit_per_sec: 20
+        ip_rate_limit:
+          limit: 30
+        user_id_rate_limit:
+          limit: 20
         # The authentication requirement for this endpoint.
         # Set to null for public endpoints.
         auth:

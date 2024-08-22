@@ -14,5 +14,5 @@ serde.workspace = true
 net-parse.workspace = true
 rand.workspace = true
 futures.workspace = true
+url.workspace = true
 regex = "1.10"
-url = "2.5.2"

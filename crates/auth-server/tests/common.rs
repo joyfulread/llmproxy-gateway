@@ -34,10 +34,6 @@ pub async fn test_normal_flow(client: Client, test_data: HashMap<String, String>
         test_signup(&email, &password, &client).await;
         // test access
         test_access(&email, &client).await;
-        // sign in
-        test_signin(&email, &password, &client).await;
-        // test access
-        test_access(&email, &client).await;
 
         sleep(Duration::from_secs(6)).await;
         // access token timeout

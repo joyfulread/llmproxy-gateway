@@ -1,4 +1,5 @@
-use crate::{app::JTIBytes, CONF};
+use crate::CONF;
+use auth::RandBytes;
 use cookie::time;
 use rand::rngs::StdRng;
 use std::sync::LazyLock;
@@ -20,7 +21,7 @@ pub fn new_refresh_token(
     refresh_private_key: &auth::EncodingKey,
     sub: u64,
     rng: &mut StdRng,
-) -> Result<(String, JTIBytes), String> {
+) -> Result<(String, RandBytes), String> {
     let (claims, jti_bytes) = auth::RefreshToken::new(sub, CONF.refresh_token_valid_for_secs, rng);
     let jwt = auth::encode_claims(&claims, refresh_private_key).map_err(|e| e.to_string())?;
     Ok((jwt, jti_bytes))
@@ -32,7 +33,7 @@ pub fn set_cookie_refresh_token<'a>(refresh_token: &'a str, domain: &'a str) -> 
         .max_age(*REFRESH_TOKEN_VALID_FOR)
         .same_site(cookie::SameSite::Strict)
         .http_only(true)
-        .path("/refresh")
+        .path("/")
         .domain(domain)
         .secure(true)
         .build()
@@ -43,7 +44,7 @@ fn delete_cookie_refresh_token(domain: &str) -> cookie::Cookie<'_> {
         .expires(time::OffsetDateTime::UNIX_EPOCH)
         .same_site(cookie::SameSite::Strict)
         .http_only(true)
-        .path("/refresh")
+        .path("/")
         .domain(domain)
         .secure(true)
         .build()

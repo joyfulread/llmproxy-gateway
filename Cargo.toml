@@ -10,6 +10,9 @@ members = [
     "crates/quic-proxy",
     "crates/openai-proxy",
     "crates/openai",
+    "crates/auth-service",
+    "crates/email-service",
+    "crates/keystore",
 ]
 resolver = "2"
 
@@ -21,11 +24,17 @@ llmproxy-gateway = { path = "crates/llmproxy-gateway" }
 net-parse = { path = "crates/net-parse" }
 openai = { path = "crates/openai" }
 quic-proxy = { path = "crates/quic-proxy" }
+keystore = { path = "crates/keystore" }
+email-service = { path = "crates/email-service" }
 
 axum = { version = "0.7", default-features = false, features = [
     "tokio",
     "http2",
     "json",
+    "query",
+] }
+axum-extra = { version = "0.9", default-features = false, features = [
+    "typed-header",
 ] }
 base64 = "0.22"
 clap = { version = "4.5", features = ["derive"] }
@@ -49,6 +58,11 @@ hyper-util = { version = "0.1", default-features = false, features = [
     "service",
 ] }
 jsonwebtoken = "9.3"
+lettre = { version = "0.11.7", features = [
+    "tokio1",
+    "serde",
+    "tokio1-native-tls",
+] }
 log = "0.4"
 mime = "0.3"
 pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }
@@ -65,3 +79,4 @@ serde_yml = "0.0.11"
 tower = { version = "0.4", default-features = false }
 tokio = { version = "1", features = ["full"] }
 tokio-stream = { version = "0.1", default-features = false }
+url = "2.5"

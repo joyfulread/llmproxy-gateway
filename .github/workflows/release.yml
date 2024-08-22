@@ -116,3 +116,23 @@ jobs:
           asset_path: target/release/openai-proxy
           asset_name: openai-proxy-x86_64-${{ github.event.release.tag_name }}
           asset_content_type: application/octet-stream
+
+      - name: Upload email-service
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ github.event.release.upload_url }}
+          asset_path: target/release/email-service
+          asset_name: email-service-x86_64-${{ github.event.release.tag_name }}
+          asset_content_type: application/octet-stream
+
+      - name: Upload auth-service
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ github.event.release.upload_url }}
+          asset_path: target/release/auth-service
+          asset_name: auth-service-x86_64-${{ github.event.release.tag_name }}
+          asset_content_type: application/octet-stream

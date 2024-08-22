@@ -7,7 +7,7 @@ hosts:
       - path: "/chat/completions"
         backend: "api_backend"
         methods_allowed: ["POST"]
-        ip_rate_limit_per_sec: null
+        ip_rate_limit: null
         body_size_limit: 2097152
         auth: null
 

@@ -4,6 +4,7 @@ use crate::{
     gateway::RateLimiter,
     proxy_config_file::{
         AuthMethod, BackEndGroup, EndpointConfig, EndpointsConfig, ListenConfig, ProxyConfigFile,
+        RateLimitConfig,
     },
 };
 use auth::DecodingKey;
@@ -189,7 +190,7 @@ fn create_endpoint_alts(
     group_jwt_public_key: &Option<Arc<DecodingKey>>,
     is_unix_domain: bool,
 ) -> Result<Vec<(EndpointMatch, EndPoint)>, String> {
-    let ip_rate_limiter = create_rate_limiter(conf.ip_rate_limit_per_sec)?;
+    let ip_rate_limiter = create_rate_limiter(conf.ip_rate_limit)?;
     if is_unix_domain && ip_rate_limiter.is_some() {
         return Err(format!(
             "ip rate limiter is not supported for unix domain sockets: {}",
@@ -228,7 +229,7 @@ fn create_endpoint_alts(
                 ));
             };
             AuthSettings::Private {
-                rate: create_rate_limiter(conf.user_id_rate_limit_per_sec)?,
+                rate: create_rate_limiter(conf.user_id_rate_limit)?,
                 auth,
                 jwt_public_key,
             }
@@ -308,14 +309,17 @@ fn create_backend(
 }
 
 fn create_rate_limiter(
-    rate_per_src: Option<isize>,
+    rate: Option<RateLimitConfig>,
 ) -> Result<Option<Arc<RateLimiter>>, &'static str> {
-    let rate_limiter = match rate_per_src {
-        Some(limit) => {
-            if limit <= 0 {
+    let rate_limiter = match rate {
+        Some(rate) => {
+            if rate.limit <= 0 {
                 return Err("rate limit config should be positive");
             }
-            Some(Arc::new(RateLimiter::new(limit)))
+            if rate.duration == 0 {
+                return Err("rate limit duration should not be 0");
+            }
+            Some(Arc::new(RateLimiter::new(rate.limit, rate.duration)))
         }
         None => None,
     };

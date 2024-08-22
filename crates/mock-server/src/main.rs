@@ -1,4 +1,4 @@
-use auth::SigninChallengeToken;
+use auth::{RandBytes, SigninChallengeToken};
 use axum::{
     extract::{RawQuery, Request, State},
     http::{
@@ -32,7 +32,7 @@ struct AppState {
     user_count: AtomicU64,
     mock_accounts: Mutex<HashMap<String, (String, u64)>>,
     passwords: Mutex<HashMap<u64, String>>,
-    mock_login_vaults: Mutex<HashMap<auth::RandBytes, u64>>,
+    mock_login_vaults: Mutex<HashMap<RandBytes, u64>>,
     rng: Mutex<StdRng>,
 }
 
@@ -69,9 +69,13 @@ fn main() -> std::io::Result<()> {
     let app = axum::Router::new()
         .route("/signup", post(signup))
         .route("/signin", post(signin))
+        .route("/db/email", post(db_email))
+        .route("/db/signup", post(db_signup))
+        .route("/db/signin", post(db_signin))
         .route("/credentials", post(credentials))
         .route("/query", get(query))
         .route("/drain", post(drain))
+        .route("/one_byte", post(one_byte))
         .route(
             "/",
             get(root)
@@ -195,6 +199,20 @@ async fn drain(req: Request) -> impl IntoResponse {
     StatusCode::OK
 }
 
+async fn one_byte(req: Request) -> impl IntoResponse {
+    const LIMIT: usize = 0;
+    let mut received: usize = 0;
+    let mut stream = req.into_body().into_data_stream();
+    while let Some(data) = stream.next().await {
+        received += data.unwrap().len();
+        if received > LIMIT {
+            // to differentiate from gateway's PAYLOAD_TOO_LARGE error.
+            return StatusCode::BAD_REQUEST;
+        }
+    }
+    StatusCode::OK
+}
+
 /// /wildcard/prioritized
 async fn wildcard_prioritized() -> impl IntoResponse {
     (StatusCode::OK, "wildcard_prioritized").into_response()
@@ -206,8 +224,6 @@ async fn wildcard_others(req: Request) -> impl IntoResponse {
 
 static AUTH_SIGNIN: LazyLock<url::Url> =
     LazyLock::new(|| url::Url::try_from("https://auth.example.com:8443/signin").unwrap());
-static AUTH_SIGNUP: LazyLock<url::Url> =
-    LazyLock::new(|| url::Url::try_from("https://auth.example.com:8443/signup").unwrap());
 static SIGNIN_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
     LazyLock::new(|| auth::load_encoding_key("./keys/eddsa_mock-auth_private.pem").unwrap());
 const SIGNIN_CHALLENGE_VALID_FOR: u64 = 10;
@@ -288,7 +304,67 @@ fn redirect_to_auth(user_id: u64, state: Arc<AppState>, url: &url::Url) -> Respo
     // redirect to auth service for the user to finish signin.
     let mut url = url.clone();
     url.query_pairs_mut().append_pair("code", &token);
-    (StatusCode::FOUND, [(LOCATION, url.as_str())]).into_response()
+    (StatusCode::SEE_OTHER, [(LOCATION, url.as_str())]).into_response()
+}
+
+async fn db_signup(
+    State(state): State<Arc<AppState>>,
+    Json(account): Json<AccountBodyOwned>,
+) -> impl IntoResponse {
+    let (password, user_id) = match state.mock_accounts.lock().unwrap().entry(account.email) {
+        std::collections::hash_map::Entry::Occupied(_) => {
+            return (StatusCode::UNPROCESSABLE_ENTITY, "account exists").into_response();
+        }
+        std::collections::hash_map::Entry::Vacant(slot) => {
+            // create account if not exist.
+            let user_id = state
+                .user_count
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            slot.insert((account.password.clone(), user_id));
+            (account.password, user_id)
+        }
+    };
+
+    // write to passwords vault
+    state
+        .passwords
+        .lock()
+        .unwrap()
+        .insert(user_id, password.clone());
+
+    (StatusCode::OK, user_id.to_be_bytes()).into_response()
+}
+
+async fn db_signin(
+    State(state): State<Arc<AppState>>,
+    Json(account): Json<AccountBodyOwned>,
+) -> impl IntoResponse {
+    let user_id = match state.mock_accounts.lock().unwrap().entry(account.email) {
+        std::collections::hash_map::Entry::Occupied(info) => info.get().1,
+        std::collections::hash_map::Entry::Vacant(_) => {
+            return StatusCode::UNAUTHORIZED.into_response();
+        }
+    };
+
+    if state
+        .passwords
+        .lock()
+        .unwrap()
+        .get(&user_id)
+        .is_some_and(|pswd| pswd == &account.password)
+    {
+        (StatusCode::OK, user_id.to_be_bytes()).into_response()
+    } else {
+        StatusCode::UNAUTHORIZED.into_response()
+    }
+}
+
+async fn db_email(State(state): State<Arc<AppState>>, email: String) -> impl IntoResponse {
+    if state.mock_accounts.lock().unwrap().contains_key(&email) {
+        StatusCode::OK.into_response()
+    } else {
+        StatusCode::NOT_FOUND.into_response()
+    }
 }
 
 async fn signup(
@@ -328,7 +404,7 @@ async fn signup(
         .unwrap()
         .insert(user_id, password.clone());
 
-    redirect_to_auth(user_id, state, &AUTH_SIGNUP)
+    redirect_to_auth(user_id, state, &AUTH_SIGNIN)
 }
 
 async fn signin(
@@ -353,7 +429,7 @@ async fn credentials(
     let Ok(code_bytes) = BASE64_STANDARD.decode(&challenge.ext.code) else {
         return StatusCode::UNAUTHORIZED;
     };
-    let Ok(code_bytes): Result<auth::RandBytes, _> = code_bytes.try_into() else {
+    let Ok(code_bytes): Result<RandBytes, _> = code_bytes.try_into() else {
         return StatusCode::UNAUTHORIZED;
     };
     let Some(user_id) = state.mock_login_vaults.lock().unwrap().remove(&code_bytes) else {

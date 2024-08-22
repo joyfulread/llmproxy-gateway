@@ -9,15 +9,18 @@ hosts:
       - path: "/"
         backend: "example_root_backend"
         methods_allowed: ["GET", "POST"]
-        ip_rate_limit_per_sec: 20
+        ip_rate_limit:
+          limit: 20
         auth: null
 
       - path: "/api"
         backend: "example_api_backend"
         methods_allowed: []
         alternative_paths: ["/api/"]
-        ip_rate_limit_per_sec: 30
-        user_id_rate_limit_per_sec: 20
+        ip_rate_limit:
+          limit: 30
+        user_id_rate_limit:
+          limit: 20
         auth:
           type: "bearer"
 
@@ -31,6 +34,12 @@ hosts:
         backend: "example_api_backend"
         methods_allowed: ["POST"]
         body_size_limit: 1048576
+        auth: null
+
+      - path: "/one_byte"
+        backend: "example_api_backend"
+        methods_allowed: ["POST"]
+        body_size_limit: 0
         auth: null
 
       - path: "/refresh"

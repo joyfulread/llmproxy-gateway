@@ -16,8 +16,6 @@
 - [ ] health change observation
 
 ## Todo
-
-- [ ] authentication
 - [ ] payment
 - [ ] admin management
 - [ ] service monitoring (e.g. prometheus)

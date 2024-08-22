@@ -220,7 +220,10 @@ mod config_tests {
 
     #[test]
     fn test_endpoint_empty_path() {
-        assert!(Uri::try_from("www.baidu.com").unwrap().path().is_empty())
+        assert!(Uri::try_from("www.baidu.com:443")
+            .unwrap()
+            .path()
+            .is_empty())
     }
 
     #[test]

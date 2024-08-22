@@ -25,6 +25,7 @@ static CHECK_AND_FREEZE_QUOTA_URI: LazyLock<Uri> =
 static DEDUCT_AND_UNFREEZE_URI: LazyLock<Uri> =
     // TODO: this has to be atomic, return 200 even if balance not enough
     LazyLock::new(|| Uri::from_static("http://internal/user/deduct_and_unfreeze_quota"));
+const MAX_COMPLETION_USAGE: u32 = 4096;
 
 impl AppState {
     pub async fn check_api_key(&self, bearer: &str) -> bool {
@@ -121,24 +122,34 @@ impl AppState {
         model_id: String,
         chat_id: ChatID,
         usage: oneshot::Receiver<Result<CompletionUsage, ()>>,
+        prompt_token_estimate: u32,
     ) {
         #[derive(Serialize)]
         struct DeductQuota<'a> {
             model_id: &'a str,
             chat_id: ChatID,
-            usage: &'a Option<CompletionUsage>,
+            usage: &'a CompletionUsage,
+        }
+        /// When on rare occasions, we failed to obtain usage from openai,
+        /// we use estimated token usage.
+        fn max_usage_estimation(prompt_tokens: u32) -> CompletionUsage {
+            CompletionUsage {
+                prompt_tokens,
+                completion_tokens: MAX_COMPLETION_USAGE,
+                total_tokens: prompt_tokens + MAX_COMPLETION_USAGE,
+            }
         }
         let h2_client = self.h2c_client.clone();
         tokio::spawn(async move {
             let usage = match usage.await {
-                Ok(Ok(usage)) => Some(usage),
+                Ok(Ok(usage)) => usage,
                 Ok(Err(_)) => {
-                    log::warn!("error from openai before getting usage");
-                    None
+                    log::warn!("error from openai before getting usage, using estimation");
+                    max_usage_estimation(prompt_token_estimate)
                 }
                 Err(_) => {
-                    log::warn!("connection finished before getting usage");
-                    None
+                    log::warn!("connection finished before getting usage, using estimation");
+                    max_usage_estimation(prompt_token_estimate)
                 }
             };
             log::info!("usage for chat id {}: {:?}", chat_id, usage);

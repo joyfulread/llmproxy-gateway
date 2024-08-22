@@ -6,13 +6,14 @@ use crate::proxy_service::{AuthSettings, Hosts};
 use async_trait::async_trait;
 use bytes::Bytes;
 use cookie::Cookie;
-use http::header::{COOKIE, HOST};
+use http::header::{self, COOKIE, HOST};
 use http::{
     header::{AUTHORIZATION, STRICT_TRANSPORT_SECURITY},
     uri::{Parts, PathAndQuery},
     HeaderValue, StatusCode, Uri,
 };
 use net_parse::EndpointMatch;
+use pingora_core::protocols::http::error_resp::gen_error_response;
 use pingora_core::{prelude::*, upstreams::peer::Scheme};
 use pingora_http::{RequestHeader, ResponseHeader};
 use pingora_limits::rate::Rate;
@@ -85,13 +86,6 @@ impl ProxyHttp for GateWay {
             }
         }
 
-        if let Some(body_size_limit) = endpoint.body_size_limit {
-            ctx.body_size_limit = Some(body_size_limit);
-            if body_size_limit == 0 && !session.is_body_empty() {
-                return Self::reject(StatusCode::PAYLOAD_TOO_LARGE, session, ctx).await;
-            }
-        }
-
         // ip rate limiting
         if let Some(ip_rate_limiter) = &endpoint.ip_rate_limiter {
             let Some(client_addrs) = session.client_addr() else {
@@ -100,7 +94,7 @@ impl ProxyHttp for GateWay {
             };
             if !ip_rate_limiter.should_allow(client_addrs) {
                 // Rate limit exceeded
-                return Self::rate_limit_response(session, ctx).await;
+                return Self::rate_limit_response(ip_rate_limiter.duration, session, ctx).await;
             }
         }
 
@@ -130,13 +124,14 @@ impl ProxyHttp for GateWay {
             if let Some(rate_limiter) = rate {
                 if !rate_limiter.should_allow(&claims.sub) {
                     // Rate limit exceeded
-                    return Self::rate_limit_response(session, ctx).await;
+                    return Self::rate_limit_response(rate_limiter.duration, session, ctx).await;
                 }
             }
 
             ctx.claims = Some(payload.to_string());
         }
 
+        ctx.body_size_limit = endpoint.body_size_limit;
         ctx.load_balancer = Some(endpoint.load_balancer.clone());
         ctx.path_rewrite = endpoint.rewrite_to.clone();
         ctx.filtered = false;
@@ -274,13 +269,16 @@ impl ProxyHttp for GateWay {
 
         // log error
         if let Some(e) = e {
-            GATEWAY_ERROR_COUNT.inc();
-            log::warn!(
-                "{} response code: {}, error: {}",
-                self.request_summary(session, ctx),
-                response_code.as_u16(),
-                e
-            );
+            // skip error caused by body size limit.
+            if response_code != StatusCode::PAYLOAD_TOO_LARGE {
+                GATEWAY_ERROR_COUNT.inc();
+                log::warn!(
+                    "{} response code: {}, error: {}",
+                    self.request_summary(session, ctx),
+                    response_code.as_u16(),
+                    e
+                );
+            }
         }
 
         GATEWAY_REQUESTS_TOTAL.inc();
@@ -397,11 +395,21 @@ impl GateWay {
         Ok(true)
     }
 
-    async fn rate_limit_response(session: &mut Session, ctx: &mut RequestCtx) -> Result<bool> {
+    async fn rate_limit_response(
+        duration: u64,
+        session: &mut Session,
+        ctx: &mut RequestCtx,
+    ) -> Result<bool> {
         ctx.filtered = true;
+        let mut resp = gen_error_response(StatusCode::TOO_MANY_REQUESTS.as_u16());
+        resp.insert_header(header::RETRY_AFTER, duration).ok();
         session
-            .respond_error(StatusCode::TOO_MANY_REQUESTS.as_u16())
-            .await?;
+            .write_response_header(Box::new(resp), true)
+            .await
+            .unwrap_or_else(|e| {
+                session.downstream_session.set_keepalive(None);
+                log::error!("failed to send error response to downstream: {e}");
+            });
         Ok(true)
     }
 }
@@ -409,20 +417,20 @@ impl GateWay {
 pub struct RateLimiter {
     rate: Rate,
     limit: isize,
+    duration: u64,
 }
 
 impl RateLimiter {
-    pub fn new(limit: isize) -> Self {
+    pub fn new(limit: isize, duration: u64) -> Self {
         Self {
-            rate: Rate::new(Duration::from_secs(1)),
+            rate: Rate::new(Duration::from_secs(duration)),
             limit,
+            duration,
         }
     }
 
-    /// throttle if rate limit of previous second is exceeded
-    /// or if rate limit of current second is exceeded
     pub fn should_allow<T: Hash>(&self, key: &T) -> bool {
-        self.rate.rate(key) <= self.limit as f64 && self.rate.observe(key, 1) <= self.limit
+        self.rate.observe(key, 1) <= self.limit
     }
 }
 
