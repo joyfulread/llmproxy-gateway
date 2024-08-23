@@ -17,5 +17,5 @@
 
 ## Todo
 - [ ] payment
-- [ ] admin management
+- [ ] admin management (system email notification)
 - [ ] service monitoring (e.g. prometheus)
