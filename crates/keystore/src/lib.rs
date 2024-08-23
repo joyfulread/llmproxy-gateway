@@ -1,4 +1,3 @@
-use hyper::Uri;
 use redis::{aio::MultiplexedConnection, AsyncCommands, RedisError, ToRedisArgs};
 use std::{collections::HashMap, time::Duration};
 
@@ -17,9 +16,9 @@ pub fn make_key(prefix: &'static [u8], key: &[u8]) -> Vec<u8> {
 }
 
 impl KeyStore {
-    pub async fn new(redis_url: &Uri) -> Result<Self, String> {
-        let redis = redis::Client::open(redis_url.to_string())
-            .map_err(|e| format!("invalid redis url {}", e))?;
+    pub async fn new(redis_url: &str) -> Result<Self, String> {
+        let redis =
+            redis::Client::open(redis_url).map_err(|e| format!("invalid redis url {}", e))?;
         let conn = redis
             .get_multiplexed_tokio_connection_with_response_timeouts(
                 REDIS_CONNECTION_TIMEOUT,

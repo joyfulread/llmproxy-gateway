@@ -29,8 +29,7 @@ pub struct Config {
     #[serde(deserialize_with = "deserialize_uri")]
     pub credentials_api_path: Uri,
     /// redis for k-v store.
-    #[serde(deserialize_with = "deserialize_uri")]
-    pub redis: Uri,
+    pub redis: String,
     /// The duration in seconds for which an access token is valid.
     #[serde(default = "default_access_token_valid_for_secs")]
     pub access_token_valid_for_secs: u64,
