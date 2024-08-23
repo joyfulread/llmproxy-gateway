@@ -54,8 +54,7 @@ pub struct Config {
     pub password_config: PasswordConfig,
 
     /// redis for k-v store.
-    #[serde(deserialize_with = "deserialize_uri")]
-    pub redis: Uri,
+    pub redis: String,
     /// number of workers
     #[serde(default = "default_workers")]
     pub workers: usize,

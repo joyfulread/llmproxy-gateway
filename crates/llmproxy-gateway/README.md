@@ -14,9 +14,15 @@ llmproxy-gateway.service:
 [Service]
 Type=forking
 PIDFile=/run/llmproxy-gateway.pid
+
+ExecStartPre=/bin/llmproxy-gateway -t -c /etc/llmproxy-gateway.conf -p /etc/llmproxy-gateway-proxy.conf
 ExecStart=/bin/llmproxy-gateway -d -c /etc/llmproxy-gateway.conf -p /etc/llmproxy-gateway-proxy.conf
+
+ExecReload=/bin/llmproxy-gateway -t -c /etc/llmproxy-gateway.conf -p /etc/llmproxy-gateway-proxy.conf
 ExecReload=kill -QUIT $MAINPID
 ExecReload=/bin/llmproxy-gateway -u -d -c /etc/llmproxy-gateway.conf -p /etc/llmproxy-gateway-proxy.conf
+
+ExecStop=kill -TERM $MAINPID
 ```
 
 ### Check if configuration is valid
