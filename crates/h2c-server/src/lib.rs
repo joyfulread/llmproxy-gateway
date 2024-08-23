@@ -3,7 +3,13 @@ use axum::{body::Body, Router};
 use hyper::{body::Incoming, Request};
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use net_parse::SocketAddr;
-use std::{future::poll_fn, time::Duration};
+use std::{
+    fs::{self, Permissions},
+    future::poll_fn,
+    io,
+    os::unix::{self, fs::PermissionsExt as _},
+    time::Duration,
+};
 use tokio::{
     net::{TcpListener, UnixListener},
     time::timeout,
@@ -40,12 +46,32 @@ struct H2Config {
     max_h2_streams: Option<u32>,
 }
 
+pub fn bind_unix_socket(addr: &unix::net::SocketAddr) -> io::Result<UnixListener> {
+    let Some(path) = addr.as_pathname() else {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "unix addr must have name",
+        ));
+    };
+    // remove existing socket file
+    if path.exists() {
+        std::fs::remove_file(path)?;
+    }
+    // if parent directory does not exist, create it
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let listener = UnixListener::bind(path)?;
+    fs::set_permissions(path, Permissions::from_mode(0o777))?;
+    Ok(listener)
+}
+
 /// run the server loop, handle shudown.
 pub async fn run_server_h2c(
     app: &Router,
     bind: &SocketAddr,
     config: ServerConfig,
-) -> std::io::Result<()> {
+) -> io::Result<()> {
     // attempt to bind to address
 
     let h2_config = H2Config {
@@ -70,8 +96,8 @@ pub async fn run_server_h2c(
         }
         SocketAddr::Unix(addr) => {
             let Some(path) = addr.as_pathname() else {
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::InvalidInput,
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
                     "unix addr must have name",
                 ));
             };
@@ -83,7 +109,7 @@ pub async fn run_server_h2c(
             if let Some(parent) = path.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            let uds_listener = UnixListener::bind(path)?;
+            let uds_listener = bind_unix_socket(addr)?;
             server_loop_uds_h2c(&uds_listener, &shutdown_tx, &close_rx, app, h2_config).await;
             // stop accepting new connections during shutdown periods
             drop(uds_listener);
@@ -214,8 +240,8 @@ async fn handle_conn_h2c<I: hyper::rt::Read + hyper::rt::Write + Unpin + Send + 
         // skip tls UnexpectedEof:
         // https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof
         if !err
-            .downcast_ref::<std::io::Error>()
-            .is_some_and(|e| e.kind() == std::io::ErrorKind::UnexpectedEof)
+            .downcast_ref::<io::Error>()
+            .is_some_and(|e| e.kind() == io::ErrorKind::UnexpectedEof)
         {
             log::debug!("error serving connection: {}", err)
         }
@@ -271,7 +297,7 @@ fn shutdown_signal() -> tokio::sync::watch::Sender<()> {
 /// > and then the listener will sleep for 1 second.
 ///
 /// hyper allowed customizing this but axum does not.
-async fn handle_accept_error(err: std::io::Error) {
+async fn handle_accept_error(err: io::Error) {
     if !is_connection_error(&err) {
         log::error!("accept error: {err}");
         tokio::time::sleep(Duration::from_secs(1)).await;
@@ -293,11 +319,11 @@ async fn handle_accept_error(err: std::io::Error) {
 }
 
 #[inline]
-fn is_connection_error(err: &std::io::Error) -> bool {
+fn is_connection_error(err: &io::Error) -> bool {
     matches!(
         err.kind(),
-        std::io::ErrorKind::ConnectionRefused
-            | std::io::ErrorKind::ConnectionAborted
-            | std::io::ErrorKind::ConnectionReset
+        io::ErrorKind::ConnectionRefused
+            | io::ErrorKind::ConnectionAborted
+            | io::ErrorKind::ConnectionReset
     )
 }
