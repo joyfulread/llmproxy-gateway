@@ -89,7 +89,7 @@ async fn root(State(state): State<Arc<AppState>>) -> impl IntoResponse {
 /// GET 200 or 401
 async fn check_api_key(TypedHeader(token): TypedHeader<Authorization<Bearer>>) -> Response {
     // !!check bearer token
-    if token.token() == "test-wangcongyu" {
+    if token.token() == "congyutoken" {
         StatusCode::OK.into_response()
     } else {
         StatusCode::UNAUTHORIZED.into_response()
