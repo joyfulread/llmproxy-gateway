@@ -1,6 +1,5 @@
 use clap::Parser;
 use hyper::Uri;
-use lettre::transport::smtp::authentication::Credentials;
 use net_parse::{deserialize_uri, SocketAddr};
 use serde::Deserialize;
 use std::path::PathBuf;
@@ -22,5 +21,5 @@ pub struct Config {
     #[serde(deserialize_with = "deserialize_uri")]
     pub outgoing_server: Uri,
     /// Credentials
-    pub credentials: Credentials,
+    pub credentials: PathBuf,
 }

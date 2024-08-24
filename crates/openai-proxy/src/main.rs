@@ -23,6 +23,10 @@ pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let conf_file = std::fs::read(opts.config_file).unwrap();
     serde_yml::from_slice(&conf_file).unwrap()
 });
+pub static API_KEY: LazyLock<String> = LazyLock::new(|| {
+    let api_key = std::fs::read_to_string(&CONF.api_key_file).unwrap();
+    api_key.trim().to_string()
+});
 
 pub type OpenaiClient = openai::OpenaiClient<ProxyClient<Full<Bytes>>>;
 
@@ -66,7 +70,7 @@ fn main() -> std::io::Result<()> {
             .await
             .expect("failed to init QUIC client");
 
-            let mut openai_config = OpenAIConfig::default().with_api_key(&CONF.api_key);
+            let mut openai_config = OpenAIConfig::default().with_api_key(API_KEY.as_str());
             if let Some(openai_base) = &CONF.openai_base {
                 openai_config = openai_config.with_api_base(openai_base.to_string());
             }

@@ -79,3 +79,4 @@ jobs:
             target/release/auth-service
             target/release/email-service
             target/release/mock-server
+            target/release/mock-server-deploy

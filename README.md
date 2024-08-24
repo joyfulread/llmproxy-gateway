@@ -16,6 +16,8 @@
 - [ ] health change observation
 
 ## Todo
+- [ ] zero-downtime cert update for QUIC proxy client/server and gateway
+- [ ] multiple openai key
 - [ ] payment
 - [ ] admin management (system email notification)
 - [ ] service monitoring (e.g. prometheus)

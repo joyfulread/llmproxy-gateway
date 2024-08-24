@@ -2,6 +2,7 @@
 members = [
     "crates/auth",
     "crates/mock-server",
+    "crates/mock-server-deploy",
     "crates/llmproxy-gateway",
     "crates/auth-server",
     "crates/h2c-server",
