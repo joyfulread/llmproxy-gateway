@@ -1,10 +1,12 @@
-name: auth
+name: llm4free
 
 services:
   auth-server:
     build:
       context: ..
       dockerfile: dockerfiles/auth-server/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: build
     secrets:
       - access_private_key
@@ -14,6 +16,8 @@ services:
     build:
       context: ..
       dockerfile: dockerfiles/auth-service/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: build
     secrets:
       - auth_private_key
@@ -22,6 +26,8 @@ services:
     build:
       context: ..
       dockerfile: dockerfiles/email-service/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: build
     secrets:
       - email_credentials
@@ -30,6 +36,8 @@ services:
     build:
       context: ..
       dockerfile: dockerfiles/openai-proxy/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: build
     secrets:
       - server_cert
@@ -40,12 +48,15 @@ services:
     build:
       context: ..
       dockerfile: dockerfiles/mock-server/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: build
 
   kvrocks:
     image: apache/kvrocks:2.9.0
     volumes:
       - /var/lib/kvrocks:/var/lib/kvrocks
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     ports:
       - "6666:6666"
     pull_policy: missing

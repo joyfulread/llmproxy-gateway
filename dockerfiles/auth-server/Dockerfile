@@ -9,7 +9,6 @@ VOLUME /var/run/llm4free-sockets
 
 WORKDIR /root
 
-
 COPY dockerfiles/auth-server/auth-server.conf .
 
 COPY ${BINARY_DIR}/auth-server /bin/
