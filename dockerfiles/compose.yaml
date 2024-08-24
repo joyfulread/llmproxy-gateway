@@ -7,7 +7,9 @@ services:
       dockerfile: dockerfiles/auth-server/Dockerfile
     volumes:
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
-    pull_policy: build
+    pull_policy: never
+    depends_on:
+      - kvrocks
     secrets:
       - access_private_key
       - refresh_private_key
@@ -18,7 +20,9 @@ services:
       dockerfile: dockerfiles/auth-service/Dockerfile
     volumes:
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
-    pull_policy: build
+    pull_policy: never
+    depends_on:
+      - kvrocks
     secrets:
       - auth_private_key
 
@@ -28,7 +32,7 @@ services:
       dockerfile: dockerfiles/email-service/Dockerfile
     volumes:
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
-    pull_policy: build
+    pull_policy: never
     secrets:
       - email_credentials
 
@@ -38,7 +42,7 @@ services:
       dockerfile: dockerfiles/openai-proxy/Dockerfile
     volumes:
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
-    pull_policy: build
+    pull_policy: never
     secrets:
       - server_cert
       - server_key
@@ -50,7 +54,7 @@ services:
       dockerfile: dockerfiles/mock-server/Dockerfile
     volumes:
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
-    pull_policy: build
+    pull_policy: never
 
   kvrocks:
     image: apache/kvrocks:2.9.0
