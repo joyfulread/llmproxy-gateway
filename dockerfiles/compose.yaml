@@ -1,0 +1,82 @@
+name: llm4free
+
+services:
+  auth-server:
+    build:
+      context: ..
+      dockerfile: dockerfiles/auth-server/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
+    pull_policy: never
+    depends_on:
+      - kvrocks
+    secrets:
+      - access_private_key
+      - refresh_private_key
+
+  auth-service:
+    build:
+      context: ..
+      dockerfile: dockerfiles/auth-service/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
+    pull_policy: never
+    depends_on:
+      - kvrocks
+    secrets:
+      - auth_private_key
+
+  email-service:
+    build:
+      context: ..
+      dockerfile: dockerfiles/email-service/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
+    pull_policy: never
+    secrets:
+      - email_credentials
+
+  openai-proxy:
+    build:
+      context: ..
+      dockerfile: dockerfiles/openai-proxy/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
+    pull_policy: never
+    secrets:
+      - server_cert
+      - server_key
+      - openai_apikey_0
+
+  mock-server:
+    build:
+      context: ..
+      dockerfile: dockerfiles/mock-server/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
+    pull_policy: never
+
+  kvrocks:
+    image: apache/kvrocks:2.9.0
+    volumes:
+      - /var/lib/kvrocks:/var/lib/kvrocks
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
+    ports:
+      - "6666:6666"
+    pull_policy: missing
+
+secrets:
+  server_cert:
+    file: /etc/letsencrypt/live/llm4free.com/fullchain.pem
+  server_key:
+    file: /etc/letsencrypt/live/llm4free.com/privkey.pem
+  access_private_key:
+    file: /root/.secrets/privkeys/eddsa_access_private.pem
+  refresh_private_key:
+    file: /root/.secrets/privkeys/eddsa_refresh_private.pem
+  auth_private_key:
+    file: /root/.secrets/privkeys/eddsa_auth_private.pem
+  email_credentials:
+    file: /root/.secrets/email/credentials.conf
+  openai_apikey_0:
+    file: /root/.secrets/openai/api_secret_0

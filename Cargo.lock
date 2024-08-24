@@ -1787,6 +1787,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "mock-server-deploy"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "axum-extra",
+ "env_logger",
+ "h2c-server",
+ "net-parse",
+ "serde",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "native-tls"
 version = "0.2.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"

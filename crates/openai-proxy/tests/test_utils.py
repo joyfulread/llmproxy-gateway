@@ -56,7 +56,7 @@ def run_openai_proxy(log_level: str = "info"):
         [
             "target/release/openai-proxy",
             "-c",
-            "crates/openai-proxy/config/test_config_secret.yaml",
+            "crates/openai-proxy/config/test_config.yaml",
         ],
         env={"RUST_LOG": log_level},
     )

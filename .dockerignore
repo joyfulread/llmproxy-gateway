@@ -1,0 +1,10 @@
+.git
+crates
+*.lock
+**/build
+**/deps
+**/.fingerprint
+keys
+certs
+target/debug
+**/.DS_Store

@@ -29,7 +29,7 @@ pub struct Config {
     #[serde(default)]
     #[serde(deserialize_with = "deserialize_uri_option")]
     pub openai_base: Option<Uri>,
-    pub api_key: String,
+    pub api_key_file: PathBuf,
     // upstream
     pub upstream_addr: SocketAddr,
     // runtime.
