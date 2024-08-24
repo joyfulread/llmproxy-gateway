@@ -5,6 +5,10 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
+use axum_extra::{
+    headers::{authorization::Bearer, Authorization},
+    TypedHeader,
+};
 use h2c_server::{run_server_h2c, ServerConfig};
 use net_parse::SocketAddr;
 use serde::Deserialize;
@@ -83,9 +87,13 @@ async fn root(State(state): State<Arc<AppState>>) -> impl IntoResponse {
 }
 
 /// GET 200 or 401
-async fn check_api_key() -> Response {
+async fn check_api_key(TypedHeader(token): TypedHeader<Authorization<Bearer>>) -> Response {
     // !!check bearer token
-    StatusCode::OK.into_response()
+    if token.token() == "test-wangcongyu" {
+        StatusCode::OK.into_response()
+    } else {
+        StatusCode::UNAUTHORIZED.into_response()
+    }
 }
 
 #[derive(Deserialize, Debug)]
