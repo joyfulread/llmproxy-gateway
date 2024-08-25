@@ -94,8 +94,16 @@ cert: "/etc/letsencrypt/live/openai-node-0.llmproxy.co/fullchain.pem"
 
 ### 9. 部署服务
 
+sftp:
+```sh
+put -r binaries-linux-x86_64/ /root/
+put -r dockerfiles/ /root/
+```
+
 - 更新镜像：`docker compose -f ./dockerfiles/compose.yaml build --build-arg BINARY_DIR=binaries-linux-x86_64`
 - 启动服务：`docker compose -f ./dockerfiles/compose.yaml up --detach`
+- 重启服务：`docker compose -f ./dockerfiles/compose.yaml restart`
+- 重启某个服务：`docker compose -f ./dockerfiles/compose.yaml restart <service>`
 - 查看进程：`docker compose -f ./dockerfiles/compose.yaml ps`
 - 查看日志：`docker compose -f ./dockerfiles/compose.yaml logs -f`
 - 查看某个服务的日志：`docker compose -f ./dockerfiles/compose.yaml logs -f <service>`

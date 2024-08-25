@@ -109,7 +109,7 @@ configs:
   auth-service.conf:
     file: ./auth-service/config.yaml
   email-service.conf:
-    file: ./auth-service/config.yaml
+    file: ./email-service/config.yaml
   openai-proxy.conf:
     file: ./openai-proxy/config.yaml
 
