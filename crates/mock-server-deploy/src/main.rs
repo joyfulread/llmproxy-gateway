@@ -1,14 +1,14 @@
 use axum::{
-    extract::{Request, State},
-    http::{header::AUTHORIZATION, StatusCode},
+    extract::State,
+    http::StatusCode,
     response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
-// use axum_extra::{
-//     headers::{authorization::Bearer, Authorization},
-//     TypedHeader,
-// };
+use axum_extra::{
+    headers::{authorization::Bearer, Authorization},
+    TypedHeader,
+};
 use h2c_server::{run_server_h2c, ServerConfig};
 use net_parse::SocketAddr;
 use serde::Deserialize;
@@ -87,13 +87,9 @@ async fn root(State(state): State<Arc<AppState>>) -> impl IntoResponse {
 }
 
 /// GET 200 or 401
-async fn check_api_key(req: Request) -> Response {
+async fn check_api_key(TypedHeader(token): TypedHeader<Authorization<Bearer>>) -> Response {
     // !!check bearer token
-    // log::info!("token: ({})", token.token());
-    // if token.token() == "congyutoken" {
-    let token = req.headers().get(AUTHORIZATION);
-    log::info!("token: {token:?}");
-    if token.is_some_and(|header| header.as_bytes() == b"bearer congyutoken") {
+    if token.token() == "congyutoken" {
         StatusCode::OK.into_response()
     } else {
         StatusCode::UNAUTHORIZED.into_response()
@@ -106,9 +102,16 @@ pub struct CreditCheck {
     pub input_token_estimate: usize,
 }
 /// POST
-async fn check_and_freeze_quota(Json(credit_check): Json<CreditCheck>) -> Response {
+async fn check_and_freeze_quota(
+    TypedHeader(token): TypedHeader<Authorization<Bearer>>,
+    Json(credit_check): Json<CreditCheck>,
+) -> Response {
+    // !!check bearer token
+    if token.token() != "congyutoken" {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
     // !!check bearer token first
-    println!("received credit check: {credit_check:?}");
+    log::info!("received credit check: {credit_check:?}");
     // Possible responses
     // 1. StatusCode::OK.into_response()
     // 2. StatusCode::UNAUTHORIZED.into_response();
@@ -127,7 +130,7 @@ pub struct CompletionUsage {
 #[derive(Deserialize, Debug)]
 pub struct DeductQuota {
     pub model_id: String,
-    pub chat_id: u64,
+    pub freeze_id: u64,
     // if None, then we don't have usage info, force deduct frozen credit!
     pub usage: Option<CompletionUsage>,
 }
