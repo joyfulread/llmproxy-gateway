@@ -1,14 +1,14 @@
 use axum::{
-    extract::State,
-    http::StatusCode,
+    extract::{Request, State},
+    http::{header::AUTHORIZATION, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
-use axum_extra::{
-    headers::{authorization::Bearer, Authorization},
-    TypedHeader,
-};
+// use axum_extra::{
+//     headers::{authorization::Bearer, Authorization},
+//     TypedHeader,
+// };
 use h2c_server::{run_server_h2c, ServerConfig};
 use net_parse::SocketAddr;
 use serde::Deserialize;
@@ -87,10 +87,13 @@ async fn root(State(state): State<Arc<AppState>>) -> impl IntoResponse {
 }
 
 /// GET 200 or 401
-async fn check_api_key(TypedHeader(token): TypedHeader<Authorization<Bearer>>) -> Response {
+async fn check_api_key(req: Request) -> Response {
     // !!check bearer token
-    log::info!("token: ({})", token.token());
-    if token.token() == "congyutoken" {
+    // log::info!("token: ({})", token.token());
+    // if token.token() == "congyutoken" {
+    let token = req.headers().get(AUTHORIZATION);
+    log::info!("token: {token:?}");
+    if token.is_some_and(|header| header.as_bytes() == b"bearer congyutoken") {
         StatusCode::OK.into_response()
     } else {
         StatusCode::UNAUTHORIZED.into_response()
