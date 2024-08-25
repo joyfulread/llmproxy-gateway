@@ -9,11 +9,9 @@ VOLUME /var/run/llm4free-sockets
 
 WORKDIR /root
 
-COPY dockerfiles/openai-proxy/openai-proxy.conf .
-
 COPY ${BINARY_DIR}/openai-proxy /bin/
 RUN chmod +x /bin/openai-proxy
 
 ENV RUST_LOG=info
 
-ENTRYPOINT [ "/bin/openai-proxy", "-c", "/root/openai-proxy.conf" ]
+ENTRYPOINT [ "/bin/openai-proxy", "-c", "/openai-proxy.conf" ]
