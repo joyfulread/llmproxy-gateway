@@ -156,7 +156,7 @@ impl AppState {
                 }
             };
             log::info!("usage for freeze id {}: {:?}", freeze_id, usage);
-            const MAX_RETRY: usize = 60;
+            const MAX_RETRY: u8 = 60;
             const RETRY_GAP: u64 = 5;
             let mut retry = 0;
             loop {
