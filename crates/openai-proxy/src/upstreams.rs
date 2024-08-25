@@ -13,7 +13,7 @@ use serde::Serialize;
 use tokio::{sync::oneshot, time::sleep};
 
 use crate::{
-    handler::{ChatID, CheckQuota},
+    handler::{CheckQuota, FreezeId},
     AppState,
 };
 
@@ -42,10 +42,14 @@ impl AppState {
                 return false;
             }
         };
-        self.h2c_client
-            .request(req)
-            .await
-            .is_ok_and(|rsp| rsp.status().is_success())
+        let rsp = match self.h2c_client.request(req).await {
+            Ok(rsp) => rsp,
+            Err(e) => {
+                log::error!("error makeing request to check_api_key: {}", e);
+                return false;
+            }
+        };
+        rsp.status().is_success()
     }
 
     /// check credit and freeze credit
@@ -118,16 +122,15 @@ impl AppState {
     // returns true on success
     pub async fn unfreeze_and_deduct(
         &self,
-        bearer: String,
         model_id: String,
-        chat_id: ChatID,
+        freeze_id: FreezeId,
         usage: oneshot::Receiver<Result<CompletionUsage, ()>>,
         prompt_token_estimate: u32,
     ) {
         #[derive(Serialize)]
         struct DeductQuota<'a> {
             model_id: &'a str,
-            chat_id: ChatID,
+            freeze_id: FreezeId,
             usage: &'a CompletionUsage,
         }
         /// When on rare occasions, we failed to obtain usage from openai,
@@ -152,11 +155,14 @@ impl AppState {
                     max_usage_estimation(prompt_token_estimate)
                 }
             };
-            log::info!("usage for chat id {}: {:?}", chat_id, usage);
+            log::info!("usage for freeze id {}: {:?}", freeze_id, usage);
+            const MAX_RETRY: usize = 60;
+            const RETRY_GAP: u64 = 5;
+            let mut retry = 0;
             loop {
                 let Ok(json_value) = serde_json::to_string(&DeductQuota {
                     model_id: &model_id,
-                    chat_id,
+                    freeze_id,
                     usage: &usage,
                 }) else {
                     log::error!("`DeductQuota` json serialization error");
@@ -166,7 +172,6 @@ impl AppState {
                     .version(Version::HTTP_2)
                     .method(Method::POST)
                     .uri(DEDUCT_AND_UNFREEZE_URI.clone())
-                    .header(AUTHORIZATION, format!("bearer {}", bearer))
                     .header(
                         CONTENT_TYPE,
                         HeaderValue::from_static(APPLICATION_JSON.as_ref()),
@@ -175,7 +180,7 @@ impl AppState {
                 {
                     Ok(req) => req,
                     Err(e) => {
-                        log::warn!("error building request to deduct_and_unfreeze_quota: {}", e);
+                        log::error!("error building request to deduct_and_unfreeze_quota: {}", e);
                         return false;
                     }
                 };
@@ -183,10 +188,17 @@ impl AppState {
                     if rsp.status().is_success() {
                         return true;
                     }
+                }
+                log::error!("error calling check_and_freeze_quota");
+                if retry < MAX_RETRY {
+                    retry += 1;
+                    log::error!(
+                        "will retry freeze_id={freeze_id} in {RETRY_GAP} sec ({retry}/{MAX_RETRY})"
+                    );
+                    sleep(Duration::from_secs(RETRY_GAP)).await;
                 } else {
-                    log::error!("error calling check_and_freeze_quota");
-                    sleep(Duration::from_secs(1)).await;
-                };
+                    log::error!("!! failed to deduct freeze_id={freeze_id}");
+                }
             }
         });
     }

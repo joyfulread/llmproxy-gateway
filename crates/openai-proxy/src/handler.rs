@@ -58,10 +58,10 @@ static RATE_LIMIT_ERR: LazyLock<String> = LazyLock::new(|| {
     .unwrap()
 });
 
-pub type ChatID = u64;
+pub type FreezeId = u64;
 
 pub enum CheckQuota {
-    Ok(ChatID),
+    Ok(FreezeId),
     InvalidApiKey,
     RateLimit,
     InsufficentBalance,
@@ -107,13 +107,7 @@ pub async fn handle_chat_completion(
     };
     log::info!("new chat request ChatId={}", chat_id);
     let (result, usage) = chat_complete(&app.openai_client, request).await;
-    app.unfreeze_and_deduct(
-        bearer.to_string(),
-        model,
-        chat_id,
-        usage,
-        prompt_token_estimate as u32,
-    )
-    .await;
+    app.unfreeze_and_deduct(model, chat_id, usage, prompt_token_estimate as u32)
+        .await;
     result.into_response()
 }

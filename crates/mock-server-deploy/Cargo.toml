@@ -8,6 +8,7 @@ axum.workspace = true
 axum-extra.workspace = true
 h2c-server.workspace = true
 tokio.workspace = true
+log.workspace = true
 env_logger.workspace = true
 serde.workspace = true
 net-parse.workspace = true

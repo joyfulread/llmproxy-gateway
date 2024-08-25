@@ -325,11 +325,11 @@ impl GateWay {
             .and_then(|value| value.to_str().ok())
             .and_then(|value| {
                 value.split_once(' ').and_then(|(auth_type, token)| {
-                    const BEARER: &str = "bearer";
-                    if auth_type.to_lowercase() != BEARER {
-                        None
-                    } else {
+                    const BEARER: &str = "Bearer";
+                    if auth_type.eq_ignore_ascii_case(BEARER) {
                         Some(token)
+                    } else {
+                        None
                     }
                 })
             })
