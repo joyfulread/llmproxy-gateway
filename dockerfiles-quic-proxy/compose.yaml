@@ -1,0 +1,37 @@
+name: openai
+
+services:
+  node-1:
+    build:
+      context: .
+      dockerfile: ./quic-proxy/Dockerfile
+      args:
+        - CONFIG_FILE=/openai-node-1.conf
+    pull_policy: never
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+    ports:
+      - "8001:8001/udp"
+    configs:
+      - openai-node-1.conf
+    secrets:
+      - node-1-cert
+      - node-1-key
+
+configs:
+  openai-node-1.conf:
+    content: |
+      bind: "0.0.0.0:8001"
+      client_sni: "llm4free.com"
+      key: /run/secrets/node-1-key
+      cert: /run/secrets/node-1-cert
+
+secrets:
+  node-1-cert:
+    file: /etc/letsencrypt/live/openai-node-0.llmproxy.co/fullchain.pem
+  node-1-key:
+    file: /etc/letsencrypt/live/openai-node-0.llmproxy.co/privkey.pem

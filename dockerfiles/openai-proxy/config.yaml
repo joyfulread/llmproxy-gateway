@@ -1,7 +1,7 @@
 bind: unix:/var/run/llm4free-sockets/openai-proxy.sock
 key: /run/secrets/server_key
 cert: /run/secrets/server_cert
-proxy_server_addr: 68.183.100.229:443
+proxy_server_addr: 68.183.100.229:8001
 proxy_server_name: openai-node-0.llmproxy.co
 target_host: api.openai.com
 target_port: 443

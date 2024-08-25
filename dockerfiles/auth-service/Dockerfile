@@ -1,6 +1,6 @@
 FROM ubuntu:20.04
 
-ARG BINARY_DIR=target/release
+ARG BINARY_DIR=binaries-linux-x86_64
 
 RUN apt-get update && apt-get install ca-certificates -y && update-ca-certificates
 
