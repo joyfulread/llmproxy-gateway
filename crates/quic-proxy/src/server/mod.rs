@@ -2,12 +2,14 @@ pub mod opts;
 
 use crate::{error::Error, quic::stream::QuicStream, HOST_NAME_MAX, PING, SUCCESS};
 use net_parse::Host;
+use opts::NsResolveOptions;
 use quinn::{Connection, Endpoint, Incoming, RecvStream};
 use std::{net::SocketAddr, time::Duration};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{lookup_host, TcpStream},
-    time::timeout,
+    sync::watch,
+    time::{sleep, timeout},
 };
 
 /// Run the server loop, handle shutdown.
@@ -16,6 +18,7 @@ pub async fn run_proxy_server(
     quic_connect_timeout: Duration,
     tcp_connect_timeout: Duration,
     grace_period: Option<Duration>,
+    ns_options: NsResolveOptions,
 ) -> std::io::Result<()> {
     // shutdown signal
     let shutdown_tx = shutdown_signal();
@@ -30,6 +33,7 @@ pub async fn run_proxy_server(
         tcp_connect_timeout,
         &close_rx,
         &shutdown_tx,
+        ns_options,
     )
     .await;
 
@@ -56,6 +60,7 @@ async fn proxy_server_loop(
     tcp_connect_timeout: Duration,
     close_rx: &tokio::sync::watch::Receiver<()>,
     shutdown_tx: &tokio::sync::watch::Sender<()>,
+    ns_options: NsResolveOptions,
 ) {
     loop {
         let Some(incoming) = (tokio::select! {
@@ -69,16 +74,24 @@ async fn proxy_server_loop(
         let shutdown_tx = shutdown_tx.clone();
         let close_rx = close_rx.clone();
         tokio::spawn(async move {
-            let (conn, addr) =
-                match timeout(quic_connect_timeout, server_conn_handshake(incoming)).await {
-                    Ok(Some(conn)) => conn,
-                    Ok(None) => return,
-                    Err(_) => {
-                        log::warn!("connection timeout");
-                        return;
-                    }
-                };
-            log::info!("new connection to {}", addr);
+            let (conn, mut addr) = match timeout(
+                quic_connect_timeout,
+                server_conn_handshake(incoming, ns_options),
+            )
+            .await
+            {
+                Ok(Some(conn)) => conn,
+                Ok(None) => return,
+                Err(_) => {
+                    log::warn!("connection timeout");
+                    return;
+                }
+            };
+            let Some(mut latest_addr) = *addr.borrow_and_update() else {
+                log::error!("failed to resolve DNS: got None in initial value");
+                return;
+            };
+            log::info!("new connection to {latest_addr}");
             loop {
                 let (s, r) = tokio::select! {
                     biased;
@@ -89,13 +102,25 @@ async fn proxy_server_loop(
                             break;
                         },
                     },
+                    addr_changed = addr.changed() => {
+                        if addr_changed.is_err() {
+                            log::error!("failed to resolve DNS: sender dropped");
+                            break;
+                        }
+                        let Some(new_addr) = *addr.borrow_and_update() else {
+                            log::error!("failed to resolve DNS, got None");
+                            break;
+                        };
+                        latest_addr = new_addr;
+                        continue;
+                    },
                     _ = shutdown_tx.closed() => break,
                 };
                 let quic_connection = QuicStream { s, r };
                 let close_rx = close_rx.clone();
                 tokio::spawn(proxy_to_addr(
                     quic_connection,
-                    addr,
+                    latest_addr,
                     tcp_connect_timeout,
                     close_rx,
                 ));
@@ -172,7 +197,10 @@ async fn tcp_conn_handshake(
 
 /// Receive the proxied host from client.
 /// Send back whether the host is successfully resolved.
-async fn server_conn_handshake(incoming: Incoming) -> Option<(Connection, SocketAddr)> {
+async fn server_conn_handshake(
+    incoming: Incoming,
+    options: NsResolveOptions,
+) -> Option<(Connection, watch::Receiver<Option<SocketAddr>>)> {
     let conn = match incoming.await {
         Ok(conn) => conn,
         Err(e) => {
@@ -187,7 +215,7 @@ async fn server_conn_handshake(incoming: Incoming) -> Option<(Connection, Socket
             return None;
         }
     };
-    match resolve_addr(r).await {
+    match resolve_addr(r, options).await {
         Ok(addr) => {
             let _ = s.write_i32(SUCCESS).await;
             Some((conn, addr))
@@ -200,7 +228,12 @@ async fn server_conn_handshake(incoming: Incoming) -> Option<(Connection, Socket
 }
 
 /// Parse host name and resolve address.
-async fn resolve_addr(mut r: RecvStream) -> Result<SocketAddr, Error> {
+///
+/// Returns a receiver that
+async fn resolve_addr(
+    mut r: RecvStream,
+    options: NsResolveOptions,
+) -> Result<watch::Receiver<Option<SocketAddr>>, Error> {
     let mut bytes = [0u8; HOST_NAME_MAX];
     let host_len = r.read_u8().await.unwrap() as usize;
     if host_len > HOST_NAME_MAX {
@@ -222,14 +255,49 @@ async fn resolve_addr(mut r: RecvStream) -> Result<SocketAddr, Error> {
     })?;
 
     // DNS lookup
-    let mut addr = lookup_host((host.0.as_str(), port)).await.map_err(|e| {
-        log::error!("error looking up host {} :{}", host.0, e);
-        Error::DnsLookupError
-    })?;
-    let Some(addr) = addr.next() else {
+    let Some(addr) = lookup_host((host.0.as_str(), port))
+        .await
+        .map_err(|e| {
+            log::error!("error looking up host {} :{}", host.0, e);
+            Error::DnsLookupError
+        })?
+        .next()
+    else {
         return Err(Error::DnsLookupError);
     };
-    Ok(addr)
+    let (tx, rx) = watch::channel(Some(addr));
+    tokio::spawn(async move {
+        loop {
+            sleep(options.ns_refresh_duration).await;
+            let mut retry = 0;
+            let addr = loop {
+                if retry >= options.ns_resolve_max_retry {
+                    break None;
+                }
+                retry += 1;
+                if let Some(addr) = lookup_host((host.0.as_str(), port))
+                    .await
+                    .ok()
+                    .and_then(|mut addrs| addrs.next())
+                {
+                    log::info!("successfully resolved {} to {}", host.0, addr);
+                    break Some(addr);
+                }
+                log::warn!(
+                    "dns resolve of {} failed, will retry in {} sec ({}/{})",
+                    host.0,
+                    options.ns_resolve_retry_gap.as_secs(),
+                    retry,
+                    options.ns_resolve_max_retry
+                );
+                sleep(options.ns_resolve_retry_gap).await;
+            };
+            if tx.send(addr).is_err() {
+                break;
+            }
+        }
+    });
+    Ok(rx)
 }
 
 /// listen to shutdown signals, get `sender.closed()` if signaled.

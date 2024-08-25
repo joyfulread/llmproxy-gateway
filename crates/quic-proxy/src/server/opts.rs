@@ -43,6 +43,18 @@ pub struct ProxyServerConfig {
     /// timeout for establishing TCP connection
     #[serde(default = "default_tcp_connect_timeout")]
     pub tcp_connect_timeout: Duration,
+    /// dns resolve configs
+    #[serde(default = "default_ns_resolve_config")]
+    pub ns_resolve_config: NsResolveOptions,
+}
+
+/// Dns Resolve Options
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NsResolveOptions {
+    pub ns_refresh_duration: Duration,
+    pub ns_resolve_retry_gap: Duration,
+    pub ns_resolve_max_retry: u8,
 }
 
 fn default_workers() -> usize {
@@ -57,4 +69,16 @@ const fn default_quic_connect_timeout() -> Duration {
 }
 const fn default_tcp_connect_timeout() -> Duration {
     DEFAULT_TCP_CONNECT_TIMEOUT
+}
+const fn default_ns_resolve_config() -> NsResolveOptions {
+    const {
+        NsResolveOptions {
+            // 1 hour per refresh
+            ns_refresh_duration: Duration::from_secs(3600),
+            // 5 seconds
+            ns_resolve_retry_gap: Duration::from_secs(5),
+            // max 5 minutes
+            ns_resolve_max_retry: 60,
+        }
+    }
 }

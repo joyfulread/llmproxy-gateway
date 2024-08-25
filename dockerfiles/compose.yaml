@@ -8,8 +8,16 @@ services:
     volumes:
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: never
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
     depends_on:
       - kvrocks
+    configs:
+      - auth-server.conf
     secrets:
       - access_private_key
       - refresh_private_key
@@ -21,8 +29,16 @@ services:
     volumes:
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: never
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
     depends_on:
       - kvrocks
+    configs:
+      - auth-service.conf
     secrets:
       - auth_private_key
 
@@ -33,6 +49,14 @@ services:
     volumes:
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: never
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+    configs:
+      - email-service.conf
     secrets:
       - email_credentials
 
@@ -43,6 +67,14 @@ services:
     volumes:
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: never
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+    configs:
+      - openai-proxy.conf
     secrets:
       - server_cert
       - server_key
@@ -64,6 +96,22 @@ services:
     ports:
       - "6666:6666"
     pull_policy: missing
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+
+configs:
+  auth-server.conf:
+    file: ./auth-server/config.yaml
+  auth-service.conf:
+    file: ./auth-service/config.yaml
+  email-service.conf:
+    file: ./email-service/config.yaml
+  openai-proxy.conf:
+    file: ./openai-proxy/config.yaml
 
 secrets:
   server_cert:

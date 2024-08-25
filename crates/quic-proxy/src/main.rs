@@ -18,6 +18,7 @@ fn main() -> std::io::Result<()> {
             CONF.quic_connect_timeout,
             CONF.tcp_connect_timeout,
             CONF.grace_period,
+            CONF.ns_resolve_config,
         )
         .await
     })
