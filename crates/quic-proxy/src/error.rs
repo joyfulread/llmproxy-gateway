@@ -10,7 +10,7 @@ pub enum Error {
     ConnectionError,
     UnknownError,
     ConnectHandshakeTimeout,
-    WrongPingValue,
+    WrongConnectCode,
 }
 
 impl Error {
@@ -23,7 +23,7 @@ impl Error {
             Error::HostNameError => -404,
             Error::ConnectionError => -405,
             Error::ConnectHandshakeTimeout => -406, // local error
-            Error::WrongPingValue => -407,
+            Error::WrongConnectCode => -407,
             Error::UnknownError => -1,
         }
     }
@@ -41,7 +41,7 @@ impl Error {
                 -404 => Error::HostNameError,
                 -405 => Error::ConnectionError,
                 -406 => Error::ConnectHandshakeTimeout,
-                -407 => Error::WrongPingValue,
+                -407 => Error::WrongConnectCode,
                 _ => Error::UnknownError,
             }
         }

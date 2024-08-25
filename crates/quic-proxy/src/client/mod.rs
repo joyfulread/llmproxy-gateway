@@ -1,8 +1,8 @@
 pub mod connector;
 
-use crate::defaults::*;
+use crate::{defaults::*, ConnectCode};
 use crate::{error::Error, quic::stream::QuicStream, HOST_NAME_MAX, SUCCESS};
-use connector::ProxyConnector;
+use connector::{open_bi_tcp_handshake, ProxyConnectionMaker, ProxyConnector};
 use hyper::body::Body;
 use hyper_util::{
     client::legacy::Client,
@@ -10,16 +10,28 @@ use hyper_util::{
 };
 use net_parse::Host;
 use quinn::rustls;
+use std::sync::Mutex;
 use std::{net::SocketAddr, sync::Arc, time::Duration};
+use tokio::task::JoinHandle;
+use tokio::time::timeout;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
-    time::{sleep, timeout},
+    time::sleep,
 };
 
 const ALPN_H2: &[u8] = b"h2";
 const ALPN_H1: &[u8] = b"http/1.1";
 
-pub type ProxyClient<B> = Client<ProxyConnector, B>;
+pub struct ProxyClient<B> {
+    pub(crate) inner: Client<ProxyConnector, B>,
+    health_check: JoinHandle<()>,
+}
+
+impl<B> Drop for ProxyClient<B> {
+    fn drop(&mut self) {
+        self.health_check.abort();
+    }
+}
 
 #[derive(Clone)]
 pub struct ProxyClientConfig {
@@ -43,6 +55,8 @@ pub struct ConnectionConfig {
     pub tcp_connect_timeout: Duration,
     /// h2 config
     pub h2_config: H2Config,
+    /// When connection fail, wait how long to reconnect (in secs)
+    pub health_check_gap: Duration,
 }
 
 #[derive(Clone)]
@@ -56,6 +70,7 @@ impl Default for ConnectionConfig {
             quic_connect_timeout: DEFAULT_QUIC_CONNECT_TIMEOUT,
             tcp_connect_timeout: DEFAULT_TCP_CONNECT_TIMEOUT,
             h2_config: Default::default(),
+            health_check_gap: DEFAULT_HEALTH_CHECK_GAP,
         }
     }
 }
@@ -86,37 +101,91 @@ where
     B: Body + Send,
     B::Data: Send,
 {
-    let connect_handshake = connect_quic_handshake(
-        endpoint,
+    let connection_maker = ProxyConnectionMaker {
+        endpoint: endpoint.clone(),
         quic_config,
-        config.proxy_server_addr,
-        &config.proxy_server_name,
-        &config.target_host,
-        config.target_port,
-    );
-    let conn_config = config.connection_config;
-    let connection = match timeout(conn_config.quic_connect_timeout, connect_handshake).await {
-        Ok(Ok(conn)) => conn,
-        Ok(Err(e)) => return Err(e),
-        Err(_) => return Err(Error::ConnectHandshakeTimeout),
+        proxy_server_addr: config.proxy_server_addr,
+        proxy_server_name: config.proxy_server_name,
+        target_host: config.target_host.clone(),
+        target_port: config.target_port,
+        connect_timeout: config.connection_config.quic_connect_timeout,
+        health_check_gap: config.connection_config.health_check_gap,
     };
-    let client = hyper_util::client::legacy::Client::builder(TokioExecutor::new())
+    let connection = Arc::new(Mutex::new(Some(connection_maker.connect().await?)));
+    let health_check = spawn_health_check(connection_maker, connection.clone());
+    let inner = hyper_util::client::legacy::Client::builder(TokioExecutor::new())
         .timer(TokioTimer::new())
         .http2_keep_alive_while_idle(true)
         .http2_keep_alive_interval(DEFAULT_H2_KEEP_ALIVE_INTERVAL)
         .http2_keep_alive_timeout(DEFAULT_H2_KEEP_ALIVE_TIMEOUT)
+        .pool_timer(TokioTimer::new())
         .build(ProxyConnector {
-            timeout: conn_config.tcp_connect_timeout,
+            tcp_connect_timeout: config.connection_config.tcp_connect_timeout,
             inner: connection,
-            host: Arc::new(config.target_host),
+            target_host: Arc::new(config.target_host),
             tls_client_config,
         });
-    Ok(client)
+    Ok(ProxyClient {
+        inner,
+        health_check,
+    })
+}
+
+fn spawn_health_check(
+    reconnector: ProxyConnectionMaker,
+    connection: Arc<Mutex<Option<quinn::Connection>>>,
+) -> JoinHandle<()> {
+    tokio::spawn(async move {
+        loop {
+            // health check sleep
+            sleep(reconnector.health_check_gap).await;
+
+            // do health check
+            let Some(conn) = connection.lock().unwrap().as_ref().cloned() else {
+                log::error!("QUIC client health check should NEVER get None connection");
+                continue;
+            };
+            let connect_result = timeout(
+                Duration::from_secs(DEFAULT_PING_TIMEOUT),
+                open_bi_tcp_handshake(&conn, ConnectCode::Ping),
+            )
+            .await;
+            match connect_result {
+                Ok(Ok(s)) => {
+                    drop(s);
+                    log::debug!("Health check: success");
+                    continue; // loop on, healthy
+                }
+                Ok(Err(err)) => {
+                    log::error!("Proxy connection becomes unhealthy: {err}")
+                }
+                Err(_) => {
+                    log::error!("Proxy connection becomes unhealthy: timeout")
+                }
+            }
+            // health check failed, drop
+            drop(connection.lock().unwrap().take());
+
+            log::warn!("Unhealthy connection dropped, start reconnection process");
+            loop {
+                log::warn!(
+                    "Will try to reconnect after {} secs",
+                    reconnector.health_check_gap.as_secs()
+                );
+                sleep(reconnector.health_check_gap).await;
+                if let Ok(new_conn) = reconnector.connect().await {
+                    log::info!("Connection becomes healthy");
+                    connection.lock().unwrap().replace(new_conn);
+                    break;
+                }
+            }
+        }
+    })
 }
 
 async fn connect_quic_handshake(
     endpoint: &quinn::Endpoint,
-    quic_config: quinn::ClientConfig,
+    quic_config: &quinn::ClientConfig,
     proxy_server_addr: SocketAddr,
     proxy_server_name: &Host,
     target_host: &Host,

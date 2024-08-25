@@ -5,6 +5,7 @@ use hyper::{body::Bytes, StatusCode, Version};
 use quic_proxy::{
     client::{proxy_client, tls_client_config, ProxyClient, ProxyClientConfig},
     quic::client::{quinn_client, quinn_client_config, ClientAuthConfig},
+    HttpClient as _,
 };
 use quinn::{rustls, Endpoint};
 use serde::Deserialize;

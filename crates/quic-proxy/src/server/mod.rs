@@ -1,6 +1,6 @@
 pub mod opts;
 
-use crate::{error::Error, quic::stream::QuicStream, HOST_NAME_MAX, PING, SUCCESS};
+use crate::{error::Error, quic::stream::QuicStream, CONNECT, HOST_NAME_MAX, PING, SUCCESS};
 use net_parse::Host;
 use opts::NsResolveOptions;
 use quinn::{Connection, Endpoint, Incoming, RecvStream};
@@ -144,7 +144,12 @@ async fn proxy_to_addr(
     )
     .await
     {
-        Ok(Ok(tcp_stream)) => tcp_stream,
+        Ok(Ok(Some(tcp_stream))) => tcp_stream,
+        Ok(Ok(None)) => {
+            log::debug!("Health check: PONG");
+            drop(close_rx);
+            return;
+        }
         Ok(Err(e)) => {
             log::error!("error making tcp connection {e:?}");
             drop(close_rx);
@@ -170,14 +175,19 @@ async fn proxy_to_addr(
 async fn tcp_conn_handshake(
     quic_connection: &mut QuicStream,
     addr: SocketAddr,
-) -> Result<TcpStream, Error> {
+) -> Result<Option<TcpStream>, Error> {
     // read the ping message
     match quic_connection.read_u8().await {
-        Ok(ping) => {
-            if ping != PING {
-                return Err(Error::WrongPingValue);
+        Ok(code) => match code {
+            CONNECT => {
+                // continue on.
             }
-        }
+            PING => {
+                let _ = quic_connection.write_i32(SUCCESS).await;
+                return Ok(None);
+            }
+            _ => return Err(Error::WrongConnectCode),
+        },
         Err(e) => {
             return Err(Error::IoError(e));
         }
@@ -185,7 +195,7 @@ async fn tcp_conn_handshake(
     match TcpStream::connect(addr).await {
         Ok(s) => {
             let _ = quic_connection.write_i32(SUCCESS).await;
-            Ok(s)
+            Ok(Some(s))
         }
         Err(e) => {
             let error = Error::IoError(e);
