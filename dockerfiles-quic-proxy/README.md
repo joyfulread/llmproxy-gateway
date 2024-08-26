@@ -28,3 +28,22 @@ put -r quic-proxy/
 - 查看日志：`docker compose logs -f`
 - 查看某个服务的日志：`docker compose logs -f <service>`
 - 结束服务：`docker compose down`
+
+### 3. 证书更新重启脚本
+
+/etc/letsencrypt/renewal-hooks/post/00_reload.sh
+```sh
+#!/bin/bash
+set -e
+
+cd /root
+
+if docker compose restart node > /dev/null 2>&1; then
+  echo "Successfully restarted proxy node."
+else
+  echo "Failed to restart proxy node." >&2
+  exit 1
+fi
+```
+
+chmod +x /etc/letsencrypt/renewal-hooks/post/00_reload.sh

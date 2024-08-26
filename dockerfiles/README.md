@@ -132,3 +132,36 @@ cp dockerfiles/gateway/llmproxy-gateway-proxy.conf /etc/
 - 查看日志：`journalctl -u llmproxy-gateway.service`
 - 查看错误日志：`tail -f /var/log/gateway_error.log`
 - 停止服务：`systemctl stop llmproxy-gateway.service`
+
+### 11. 证书更新重启脚本
+
+/etc/letsencrypt/renewal-hooks/post/00_reload_gateway.sh
+```sh
+#!/bin/bash
+set -e
+
+if systemctl reload llmproxy-gateway.service; then
+  echo "Successfully reloaded llmproxy-gateway.service."
+else
+  echo "Failed to reload llmproxy-gateway.service." >&2
+  exit 1
+fi
+```
+
+/etc/letsencrypt/renewal-hooks/post/01_reload_openai_proxy.sh
+```sh
+#!/bin/bash
+set -e
+
+cd /root/dockerfiles
+
+if docker compose restart openai-proxy > /dev/null 2>&1; then
+  echo "Successfully restarted openai-proxy."
+else
+  echo "Failed to restart openai-proxy." >&2
+  exit 1
+fi
+```
+
+chmod +x /etc/letsencrypt/renewal-hooks/post/00_reload_gateway.sh
+chmod +x /etc/letsencrypt/renewal-hooks/post/01_reload_openai_proxy.sh
