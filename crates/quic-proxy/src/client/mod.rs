@@ -163,7 +163,8 @@ fn spawn_health_check(
                     log::error!("Proxy connection becomes unhealthy: timeout")
                 }
             }
-            // health check failed, drop
+            // health check failed, close, drop, and reconnect.
+            conn.close(0u8.into(), b"");
             drop(connection.lock().unwrap().take());
 
             log::warn!("Unhealthy connection dropped, start reconnection process");

@@ -35,3 +35,4 @@ http-body-util.workspace = true
 futures.workspace = true
 serde_json.workspace = true
 eventsource-stream.workspace = true
+subprocess = "0.2.9"

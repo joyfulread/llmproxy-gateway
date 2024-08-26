@@ -1,4 +1,4 @@
 bind: "127.0.0.1:8090"
 client_sni: "example.com"
-key: "certs/example.com.key"
-cert: "certs/example.com.crt"
+key: "../../certs/example.com.key"
+cert: "../../certs/example.com.crt"

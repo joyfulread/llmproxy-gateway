@@ -65,7 +65,7 @@ jobs:
 
       - name: Run quic-proxy tests
         run: |
-          python3 crates/quic-proxy/tests/test_proxy.py
+          RUST_LOG=info python3 crates/quic-proxy/tests/test_proxy.py
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

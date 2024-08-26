@@ -20,10 +20,8 @@ def run_tests(test_name: str):
         exit(code)
 
 
-
 def main():
-    run_all_services()
-    time.sleep(1)
+    cargo_build_release()
     run_tests("test_proxy")
 
 
