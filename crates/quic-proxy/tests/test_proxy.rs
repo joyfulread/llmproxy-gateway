@@ -5,10 +5,15 @@ use hyper::{body::Bytes, StatusCode, Version};
 use quic_proxy::{
     client::{proxy_client, tls_client_config, ProxyClient, ProxyClientConfig},
     quic::client::{quinn_client, quinn_client_config, ClientAuthConfig},
+    HttpClient as _,
 };
 use quinn::{rustls, Endpoint};
 use serde::Deserialize;
-use std::sync::{Arc, LazyLock};
+use std::{
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
+use subprocess::{Exec, Popen};
 use tokio::runtime;
 
 static QUIC_CONFIG: LazyLock<quinn::ClientConfig> = LazyLock::new(|| {
@@ -54,9 +59,90 @@ struct HttpBinGet {
     url: String,
 }
 
+struct Server(Popen);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        println!("Killing server");
+        self.0.kill().ok();
+        self.0.wait().ok();
+    }
+}
+
+fn run_server() -> Server {
+    let popen = Exec::cmd("../../target/release/quic-proxy-server")
+        .arg("-c")
+        .arg("configs/test_server_config.yaml")
+        .env("RUST_LOG", "INFO")
+        .popen()
+        .unwrap();
+    std::thread::sleep(Duration::from_secs(1));
+    Server(popen)
+}
+
 #[test]
+fn test_main() {
+    env_logger::init();
+
+    let mut server = Some(run_server());
+
+    println!("Running: test_proxy_1");
+    test_proxy_1();
+    println!("Running: test_proxy_2");
+    test_proxy_2();
+    println!("Running: test_proxy_3");
+    test_proxy_3();
+
+    println!("Testing QUIC server restart");
+    RUNTIME.block_on(async move {
+        let client = create_client(&EP, &PROXY_CLIENT_CONFIG).await;
+        let response = client
+            .get("https://httpbin.org/get".try_into().unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.version(), Version::HTTP_2);
+
+        let server_drop = server.take();
+
+        // restarting server
+        let new_server = RUNTIME
+            .spawn_blocking(move || {
+                println!("Terminating server");
+                {
+                    server_drop.unwrap().0.kill().unwrap();
+                }
+                println!("Restarting server");
+                let new_server = run_server();
+                // wait for client to reconnect;
+                std::thread::sleep(Duration::from_secs(5));
+                new_server
+            })
+            .await
+            .unwrap();
+        server.replace(new_server);
+
+        println!("request test after restart");
+        let response = client
+            .get("https://httpbin.org/get".try_into().unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.version(), Version::HTTP_2);
+        let mut body = response.into_body().into_data_stream();
+        let mut all_bytes = Vec::new();
+        while let Some(Ok(bytes)) = body.next().await {
+            all_bytes.extend(bytes);
+        }
+        let http_bin_get: HttpBinGet = serde_json::from_slice(&all_bytes).unwrap();
+        assert_eq!(http_bin_get.url, "https://httpbin.org/get");
+        drop(body);
+        drop(client);
+        EP.wait_idle().await;
+    });
+}
+
 fn test_proxy_1() {
-    env_logger::try_init().ok();
     RUNTIME.block_on(async {
         let client = create_client(&EP, &PROXY_CLIENT_CONFIG).await;
         let response = client
@@ -78,9 +164,7 @@ fn test_proxy_1() {
     });
 }
 
-#[test]
 fn test_proxy_2() {
-    env_logger::try_init().ok();
     RUNTIME.block_on(async {
         let client = create_client(&EP, &PROXY_CLIENT_CONFIG_2).await;
         let response = client
@@ -102,9 +186,7 @@ fn test_proxy_2() {
     });
 }
 
-#[test]
 fn test_proxy_3() {
-    env_logger::try_init().ok();
     RUNTIME.block_on(async {
         let client = create_client(&EP, &PROXY_CLIENT_CONFIG_3).await;
         let response = client

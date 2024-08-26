@@ -1,4 +1,4 @@
-use crate::{error::Error, quic::stream::QuicStream, PING, SUCCESS};
+use crate::{error::Error, quic::stream::QuicStream, ConnectCode, SUCCESS};
 use hyper::{
     rt::{Read, Write},
     Uri,
@@ -9,21 +9,62 @@ use hyper_util::{
 };
 use net_parse::Host;
 use quinn::rustls::{pki_types::ServerName, ClientConfig};
-use std::{future::Future, io, pin::Pin, sync::Arc, task::Poll, time::Duration};
+use std::{
+    future::Future,
+    io,
+    net::SocketAddr,
+    pin::Pin,
+    sync::{Arc, Mutex},
+    task::Poll,
+    time::Duration,
+};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
     time::timeout,
 };
 use tokio_rustls::{client::TlsStream, TlsConnector};
 
-use super::ALPN_H2;
+use super::{connect_quic_handshake, ALPN_H2};
+
+/// This struct allows creating a new
+/// QUIC connection (which is heavier)
+/// then creating quic stream.
+#[derive(Clone)]
+pub struct ProxyConnectionMaker {
+    pub endpoint: quinn::Endpoint,
+    pub quic_config: quinn::ClientConfig,
+    pub proxy_server_addr: SocketAddr,
+    pub proxy_server_name: Host,
+    pub target_host: Host,
+    pub target_port: u16,
+    pub connect_timeout: Duration,
+    pub health_check_gap: Duration,
+}
+
+impl ProxyConnectionMaker {
+    pub async fn connect(&self) -> Result<quinn::Connection, Error> {
+        let connect_handshake = connect_quic_handshake(
+            &self.endpoint,
+            &self.quic_config,
+            self.proxy_server_addr,
+            &self.proxy_server_name,
+            &self.target_host,
+            self.target_port,
+        );
+        match timeout(self.connect_timeout, connect_handshake).await {
+            Ok(Ok(conn)) => Ok(conn),
+            Ok(Err(e)) => Err(e),
+            Err(_) => Err(Error::ConnectHandshakeTimeout),
+        }
+    }
+}
 
 #[derive(Clone)]
 pub struct ProxyConnector {
-    pub host: Arc<Host>,
+    pub target_host: Arc<Host>,
     pub tls_client_config: Arc<ClientConfig>,
-    pub timeout: Duration,
-    pub inner: quinn::Connection,
+    pub tcp_connect_timeout: Duration,
+    pub inner: Arc<Mutex<Option<quinn::Connection>>>,
 }
 pub struct ProxyConnection(TokioIo<TlsStream<QuicStream>>);
 
@@ -37,14 +78,20 @@ impl tower::Service<Uri> for ProxyConnector {
     }
 
     fn call(&mut self, _req: Uri) -> Self::Future {
-        let conn_timeout = self.timeout;
+        let conn_timeout = self.tcp_connect_timeout;
         let connection = self.inner.clone();
         let tls_client_config = self.tls_client_config.clone();
-        let host = self.host.clone();
+        let host = self.target_host.clone();
         Box::pin(async move {
+            let Some(connection) = connection.lock().unwrap().as_ref().cloned() else {
+                return Err(io::Error::new(
+                    io::ErrorKind::ConnectionRefused,
+                    "service down, reconnecting",
+                ));
+            };
             match timeout(
                 conn_timeout,
-                connect_tcp_handshake(&connection, tls_client_config, host),
+                connect_tcp_tls_handshake(&connection, tls_client_config, host),
             )
             .await
             {
@@ -58,13 +105,26 @@ impl tower::Service<Uri> for ProxyConnector {
     }
 }
 
-async fn connect_tcp_handshake(
+async fn connect_tcp_tls_handshake(
     connection: &quinn::Connection,
     tls_client_config: Arc<ClientConfig>,
     host: Arc<Host>,
 ) -> Result<ProxyConnection, io::Error> {
+    let stream = open_bi_tcp_handshake(connection, ConnectCode::Connect).await?;
+    let connector = TlsConnector::from(tls_client_config);
+    let sni = ServerName::try_from(host.0.to_string())
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, format!("{e}")))?;
+    let stream = connector.connect(sni, stream).await?;
+    Ok(ProxyConnection(TokioIo::new(stream)))
+}
+
+/// open_bi and say hello and establish tcp conn with target.
+pub(crate) async fn open_bi_tcp_handshake(
+    connection: &quinn::Connection,
+    code: ConnectCode,
+) -> Result<QuicStream, io::Error> {
     let (mut s, mut r) = connection.open_bi().await?;
-    s.write_u8(PING).await?;
+    s.write_u8(code as u8).await?;
     let code = r.read_i32().await?;
     let stream = if code == SUCCESS {
         QuicStream { s, r }
@@ -75,11 +135,7 @@ async fn connect_tcp_handshake(
             e => Err(io::Error::new(io::ErrorKind::Other, format!("{e:?}"))),
         };
     };
-    let connector = TlsConnector::from(tls_client_config);
-    let sni = ServerName::try_from(host.0.to_string())
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, format!("{e}")))?;
-    let stream = connector.connect(sni, stream).await?;
-    Ok(ProxyConnection(TokioIo::new(stream)))
+    Ok(stream)
 }
 
 impl connect::Connection for ProxyConnection {

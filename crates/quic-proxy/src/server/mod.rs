@@ -1,6 +1,6 @@
 pub mod opts;
 
-use crate::{error::Error, quic::stream::QuicStream, HOST_NAME_MAX, PING, SUCCESS};
+use crate::{error::Error, quic::stream::QuicStream, CONNECT, HOST_NAME_MAX, PING, SUCCESS};
 use net_parse::Host;
 use opts::NsResolveOptions;
 use quinn::{Connection, Endpoint, Incoming, RecvStream};
@@ -87,11 +87,8 @@ async fn proxy_server_loop(
                     return;
                 }
             };
-            let Some(mut latest_addr) = *addr.borrow_and_update() else {
-                log::error!("failed to resolve DNS: got None in initial value");
-                return;
-            };
-            log::info!("new connection to {latest_addr}");
+            let mut latest_addr = *addr.borrow_and_update();
+            log::info!("Connection addr resolves to {latest_addr}");
             loop {
                 let (s, r) = tokio::select! {
                     biased;
@@ -104,14 +101,11 @@ async fn proxy_server_loop(
                     },
                     addr_changed = addr.changed() => {
                         if addr_changed.is_err() {
-                            log::error!("failed to resolve DNS: sender dropped");
+                            // this should never happen, since proxy_server_loop
+                            // initiates watch channel close by dropping `addr` receiver.
                             break;
                         }
-                        let Some(new_addr) = *addr.borrow_and_update() else {
-                            log::error!("failed to resolve DNS, got None");
-                            break;
-                        };
-                        latest_addr = new_addr;
+                        latest_addr = *addr.borrow_and_update();
                         continue;
                     },
                     _ = shutdown_tx.closed() => break,
@@ -144,7 +138,12 @@ async fn proxy_to_addr(
     )
     .await
     {
-        Ok(Ok(tcp_stream)) => tcp_stream,
+        Ok(Ok(Some(tcp_stream))) => tcp_stream,
+        Ok(Ok(None)) => {
+            log::debug!("Health check: PONG");
+            drop(close_rx);
+            return;
+        }
         Ok(Err(e)) => {
             log::error!("error making tcp connection {e:?}");
             drop(close_rx);
@@ -170,14 +169,19 @@ async fn proxy_to_addr(
 async fn tcp_conn_handshake(
     quic_connection: &mut QuicStream,
     addr: SocketAddr,
-) -> Result<TcpStream, Error> {
+) -> Result<Option<TcpStream>, Error> {
     // read the ping message
     match quic_connection.read_u8().await {
-        Ok(ping) => {
-            if ping != PING {
-                return Err(Error::WrongPingValue);
+        Ok(code) => match code {
+            CONNECT => {
+                // continue on.
             }
-        }
+            PING => {
+                let _ = quic_connection.write_i32(SUCCESS).await;
+                return Ok(None);
+            }
+            _ => return Err(Error::WrongConnectCode),
+        },
         Err(e) => {
             return Err(Error::IoError(e));
         }
@@ -185,7 +189,7 @@ async fn tcp_conn_handshake(
     match TcpStream::connect(addr).await {
         Ok(s) => {
             let _ = quic_connection.write_i32(SUCCESS).await;
-            Ok(s)
+            Ok(Some(s))
         }
         Err(e) => {
             let error = Error::IoError(e);
@@ -200,7 +204,7 @@ async fn tcp_conn_handshake(
 async fn server_conn_handshake(
     incoming: Incoming,
     options: NsResolveOptions,
-) -> Option<(Connection, watch::Receiver<Option<SocketAddr>>)> {
+) -> Option<(Connection, watch::Receiver<SocketAddr>)> {
     let conn = match incoming.await {
         Ok(conn) => conn,
         Err(e) => {
@@ -233,7 +237,7 @@ async fn server_conn_handshake(
 async fn resolve_addr(
     mut r: RecvStream,
     options: NsResolveOptions,
-) -> Result<watch::Receiver<Option<SocketAddr>>, Error> {
+) -> Result<watch::Receiver<SocketAddr>, Error> {
     let mut bytes = [0u8; HOST_NAME_MAX];
     let host_len = r.read_u8().await.unwrap() as usize;
     if host_len > HOST_NAME_MAX {
@@ -265,13 +269,24 @@ async fn resolve_addr(
     else {
         return Err(Error::DnsLookupError);
     };
-    let (tx, rx) = watch::channel(Some(addr));
+
+    Ok(spawn_dns_refresh(addr, options, host, port))
+}
+
+fn spawn_dns_refresh(
+    initial_addr: SocketAddr,
+    options: NsResolveOptions,
+    host: Host,
+    port: u16,
+) -> watch::Receiver<SocketAddr> {
+    let (tx, rx) = watch::channel(initial_addr);
     tokio::spawn(async move {
         loop {
             sleep(options.ns_refresh_duration).await;
             let mut retry = 0;
             let addr = loop {
                 if retry >= options.ns_resolve_max_retry {
+                    // max retry exceeded, end dns resolve task.
                     break None;
                 }
                 retry += 1;
@@ -292,12 +307,16 @@ async fn resolve_addr(
                 );
                 sleep(options.ns_resolve_retry_gap).await;
             };
-            if tx.send(addr).is_err() {
+            // if connection closed, stop DNS refresh task.
+            if tx.is_closed() {
                 break;
+            }
+            if let Some(addr) = addr {
+                tx.send(addr).ok();
             }
         }
     });
-    Ok(rx)
+    rx
 }
 
 /// listen to shutdown signals, get `sender.closed()` if signaled.
