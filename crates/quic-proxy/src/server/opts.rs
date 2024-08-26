@@ -71,14 +71,5 @@ const fn default_tcp_connect_timeout() -> Duration {
     DEFAULT_TCP_CONNECT_TIMEOUT
 }
 const fn default_ns_resolve_config() -> NsResolveOptions {
-    const {
-        NsResolveOptions {
-            // 1 hour per refresh
-            ns_refresh_duration: Duration::from_secs(3600),
-            // 5 seconds
-            ns_resolve_retry_gap: Duration::from_secs(5),
-            // max 5 minutes
-            ns_resolve_max_retry: 60,
-        }
-    }
+    DEFAULT_NS_RESOLVE_OPTIONS
 }
