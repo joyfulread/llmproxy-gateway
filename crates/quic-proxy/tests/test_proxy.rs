@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 use subprocess::{Exec, Popen};
-use tokio::runtime;
+use tokio::{runtime, time::sleep};
 
 static QUIC_CONFIG: LazyLock<quinn::ClientConfig> = LazyLock::new(|| {
     quinn_client_config(ClientAuthConfig {
@@ -105,24 +105,33 @@ fn test_main() {
 
         let server_drop = server.take();
 
-        // restarting server
-        let new_server = RUNTIME
+        // shutdown server
+        println!("Terminating server");
+        RUNTIME
             .spawn_blocking(move || {
-                println!("Terminating server");
-                {
-                    server_drop.unwrap().0.kill().unwrap();
-                }
-                println!("Restarting server");
-                let new_server = run_server();
-                // wait for client to reconnect;
-                std::thread::sleep(Duration::from_secs(5));
-                new_server
+                server_drop.unwrap().0.kill().unwrap();
             })
             .await
             .unwrap();
+
+        // wait until disconnection is detected.
+        sleep(Duration::from_secs(2)).await;
+
+        let err_resp = client
+            .get("https://httpbin.org/get".try_into().unwrap())
+            .await;
+        println!("Error response after disconnection: {:?}", err_resp);
+        assert!(err_resp.is_err());
+
+        // restarting server
+        println!("Restarting server");
+        let new_server = RUNTIME.spawn_blocking(run_server).await.unwrap();
         server.replace(new_server);
 
-        println!("request test after restart");
+        // ensure that reconnection has happened.
+        sleep(Duration::from_secs(3)).await;
+
+        println!("Request test after restart");
         let response = client
             .get("https://httpbin.org/get".try_into().unwrap())
             .await
