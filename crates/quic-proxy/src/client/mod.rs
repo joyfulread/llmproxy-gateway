@@ -175,7 +175,7 @@ fn spawn_health_check(
                 );
                 sleep(reconnector.health_check_gap).await;
                 if let Ok(new_conn) = reconnector.connect().await {
-                    log::info!("Connection becomes healthy");
+                    log::info!("Proxy connection becomes healthy");
                     connection.lock().unwrap().replace(new_conn);
                     break;
                 }
@@ -203,7 +203,10 @@ async fn connect_quic_handshake(
             .await
         {
             Ok(conn) => {
-                log::warn!("successfully connect to {}", proxy_server_addr);
+                log::warn!(
+                    "Successfully connected to procy server: {}",
+                    proxy_server_addr
+                );
                 break conn;
             }
             Err(e) => {

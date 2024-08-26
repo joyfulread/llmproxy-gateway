@@ -91,7 +91,7 @@ async fn proxy_server_loop(
                 log::error!("failed to resolve DNS: got None in initial value");
                 return;
             };
-            log::info!("new connection to {latest_addr}");
+            log::info!("Connection addr resolves to {latest_addr}");
             loop {
                 let (s, r) = tokio::select! {
                     biased;
