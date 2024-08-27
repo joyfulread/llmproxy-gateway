@@ -249,7 +249,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yml",
- "tokio",
+ "tokio-runtime",
 ]
 
 [[package]]
@@ -275,7 +275,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yml",
- "tokio",
+ "tokio-runtime",
  "url",
 ]
 
@@ -856,7 +856,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yml",
- "tokio",
+ "tokio-runtime",
 ]
 
 [[package]]
@@ -1150,7 +1150,7 @@ dependencies = [
  "hyper 1.4.1",
  "hyper-util",
  "net-parse",
- "tokio",
+ "tokio-runtime",
  "tower",
 ]
 
@@ -1163,7 +1163,7 @@ dependencies = [
  "hyper-util",
  "log",
  "net-parse",
- "tokio",
+ "tokio-runtime",
  "tower",
 ]
 
@@ -1670,7 +1670,7 @@ dependencies = [
  "serde",
  "serde_with",
  "serde_yml",
- "tokio",
+ "tokio-runtime",
 ]
 
 [[package]]
@@ -1782,7 +1782,7 @@ dependencies = [
  "rand",
  "regex",
  "serde",
- "tokio",
+ "tokio-runtime",
  "url",
 ]
 
@@ -1797,7 +1797,7 @@ dependencies = [
  "log",
  "net-parse",
  "serde",
- "tokio",
+ "tokio-runtime",
  "url",
 ]
 
@@ -1914,7 +1914,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
- "tokio",
+ "tokio-runtime",
  "tokio-stream",
  "url",
 ]
@@ -1940,7 +1940,7 @@ dependencies = [
  "serde_json",
  "serde_yml",
  "tiktoken-rs",
- "tokio",
+ "tokio-runtime",
  "tokio-stream",
 ]
 
@@ -2403,7 +2403,7 @@ dependencies = [
  "serde_json",
  "serde_yml",
  "subprocess",
- "tokio",
+ "tokio-runtime",
  "tokio-rustls 0.26.0",
  "tower",
 ]
@@ -3526,6 +3526,13 @@ dependencies = [
  "futures-util",
  "openssl",
  "openssl-sys",
+ "tokio",
+]
+
+[[package]]
+name = "tokio-runtime"
+version = "0.1.0"
+dependencies = [
  "tokio",
 ]
 

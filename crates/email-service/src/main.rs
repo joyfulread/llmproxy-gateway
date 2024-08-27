@@ -35,10 +35,7 @@ fn main() -> io::Result<()> {
     env_logger::init();
 
     // init runtime
-    let rt = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .expect("failed to start runtime");
+    let rt = tokio::init_runtime(CONF.workers).expect("failed to start runtime");
 
     rt.block_on(async {
         let transport = TokioMailer::relay(CONF.outgoing_server.host().unwrap())

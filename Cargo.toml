@@ -14,19 +14,21 @@ members = [
     "crates/auth-service",
     "crates/email-service",
     "crates/keystore",
+    "crates/tokio-runtime",
 ]
 resolver = "2"
 
 [workspace.dependencies]
 auth = { path = "crates/auth" }
+email-service = { path = "crates/email-service" }
 h2c-server = { path = "crates/h2c-server" }
 h2c-client = { path = "crates/h2c-client" }
+keystore = { path = "crates/keystore" }
 llmproxy-gateway = { path = "crates/llmproxy-gateway" }
 net-parse = { path = "crates/net-parse" }
 openai = { path = "crates/openai" }
 quic-proxy = { path = "crates/quic-proxy" }
-keystore = { path = "crates/keystore" }
-email-service = { path = "crates/email-service" }
+tokio = { package = "tokio-runtime", path = "crates/tokio-runtime" }
 
 axum = { version = "0.7", default-features = false, features = [
     "tokio",
@@ -78,6 +80,6 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 serde_yml = "0.0.11"
 tower = { version = "0.4", default-features = false }
-tokio = { version = "1", features = ["full"] }
+tokio-crate = { package = "tokio", version = "1", features = ["full"] }
 tokio-stream = { version = "0.1", default-features = false }
 url = "2.5"

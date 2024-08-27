@@ -22,4 +22,11 @@ pub struct Config {
     pub outgoing_server: Uri,
     /// Credentials
     pub credentials: PathBuf,
+    /// Runtime Workers
+    #[serde(default = "default_workers")]
+    pub workers: usize,
+}
+
+fn default_workers() -> usize {
+    1
 }

@@ -16,7 +16,6 @@ use quic_proxy::{
     quic::client::{quinn_client, quinn_client_config, ClientAuthConfig},
 };
 use std::sync::{Arc, LazyLock};
-use tokio::runtime;
 
 pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let opts = Opts::parse();
@@ -39,11 +38,7 @@ pub struct AppState {
 fn main() -> std::io::Result<()> {
     env_logger::init();
 
-    let runtime = runtime::Builder::new_multi_thread()
-        .worker_threads(CONF.workers)
-        .enable_all()
-        .build()
-        .expect("failed to build runtime");
+    let rt = tokio::init_runtime(CONF.workers).expect("failed to build runtime");
 
     let proxy_client_config = ProxyClientConfig {
         proxy_server_addr: CONF.proxy_server_addr,
@@ -58,7 +53,7 @@ fn main() -> std::io::Result<()> {
         cert: CONF.cert.clone(),
     })?;
 
-    runtime.block_on(async move {
+    rt.block_on(async move {
         let endpoint = quinn_client()?;
         {
             let http_client = proxy_client(
