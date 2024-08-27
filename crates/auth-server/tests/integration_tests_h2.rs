@@ -19,10 +19,7 @@ fn client() -> reqwest::Client {
 
 #[test]
 fn test_auth_server() {
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-        .unwrap();
+    let rt = tokio::init_runtime(0).unwrap();
 
     rt.block_on(async {
         let test_data = load_test_data(TEST_DATA_CSV).await;

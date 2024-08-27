@@ -6,13 +6,9 @@ use quic_proxy::{
 fn main() -> std::io::Result<()> {
     env_logger::init();
 
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .worker_threads(CONF.workers)
-        .build()
-        .expect("failed to build tokio runtime");
+    let rt = tokio::init_runtime(CONF.workers).expect("failed to start runtime");
 
-    runtime.block_on(async {
+    rt.block_on(async {
         run_proxy_server(
             init_server(CONF.bind, &CONF.key, &CONF.cert, &CONF.client_sni).await?,
             CONF.quic_connect_timeout,

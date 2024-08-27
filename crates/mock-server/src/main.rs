@@ -114,10 +114,7 @@ fn main() -> std::io::Result<()> {
         )
         .with_state(state);
 
-    let rt = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .expect("failed to start runtime");
+    let rt = tokio::init_runtime(0).expect("failed to start runtime");
 
     rt.block_on(run_server_h2c(&app, &addr, ServerConfig::default()))
 }

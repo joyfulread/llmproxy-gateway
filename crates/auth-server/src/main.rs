@@ -34,11 +34,7 @@ fn main() -> std::io::Result<()> {
         .expect("failed to create h2c client");
 
     // init runtime
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .worker_threads(CONF.workers)
-        .build()
-        .expect("failed to start runtime");
+    let rt = tokio::init_runtime(CONF.workers).expect("failed to start runtime");
 
     rt.block_on(async move {
         let key_store = Arc::new(

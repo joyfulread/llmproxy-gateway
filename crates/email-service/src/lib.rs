@@ -22,10 +22,7 @@ mod test_send_mail {
 
     #[test]
     fn test_send_mail() {
-        let rt = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap();
+        let rt = tokio::init_runtime(1).unwrap();
         let client: H2cClient<Body> = client_h2c(
             "unix:/tmp/email-service.sock".try_into().unwrap(),
             Default::default(),
