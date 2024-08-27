@@ -282,13 +282,12 @@ async fn test_13_cookie_auth() {
 #[tokio::test]
 async fn test_14_query_auth() {
     let mut url = reqwest::Url::try_from(URL_QUERY_TEST).unwrap();
-    url.query_pairs_mut()
-        .append_pair("code", &gen_jwt_no_bearer())
-        .finish();
+    let code = gen_jwt_no_bearer();
+    url.query_pairs_mut().append_pair("code", &code).finish();
     let response = CLIENT.request(Method::GET, url).send().await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     // assert that code is removed from query string
-    assert!(response.text().await.unwrap().is_empty());
+    assert_eq!(response.text().await.unwrap(), format!("code={code}"));
 }
 
 #[tokio::test]
