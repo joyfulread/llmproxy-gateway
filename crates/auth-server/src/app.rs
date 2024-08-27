@@ -36,6 +36,11 @@ pub struct AuthApp {
 
 const REFRESH_PREFIX: &[u8] = b"refresh:";
 
+#[inline]
+fn refresh_set_key(sub: u64) -> Vec<u8> {
+    make_key(REFRESH_PREFIX, &sub.to_be_bytes())
+}
+
 impl AuthApp {
     fn new_access_token(&self, sub: u64) -> Option<String> {
         new_access_token(&self.access_private_key, sub).map_or_else(
@@ -54,14 +59,21 @@ impl AuthApp {
             &mut self.rng.lock().unwrap(),
         );
         match gen_result {
-            Ok((token, jti_bytes)) => {
+            Ok((token, claims, jti_bytes)) => {
                 // write new token to key store
-                self.key_store
-                    .set_ex(
-                        make_key(REFRESH_PREFIX, &jti_bytes),
+                if !self
+                    .key_store
+                    .zadd_ex_limit_rm_min(
+                        refresh_set_key(sub),
+                        claims.exp,
+                        &jti_bytes,
                         CONF.refresh_token_valid_for_secs,
+                        CONF.max_refresh_token_per_user,
                     )
-                    .await;
+                    .await
+                {
+                    return None;
+                }
                 Some(token)
             }
             Err(e) => {
@@ -133,7 +145,7 @@ pub async fn signout(State(app): State<AuthApp>, req: Request) -> impl IntoRespo
 
     if app
         .key_store
-        .del(make_key(REFRESH_PREFIX, &jti_bytes))
+        .zrem(refresh_set_key(refresh_token.sub), &jti_bytes)
         .await
     {
         let Ok(response) = Response::builder()
@@ -168,10 +180,12 @@ pub async fn refresh(State(app): State<AuthApp>, req: Request) -> impl IntoRespo
         return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    if let Some(true) = app
+    if app
         .key_store
-        .contains(make_key(REFRESH_PREFIX, &jti_bytes))
+        .zscore(refresh_set_key(refresh_token.sub), &jti_bytes)
         .await
+        .is_some()
+    // we don't have to verify exp here, that's the gateway's job.
     {
         app.new_access_token(refresh_token.sub).map_or_else(
             || StatusCode::INTERNAL_SERVER_ERROR.into_response(),

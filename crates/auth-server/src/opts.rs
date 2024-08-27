@@ -36,6 +36,9 @@ pub struct Config {
     /// The duration in seconds for which a refresh token is valid.
     #[serde(default = "default_refresh_token_valid_for_secs")]
     pub refresh_token_valid_for_secs: u64,
+    /// Max number of refresh tokens per user id.
+    #[serde(default = "default_max_refresh_token_per_user")]
+    pub max_refresh_token_per_user: u32,
     #[serde(default = "default_workers")]
     pub workers: usize,
 }
@@ -46,6 +49,10 @@ fn default_access_token_valid_for_secs() -> u64 {
 
 fn default_refresh_token_valid_for_secs() -> u64 {
     30 * 24 * 60 * 60
+}
+
+fn default_max_refresh_token_per_user() -> u32 {
+    8
 }
 
 fn default_workers() -> usize {
