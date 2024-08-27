@@ -351,6 +351,29 @@ async fn test_19_body_size_limit_one_byte() {
 }
 
 #[tokio::test]
+async fn test_20_wildcard_rewrite() {
+    let url = reqwest::Url::try_from(
+        format!("{}/wildcard_rewrite_test/some_path/other", URL_ALT).as_str(),
+    )
+    .unwrap();
+    let response = CLIENT.request(Method::GET, url).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.text().await.unwrap(), "/other");
+
+    let url = reqwest::Url::try_from(
+        format!(
+            "{}/wildcard_rewrite_test/some_path/other/even/longer?some=params",
+            URL_ALT
+        )
+        .as_str(),
+    )
+    .unwrap();
+    let response = CLIENT.request(Method::GET, url).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.text().await.unwrap(), "/other/even/longer");
+}
+
+#[tokio::test]
 async fn test_99_http_request_invalid() {
     let result = CLIENT
         .request(Method::GET, "http://example.com:8443")

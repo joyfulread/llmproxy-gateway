@@ -72,6 +72,12 @@ hosts:
         methods_allowed: ["PUT"]
         auth: null
 
+      - path: "/wildcard_rewrite_test/some_path/*"
+        rewrite_path: "/wildcard/*"
+        backend: "example_api_backend"
+        methods_allowed: ["GET"]
+        auth: null
+
   www.example.com:
     jwt_public_key: "keys/eddsa_mock_public.pem"
     endpoints:
@@ -140,6 +146,12 @@ hosts:
       - path: "/wildcard/ignored"
         backend: "example_api_backend"
         methods_allowed: ["PUT"]
+        auth: null
+
+      - path: "/wildcard_rewrite_test/some_path/*"
+        rewrite_path: "/wildcard/*"
+        backend: "example_api_backend"
+        methods_allowed: ["GET"]
         auth: null
 
 backends:

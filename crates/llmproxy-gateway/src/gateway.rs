@@ -137,9 +137,7 @@ impl ProxyHttp for GateWay {
         ctx.load_balancer = Some(endpoint.load_balancer.clone());
         ctx.path_rewrite = match &endpoint.rewrite_to {
             Some(EndpointMatch::Full(path_rewrite)) => Some(path_rewrite.clone()),
-            Some(EndpointMatch::StartsWith(path_start)) => {
-                Some(format!("{path_start}/{path_tail}"))
-            }
+            Some(EndpointMatch::StartsWith(path_start)) => Some(format!("{path_start}{path_tail}")),
             None => None,
         };
         ctx.filtered = false;
