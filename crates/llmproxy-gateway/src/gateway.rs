@@ -2,7 +2,7 @@
 use crate::counters::*;
 use crate::defaults::{DEFAULT_PEER_OPTIONS, ROBIN_ROUND_MAX_ITER};
 use crate::proxy_config_file::AuthMethod;
-use crate::proxy_service::{AuthSettings, Hosts};
+use crate::proxy_service::{AuthSettings, EndPoint, EndPoints, Hosts};
 use async_trait::async_trait;
 use bytes::Bytes;
 use cookie::Cookie;
@@ -32,9 +32,7 @@ pub struct RequestCtx {
     /// caching the load balancer.
     load_balancer: Option<Arc<LoadBalancer<RoundRobin>>>,
     /// whether should rewrite the path
-    path_rewrite: Option<Uri>,
-    /// query string rewrite.
-    query_rewrite: Option<String>,
+    uri_rewrite: Option<Uri>,
     /// whether the request is barred by `request_filter`.
     filtered: bool,
     /// maximum body size limit before sending paylod too large error.
@@ -48,94 +46,34 @@ impl ProxyHttp for GateWay {
         RequestCtx {
             claims: None,
             load_balancer: None,
-            path_rewrite: None,
-            query_rewrite: None,
+            uri_rewrite: None,
             filtered: false,
             body_size_limit: None,
         }
     }
 
     async fn request_filter(&self, session: &mut Session, ctx: &mut Self::CTX) -> Result<bool> {
-        // get hosts from h2 / http1.1
-        let host_uri = session
-            .get_header(HOST)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|host_uri| Uri::from_str(host_uri).ok());
-        let option_host = if session.is_http2() {
-            session.req_header().uri.host()
+        if session.is_http2() {
+            let Some(host) = session.req_header().uri.host() else {
+                return Self::reject(StatusCode::BAD_REQUEST, session, ctx).await;
+            };
+            let Some(endpoints) = self.hosts.get(host) else {
+                return Self::reject(StatusCode::NOT_FOUND, session, ctx).await;
+            };
+            self.request_filter_inner(endpoints, session, ctx).await
         } else {
-            host_uri.as_ref().and_then(|host_uri| host_uri.host())
-        };
-
-        let Some(host) = option_host else {
-            // HOST missing
-            return Self::reject(StatusCode::BAD_REQUEST, session, ctx).await;
-        };
-        let Some(endpoints) = self.hosts.get(host) else {
-            // Unknown HOST
-            return Self::reject(StatusCode::NOT_FOUND, session, ctx).await;
-        };
-        let Some(endpoint) = endpoints.get(session.req_header().uri.path()) else {
-            // Unknown endpoint
-            return Self::reject(StatusCode::NOT_FOUND, session, ctx).await;
-        };
-        if let Some(methods_allowed) = &endpoint.methods_allowed {
-            if !methods_allowed.contains(&session.req_header().method) {
-                // Method not allowed
-                return Self::reject(StatusCode::METHOD_NOT_ALLOWED, session, ctx).await;
-            }
-        }
-
-        // ip rate limiting
-        if let Some(ip_rate_limiter) = &endpoint.ip_rate_limiter {
-            let Some(client_addrs) = session.client_addr() else {
-                // Unknown client address
-                return Self::reject(StatusCode::INTERNAL_SERVER_ERROR, session, ctx).await;
+            let host_uri = session
+                .get_header(HOST)
+                .and_then(|value| value.to_str().ok())
+                .and_then(|host_uri| Uri::from_str(host_uri).ok());
+            let Some(host) = host_uri.as_ref().and_then(|uri| uri.host()) else {
+                return Self::reject(StatusCode::BAD_REQUEST, session, ctx).await;
             };
-            if !ip_rate_limiter.should_allow(client_addrs) {
-                // Rate limit exceeded
-                return Self::rate_limit_response(ip_rate_limiter.duration, session, ctx).await;
-            }
-        }
-
-        // Authentication required
-        if let AuthSettings::Private {
-            rate,
-            auth,
-            jwt_public_key,
-        } = &endpoint.auth
-        {
-            let Some(token) = (match auth {
-                AuthMethod::Cookie { name } => Self::extract_cookie(name, session),
-                AuthMethod::Query { name } => Self::process_query(name, session, ctx),
-                AuthMethod::Bearer => Self::extract_bearer(session),
-            }) else {
-                // no authorization header
-                return Self::reject(StatusCode::UNAUTHORIZED, session, ctx).await;
+            let Some(endpoints) = self.hosts.get(host) else {
+                return Self::reject(StatusCode::NOT_FOUND, session, ctx).await;
             };
-
-            let Some((claims, payload)) =
-                auth::decode_claims::<auth::Claims>(token, jwt_public_key)
-            else {
-                // invalid jwt
-                return Self::reject(StatusCode::UNAUTHORIZED, session, ctx).await;
-            };
-
-            if let Some(rate_limiter) = rate {
-                if !rate_limiter.should_allow(&claims.sub) {
-                    // Rate limit exceeded
-                    return Self::rate_limit_response(rate_limiter.duration, session, ctx).await;
-                }
-            }
-
-            ctx.claims = Some(payload.to_string());
+            self.request_filter_inner(endpoints, session, ctx).await
         }
-
-        ctx.body_size_limit = endpoint.body_size_limit;
-        ctx.load_balancer = Some(endpoint.load_balancer.clone());
-        ctx.path_rewrite = endpoint.rewrite_to.clone();
-        ctx.filtered = false;
-        Ok(false)
     }
 
     async fn upstream_peer(
@@ -170,7 +108,7 @@ impl ProxyHttp for GateWay {
 
     async fn upstream_request_filter(
         &self,
-        session: &mut Session,
+        _session: &mut Session,
         upstream_request: &mut RequestHeader,
         ctx: &mut Self::CTX,
     ) -> Result<()>
@@ -181,31 +119,9 @@ impl ProxyHttp for GateWay {
             // authorized connections read userid from authorization headers
             upstream_request.insert_header(AUTHORIZATION, claims)?;
         }
-        if ctx.path_rewrite.is_none() && ctx.query_rewrite.is_none() {
-            return Ok(());
-        } /* else rewrite url */
-        let mut new_url_parts = Parts::default();
-        new_url_parts.scheme = upstream_request.uri.scheme().cloned();
-        new_url_parts.authority = upstream_request.uri.authority().cloned();
-        let path = match &ctx.path_rewrite {
-            Some(rewrite_path) => rewrite_path.path(),
-            None => upstream_request.uri.path(),
-        };
-        let query = match &ctx.query_rewrite {
-            Some(rewrite_query) => Some(rewrite_query.as_str()),
-            None => upstream_request
-                .uri
-                .path_and_query()
-                .and_then(|p| p.query()),
-        };
-        let path_and_query = query
-            .and_then(|query| if query.is_empty() { None } else { Some(query) })
-            .map_or_else(|| path.to_string(), |query| format!("{}?{}", path, query));
-        new_url_parts.path_and_query =
-            PathAndQuery::from_maybe_shared(Bytes::from(path_and_query)).ok();
-        let uri = Uri::from_parts(new_url_parts).unwrap_or_default();
-        upstream_request.set_uri(uri.clone());
-        session.req_header_mut().set_uri(uri); // change this for removing credential from logging
+        if let Some(uri) = ctx.uri_rewrite.take() {
+            upstream_request.set_uri(uri);
+        }
         Ok(())
     }
 
@@ -317,6 +233,78 @@ impl ProxyHttp for GateWay {
 }
 
 impl GateWay {
+    async fn request_filter_inner(
+        &self,
+        endpoints: &EndPoints,
+        session: &mut Session,
+        ctx: &mut RequestCtx,
+    ) -> Result<bool> {
+        let Some((endpoint, path_tail)) =
+            match_endpoint(endpoints, session.req_header().uri.path())
+        else {
+            // Unknown endpoint
+            return Self::reject(StatusCode::NOT_FOUND, session, ctx).await;
+        };
+        if let Some(methods_allowed) = &endpoint.methods_allowed {
+            if !methods_allowed.contains(&session.req_header().method) {
+                // Method not allowed
+                return Self::reject(StatusCode::METHOD_NOT_ALLOWED, session, ctx).await;
+            }
+        }
+
+        // ip rate limiting
+        if let Some(ip_rate_limiter) = &endpoint.ip_rate_limiter {
+            let Some(client_addrs) = session.client_addr() else {
+                // Unknown client address
+                return Self::reject(StatusCode::INTERNAL_SERVER_ERROR, session, ctx).await;
+            };
+            if !ip_rate_limiter.should_allow(client_addrs) {
+                // Rate limit exceeded
+                return Self::rate_limit_response(ip_rate_limiter.duration, session, ctx).await;
+            }
+        }
+
+        // Authentication required
+        if let AuthSettings::Private {
+            rate,
+            auth,
+            jwt_public_key,
+        } = &endpoint.auth
+        {
+            let Some(token) = (match auth {
+                AuthMethod::Cookie { name } => Self::extract_cookie(name, session),
+                AuthMethod::Query { name } => Self::process_query(name, session),
+                AuthMethod::Bearer => Self::extract_bearer(session),
+            }) else {
+                // no authorization header
+                return Self::reject(StatusCode::UNAUTHORIZED, session, ctx).await;
+            };
+
+            let Some((claims, payload)) =
+                auth::decode_claims::<auth::Claims>(token, jwt_public_key)
+            else {
+                // invalid jwt
+                return Self::reject(StatusCode::UNAUTHORIZED, session, ctx).await;
+            };
+
+            if let Some(rate_limiter) = rate {
+                if !rate_limiter.should_allow(&claims.sub) {
+                    // Rate limit exceeded
+                    return Self::rate_limit_response(rate_limiter.duration, session, ctx).await;
+                }
+            }
+
+            ctx.claims = Some(payload.to_string());
+        }
+
+        ctx.body_size_limit = endpoint.body_size_limit;
+        ctx.load_balancer = Some(endpoint.load_balancer.clone());
+        ctx.uri_rewrite =
+            Self::rewrite_path(&session.req_header().uri, &endpoint.rewrite_to, path_tail);
+        ctx.filtered = false;
+        Ok(false)
+    }
+
     /// Extract the bearer token from the header,
     /// and also strips the `bearer` prefix.
     fn extract_bearer(session: &Session) -> Option<&str> {
@@ -354,38 +342,22 @@ impl GateWay {
     /// This does several things.
     /// - Iterate through the query string and returns the first value of `name`.
     /// - Remove all pairs that have `name` as key.
-    fn process_query<'a>(
-        name: &str,
-        session: &'a Session,
-        ctx: &mut RequestCtx,
-    ) -> Option<&'a str> {
+    fn process_query<'a>(name: &str, session: &'a Session) -> Option<&'a str> {
         session
             .req_header()
             .uri
             .path_and_query()
             .and_then(|pq| pq.query())
             .and_then(|q| {
-                let mut code_found = None;
-                let mut non_secret_queries = Vec::new();
-                for pair in q.split('&') {
+                q.split('&').find_map(|pair| {
                     let (q_name, value) = pair.split_once('=').unwrap_or((pair, ""));
                     if q_name == name {
-                        // Only take the first one.
-                        // We expect the query string to have only one `name`.
-                        // Anything otherwise is considered implementation error.
-                        if code_found.is_none() {
-                            code_found = Some(value);
-                        }
+                        // We expect the query string to have only one `name`-d secret.
+                        Some(value)
                     } else {
-                        // push non_secret_queries
-                        non_secret_queries.push(pair);
+                        None
                     }
-                }
-                // remove sensitive query strings that are already verified.
-                if code_found.is_some() {
-                    ctx.query_rewrite = Some(non_secret_queries.join("&"))
-                }
-                code_found
+                })
             })
     }
 
@@ -411,6 +383,38 @@ impl GateWay {
                 log::error!("failed to send error response to downstream: {e}");
             });
         Ok(true)
+    }
+
+    fn rewrite_path(
+        uri: &Uri,
+        path_rewrite: &Option<EndpointMatch>,
+        path_tail: &str,
+    ) -> Option<Uri> {
+        let Some(path_rewrite) = path_rewrite else {
+            return None;
+        };
+        let mut new_url_parts = Parts::default();
+        new_url_parts.scheme = uri.scheme().cloned();
+        new_url_parts.authority = uri.authority().cloned();
+
+        let query = uri.path_and_query().and_then(|p| p.query());
+        let path_and_query = match (path_rewrite, query) {
+            (EndpointMatch::Full(path_rewrite), Some(query)) => {
+                format!("{path_rewrite}?{query}")
+            }
+            (EndpointMatch::StartsWith(path_start), Some(query)) => {
+                format!("{path_start}{path_tail}?{query}")
+            }
+            (EndpointMatch::Full(path_rewrite), None) => path_rewrite.clone(),
+            (EndpointMatch::StartsWith(path_start), None) => {
+                format!("{path_start}{path_tail}")
+            }
+        };
+        new_url_parts.path_and_query =
+            PathAndQuery::from_maybe_shared(Bytes::from(path_and_query)).ok();
+
+        let uri = Uri::from_parts(new_url_parts).unwrap_or_default();
+        Some(uri)
     }
 }
 
@@ -447,10 +451,14 @@ impl<V> VecGet<V> for Box<[(String, V)]> {
     }
 }
 
-impl<V> VecGet<V> for Box<[(EndpointMatch, V)]> {
-    fn get(&self, key: &str) -> Option<&V> {
-        self.iter().find(|(k, _)| k.matches(key)).map(|(_, v)| v)
-    }
+/// Returns endpoint found and path tail (for starts-with match).
+fn match_endpoint<'a, 'b>(
+    endpoints: &'a EndPoints,
+    path: &'b str,
+) -> Option<(&'a EndPoint, &'b str)> {
+    endpoints
+        .iter()
+        .find_map(|(matcher, endpoint)| matcher.matches(path).map(|tail| (endpoint, tail)))
 }
 
 impl Debug for RateLimiter {

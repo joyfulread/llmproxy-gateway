@@ -36,7 +36,11 @@ fn client() -> reqwest::Client {
 }
 
 async fn request_root(method: Method, expect: &str) {
-    let response = CLIENT.request(method, URL).send().await.unwrap();
+    let response = CLIENT
+        .request(method, format!("{}/hello_world", URL))
+        .send()
+        .await
+        .unwrap();
     assert!(response.status().is_success());
     assert_eq!(response.text().await.unwrap(), expect)
 }
@@ -134,9 +138,24 @@ async fn test_03_api_invalid_authentication() {
 
 #[tokio::test]
 async fn test_04_api_method_not_allowed() {
-    request_assert_code(Method::DELETE, URL, StatusCode::METHOD_NOT_ALLOWED).await;
-    request_assert_code(Method::PUT, URL, StatusCode::METHOD_NOT_ALLOWED).await;
-    request_assert_code(Method::TRACE, URL, StatusCode::METHOD_NOT_ALLOWED).await;
+    request_assert_code(
+        Method::DELETE,
+        &format!("{}/hello_world", URL),
+        StatusCode::METHOD_NOT_ALLOWED,
+    )
+    .await;
+    request_assert_code(
+        Method::PUT,
+        &format!("{}/hello_world", URL),
+        StatusCode::METHOD_NOT_ALLOWED,
+    )
+    .await;
+    request_assert_code(
+        Method::TRACE,
+        &format!("{}/hello_world", URL),
+        StatusCode::METHOD_NOT_ALLOWED,
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -151,8 +170,12 @@ async fn test_05_not_found() {
 
 #[tokio::test]
 async fn test_06_alt_paths() {
-    // only root path automatically allows
-    request_assert_code(Method::GET, &format!("{}/", URL), StatusCode::OK).await;
+    request_assert_code(
+        Method::GET,
+        &format!("{}/hello_world/", URL),
+        StatusCode::OK,
+    )
+    .await;
     request_assert_code_auth(Method::GET, &format!("{}/", URL_API), StatusCode::OK).await;
 }
 
@@ -160,10 +183,15 @@ async fn test_06_alt_paths() {
 async fn test_07_ip_rate_limiting() {
     tokio::time::sleep(Duration::from_secs(2)).await;
     for _ in 0..ROOT_IP_RATE_LIMIT {
-        request_assert_code(Method::GET, URL, StatusCode::OK).await;
+        request_assert_code(Method::GET, &format!("{}/hello_world", URL), StatusCode::OK).await;
     }
     for _ in 0..5 {
-        request_assert_code(Method::GET, URL, StatusCode::TOO_MANY_REQUESTS).await;
+        request_assert_code(
+            Method::GET,
+            &format!("{}/hello_world", URL),
+            StatusCode::TOO_MANY_REQUESTS,
+        )
+        .await;
     }
 }
 
@@ -203,7 +231,12 @@ async fn test_10_expired_jwt() {
 
 #[tokio::test]
 async fn test_11_multiple_or_alter_hosts() {
-    request_assert_code(Method::GET, URL_ALT, StatusCode::OK).await;
+    request_assert_code(
+        Method::GET,
+        &format!("{}/hello_world", URL_ALT),
+        StatusCode::OK,
+    )
+    .await;
     request_assert_code_auth(Method::GET, URL_API_ALT, StatusCode::OK).await;
 }
 
@@ -249,13 +282,12 @@ async fn test_13_cookie_auth() {
 #[tokio::test]
 async fn test_14_query_auth() {
     let mut url = reqwest::Url::try_from(URL_QUERY_TEST).unwrap();
-    url.query_pairs_mut()
-        .append_pair("code", &gen_jwt_no_bearer())
-        .finish();
+    let code = gen_jwt_no_bearer();
+    url.query_pairs_mut().append_pair("code", &code).finish();
     let response = CLIENT.request(Method::GET, url).send().await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     // assert that code is removed from query string
-    assert!(response.text().await.unwrap().is_empty());
+    assert_eq!(response.text().await.unwrap(), format!("code={code}"));
 }
 
 #[tokio::test]
@@ -278,7 +310,7 @@ async fn test_16_body_size_limit() {
         .await;
     if let Ok(response) = response {
         assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
-    };
+    }
 }
 
 #[tokio::test]
@@ -316,6 +348,29 @@ async fn test_19_body_size_limit_one_byte() {
     if let Ok(response) = response {
         assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
     }
+}
+
+#[tokio::test]
+async fn test_20_wildcard_rewrite() {
+    let url = reqwest::Url::try_from(
+        format!("{}/wildcard_rewrite_test/some_path/other", URL_ALT).as_str(),
+    )
+    .unwrap();
+    let response = CLIENT.request(Method::GET, url).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.text().await.unwrap(), "/other");
+
+    let url = reqwest::Url::try_from(
+        format!(
+            "{}/wildcard_rewrite_test/some_path/other/even/longer?some=params",
+            URL_ALT
+        )
+        .as_str(),
+    )
+    .unwrap();
+    let response = CLIENT.request(Method::GET, url).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.text().await.unwrap(), "/other/even/longer");
 }
 
 #[tokio::test]

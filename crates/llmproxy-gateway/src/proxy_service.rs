@@ -8,7 +8,7 @@ use crate::{
     },
 };
 use auth::DecodingKey;
-use http::{Extensions, Method, Uri};
+use http::{Extensions, Method};
 use net_parse::{EndpointMatch, Host, SocketAddr};
 use pingora_core::{
     apps::prometheus_http_app::PrometheusServer,
@@ -26,7 +26,6 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Debug,
     path::Path,
-    str::FromStr,
     sync::Arc,
 };
 
@@ -117,7 +116,7 @@ pub type EndPoints = Box<[(EndpointMatch, EndPoint)]>;
 
 #[derive(Clone)]
 pub struct EndPoint {
-    pub rewrite_to: Option<Uri>, // rewrite the request uri to canonical form.
+    pub rewrite_to: Option<EndpointMatch>, // rewrite the request uri to canonical form.
     pub load_balancer: Arc<LoadBalancer<RoundRobin>>,
     pub ip_rate_limiter: Option<Arc<RateLimiter>>,
     pub methods_allowed: Option<Vec<Method>>,
@@ -236,6 +235,18 @@ fn create_endpoint_alts(
         }
     };
 
+    let rewrite_to = match (&conf.rewrite_path, &conf.path) {
+        (Some(EndpointMatch::StartsWith(_)), EndpointMatch::StartsWith(_))
+        | (Some(EndpointMatch::Full(_)), EndpointMatch::Full(_)) => conf.rewrite_path,
+        (None, _) => None,
+        (Some(EndpointMatch::StartsWith(_)), EndpointMatch::Full(_)) => {
+            return Err("rewrite_path cannot be wildcard for non-wildcard endpoint".into());
+        }
+        (Some(EndpointMatch::Full(_)), EndpointMatch::StartsWith(_)) => {
+            return Err("rewrite_path must be wildcard for wildcard endpoint".into());
+        }
+    };
+
     let mut endpoints = Vec::with_capacity(1 + conf.alternative_paths.len());
     endpoints.push((
         conf.path.clone(),
@@ -244,7 +255,7 @@ fn create_endpoint_alts(
             ip_rate_limiter: ip_rate_limiter.clone(),
             methods_allowed: methods_allowed.clone(),
             auth: auth.clone(),
-            rewrite_to: None,
+            rewrite_to: rewrite_to.clone(),
             body_size_limit: conf.body_size_limit,
         },
     ));
@@ -253,23 +264,22 @@ fn create_endpoint_alts(
         return Ok(endpoints);
     }
 
-    // now that there are some alternative_paths:
+    // Now that there are some alternative_paths, and we do not allow wildcard.
     let EndpointMatch::Full(endpoint_path) = conf.path else {
         return Err("alternative paths not supported for match`*` endpoint".into());
     };
 
     // prepare alternative paths
-    let canonical =
-        Uri::from_str(&endpoint_path).map_err(|_| "invalid endpoint_path (should never happen)")?;
+    let endpoint_path = Some(EndpointMatch::Full(endpoint_path));
     for alt in conf.alternative_paths {
         endpoints.push((
-            alt,
+            EndpointMatch::Full(alt.0),
             EndPoint {
                 load_balancer: load_balancer.clone(),
                 ip_rate_limiter: ip_rate_limiter.clone(),
                 methods_allowed: methods_allowed.clone(),
                 auth: auth.clone(),
-                rewrite_to: Some(canonical.clone()), // canonical path for rewrite
+                rewrite_to: rewrite_to.clone().or_else(|| endpoint_path.clone()),
                 body_size_limit: conf.body_size_limit,
             },
         ));

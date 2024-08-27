@@ -1,6 +1,6 @@
 use crate::defaults::*;
 use http::{uri::Scheme, Uri};
-use net_parse::{EndpointMatch, Host, SocketAddr};
+use net_parse::{EndpointMatch, EndpointPath, Host, SocketAddr};
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, HashSet},
@@ -156,10 +156,16 @@ pub struct EndpointConfig {
     /// Empty list means all methods are allowed.
     /// Example: ["GET", "POST"].
     pub methods_allowed: HashSet<Method>,
+    /// Rewrite request path.
+    /// This will rewrite downstream request path.
+    /// Not allowed when path is a match `*` kind.
+    #[serde(default)]
+    pub rewrite_path: Option<EndpointMatch>,
     /// Alternative paths to the endpoint.
     /// Useful for dealing with trailing slash.
+    /// Not allowed when path is a match `*` kind.
     #[serde(default)]
-    pub alternative_paths: Vec<EndpointMatch>,
+    pub alternative_paths: Vec<EndpointPath>,
     /// Rate limit for the endpoint in requests per second by ip.
     /// You may want to raise this higher for private APIs.
     /// Note that this sums up all methods allowed.

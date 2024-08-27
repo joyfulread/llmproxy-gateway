@@ -4,9 +4,11 @@ hosts:
   example.com:
     jwt_public_key: "keys/eddsa_mock_public.pem"
     endpoints:
-      - path: "/"
+      - path: "/hello_world"
         backend: "example_root_backend"
         methods_allowed: ["GET", "POST"]
+        rewrite_path: "/"
+        alternative_paths: ["/hello_world/"]
         ip_rate_limit:
           limit: 20
         auth: null
@@ -70,12 +72,20 @@ hosts:
         methods_allowed: ["PUT"]
         auth: null
 
+      - path: "/wildcard_rewrite_test/some_path/*"
+        rewrite_path: "/wildcard/*"
+        backend: "example_api_backend"
+        methods_allowed: ["GET"]
+        auth: null
+
   www.example.com:
     jwt_public_key: "keys/eddsa_mock_public.pem"
     endpoints:
-      - path: "/"
+      - path: "/hello_world"
         backend: "example_root_backend"
         methods_allowed: ["GET", "POST"]
+        rewrite_path: "/"
+        alternative_paths: ["/hello_world/"]
         ip_rate_limit:
           limit: 20
         auth: null
@@ -136,6 +146,12 @@ hosts:
       - path: "/wildcard/ignored"
         backend: "example_api_backend"
         methods_allowed: ["PUT"]
+        auth: null
+
+      - path: "/wildcard_rewrite_test/some_path/*"
+        rewrite_path: "/wildcard/*"
+        backend: "example_api_backend"
+        methods_allowed: ["GET"]
         auth: null
 
 backends:
