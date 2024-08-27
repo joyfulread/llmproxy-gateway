@@ -67,6 +67,10 @@ hosts:
         backend: "example_api_backend"
         # Allow all HTTP methods
         methods_allowed: []
+        # Rewrite request path.
+        # This will rewrite downstream request path.
+        # Not allowed when path is a match `*` kind.
+        rewrite_path: "/internal/api"
         # Alternative paths, useful for dealing with trailing slash
         # Note that the paths will be rewritten to the canonical path,
         # Alternative paths are not allowed if the path uses `*`-wildcard.

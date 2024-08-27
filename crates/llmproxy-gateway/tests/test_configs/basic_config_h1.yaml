@@ -4,9 +4,11 @@ hosts:
   example.com:
     jwt_public_key: "keys/eddsa_mock_public.pem"
     endpoints:
-      - path: "/"
+      - path: "/hello_world"
         backend: "example_root_backend"
         methods_allowed: ["GET", "POST"]
+        rewrite_path: "/"
+        alternative_paths: ["/hello_world/"]
         ip_rate_limit:
           limit: 20
         auth: null
@@ -73,9 +75,11 @@ hosts:
   www.example.com:
     jwt_public_key: "keys/eddsa_mock_public.pem"
     endpoints:
-      - path: "/"
+      - path: "/hello_world"
         backend: "example_root_backend"
         methods_allowed: ["GET", "POST"]
+        rewrite_path: "/"
+        alternative_paths: ["/hello_world/"]
         ip_rate_limit:
           limit: 20
         auth: null

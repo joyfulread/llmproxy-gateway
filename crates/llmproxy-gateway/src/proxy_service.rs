@@ -236,6 +236,19 @@ fn create_endpoint_alts(
         }
     };
 
+    let rewrite_to = match conf.rewrite_path {
+        Some(rewrite_to) => {
+            if matches!(conf.path, EndpointMatch::StartsWith(_)) {
+                return Err("path rewrite not supported for match`*` endpoint".into());
+            }
+            Some(
+                Uri::from_str(&rewrite_to)
+                    .map_err(|_| "invalid rewrite_path (should never happen)")?,
+            )
+        }
+        None => None,
+    };
+
     let mut endpoints = Vec::with_capacity(1 + conf.alternative_paths.len());
     endpoints.push((
         conf.path.clone(),
@@ -244,7 +257,7 @@ fn create_endpoint_alts(
             ip_rate_limiter: ip_rate_limiter.clone(),
             methods_allowed: methods_allowed.clone(),
             auth: auth.clone(),
-            rewrite_to: None,
+            rewrite_to: rewrite_to.clone(),
             body_size_limit: conf.body_size_limit,
         },
     ));
@@ -263,13 +276,13 @@ fn create_endpoint_alts(
         Uri::from_str(&endpoint_path).map_err(|_| "invalid endpoint_path (should never happen)")?;
     for alt in conf.alternative_paths {
         endpoints.push((
-            alt,
+            EndpointMatch::Full(alt.0),
             EndPoint {
                 load_balancer: load_balancer.clone(),
                 ip_rate_limiter: ip_rate_limiter.clone(),
                 methods_allowed: methods_allowed.clone(),
                 auth: auth.clone(),
-                rewrite_to: Some(canonical.clone()), // canonical path for rewrite
+                rewrite_to: rewrite_to.clone().or_else(|| Some(canonical.clone())), // canonical path for rewrite
                 body_size_limit: conf.body_size_limit,
             },
         ));

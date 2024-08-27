@@ -757,3 +757,29 @@ listen:
         .unwrap_err()
         .contains("alternative paths not supported for match`*` endpoint"));
 }
+
+#[test]
+fn path_matches_rewrite_path_not_allowed() {
+    let yaml = r#"
+version: 1
+hosts:
+  example.com:
+    endpoints:
+      - path: "/some_path/*"
+        jwt_public_key: "../../keys/eddsa_mock_public.pem"
+        backend: "example_backend1"
+        methods_allowed: ["GET"]
+        rewrite_path: "/alt_path"
+backends:
+  example_backend1:
+    up_streams:
+      - addr: "127.0.0.1:8001"
+listen:
+  addr: "127.0.0.1:8443"
+"#;
+    let result = load_invalid_config("path_matches_rewrite_path_not_allowed_temp.yaml", yaml);
+    assert!(result.is_err());
+    assert!(result
+        .unwrap_err()
+        .contains("path rewrite not supported for match`*` endpoint"));
+}
