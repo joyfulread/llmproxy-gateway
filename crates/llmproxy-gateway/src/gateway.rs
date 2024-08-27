@@ -387,10 +387,10 @@ impl GateWay {
 
     fn rewrite_path(
         uri: &Uri,
-        path_rewrite: &Option<EndpointMatch>,
+        rewrite_path: &Option<EndpointMatch>,
         path_tail: &str,
     ) -> Option<Uri> {
-        let Some(path_rewrite) = path_rewrite else {
+        let Some(rewrite_path) = rewrite_path else {
             return None;
         };
         let mut new_url_parts = Parts::default();
@@ -398,14 +398,14 @@ impl GateWay {
         new_url_parts.authority = uri.authority().cloned();
 
         let query = uri.path_and_query().and_then(|p| p.query());
-        let path_and_query = match (path_rewrite, query) {
-            (EndpointMatch::Full(path_rewrite), Some(query)) => {
-                format!("{path_rewrite}?{query}")
+        let path_and_query = match (rewrite_path, query) {
+            (EndpointMatch::Full(rewrite_path), Some(query)) => {
+                format!("{rewrite_path}?{query}")
             }
             (EndpointMatch::StartsWith(path_start), Some(query)) => {
                 format!("{path_start}{path_tail}?{query}")
             }
-            (EndpointMatch::Full(path_rewrite), None) => path_rewrite.clone(),
+            (EndpointMatch::Full(rewrite_path), None) => rewrite_path.clone(),
             (EndpointMatch::StartsWith(path_start), None) => {
                 format!("{path_start}{path_tail}")
             }
