@@ -160,7 +160,7 @@ pub struct EndpointConfig {
     /// This will rewrite downstream request path.
     /// Not allowed when path is a match `*` kind.
     #[serde(default)]
-    pub rewrite_path: Option<EndpointPath>,
+    pub rewrite_path: Option<EndpointMatch>,
     /// Alternative paths to the endpoint.
     /// Useful for dealing with trailing slash.
     /// Not allowed when path is a match `*` kind.

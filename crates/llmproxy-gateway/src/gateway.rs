@@ -2,7 +2,7 @@
 use crate::counters::*;
 use crate::defaults::{DEFAULT_PEER_OPTIONS, ROBIN_ROUND_MAX_ITER};
 use crate::proxy_config_file::AuthMethod;
-use crate::proxy_service::{AuthSettings, Hosts};
+use crate::proxy_service::{AuthSettings, EndPoint, EndPoints, Hosts};
 use async_trait::async_trait;
 use bytes::Bytes;
 use cookie::Cookie;
@@ -32,7 +32,7 @@ pub struct RequestCtx {
     /// caching the load balancer.
     load_balancer: Option<Arc<LoadBalancer<RoundRobin>>>,
     /// whether should rewrite the path
-    path_rewrite: Option<Uri>,
+    path_rewrite: Option<String>,
     /// query string rewrite.
     query_rewrite: Option<String>,
     /// whether the request is barred by `request_filter`.
@@ -75,7 +75,9 @@ impl ProxyHttp for GateWay {
             // Unknown HOST
             return Self::reject(StatusCode::NOT_FOUND, session, ctx).await;
         };
-        let Some(endpoint) = endpoints.get(session.req_header().uri.path()) else {
+        let Some((endpoint, path_tail)) =
+            match_endpoint(endpoints, session.req_header().uri.path())
+        else {
             // Unknown endpoint
             return Self::reject(StatusCode::NOT_FOUND, session, ctx).await;
         };
@@ -133,7 +135,13 @@ impl ProxyHttp for GateWay {
 
         ctx.body_size_limit = endpoint.body_size_limit;
         ctx.load_balancer = Some(endpoint.load_balancer.clone());
-        ctx.path_rewrite = endpoint.rewrite_to.clone();
+        ctx.path_rewrite = match &endpoint.rewrite_to {
+            Some(EndpointMatch::Full(path_rewrite)) => Some(path_rewrite.clone()),
+            Some(EndpointMatch::StartsWith(path_start)) => {
+                Some(format!("{path_start}/{path_tail}"))
+            }
+            None => None,
+        };
         ctx.filtered = false;
         Ok(false)
     }
@@ -188,7 +196,7 @@ impl ProxyHttp for GateWay {
         new_url_parts.scheme = upstream_request.uri.scheme().cloned();
         new_url_parts.authority = upstream_request.uri.authority().cloned();
         let path = match &ctx.path_rewrite {
-            Some(rewrite_path) => rewrite_path.path(),
+            Some(rewrite_path) => rewrite_path,
             None => upstream_request.uri.path(),
         };
         let query = match &ctx.query_rewrite {
@@ -447,10 +455,14 @@ impl<V> VecGet<V> for Box<[(String, V)]> {
     }
 }
 
-impl<V> VecGet<V> for Box<[(EndpointMatch, V)]> {
-    fn get(&self, key: &str) -> Option<&V> {
-        self.iter().find(|(k, _)| k.matches(key)).map(|(_, v)| v)
-    }
+/// Returns endpoint found and path tail (for starts-with match).
+fn match_endpoint<'a, 'b>(
+    endpoints: &'a EndPoints,
+    path: &'b str,
+) -> Option<(&'a EndPoint, &'b str)> {
+    endpoints
+        .iter()
+        .find_map(|(matcher, endpoint)| matcher.matches(path).map(|tail| (endpoint, tail)))
 }
 
 impl Debug for RateLimiter {

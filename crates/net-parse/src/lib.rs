@@ -89,6 +89,7 @@ impl TryFrom<&str> for Host {
 #[serde(try_from = "&str")]
 pub enum EndpointMatch {
     Full(String),
+    /// We ensure that this String always ends with `/`
     StartsWith(String),
 }
 
@@ -132,10 +133,18 @@ impl TryFrom<&str> for EndpointMatch {
 }
 
 impl EndpointMatch {
-    pub fn matches(&self, path: &str) -> bool {
+    /// Returns the tail of a path (with the prefix removed).
+    /// So, `Some("")` for full match.
+    pub fn matches<'a>(&self, path: &'a str) -> Option<&'a str> {
         match self {
-            EndpointMatch::Full(s) => s == path,
-            EndpointMatch::StartsWith(s) => path.starts_with(s),
+            EndpointMatch::Full(s) => {
+                if s == path {
+                    Some("")
+                } else {
+                    None
+                }
+            }
+            EndpointMatch::StartsWith(s) => path.strip_prefix(s),
         }
     }
 }
@@ -199,18 +208,18 @@ mod config_tests {
     fn test_endpoint_match_star() {
         let em = EndpointMatch::try_from("/query/*").unwrap();
         assert!(&*em == "/query/");
-        assert!(em.matches("/query/some/path"));
-        assert!(!em.matches("/query"));
-        assert!(!em.matches("/queryok"));
+        assert!(em.matches("/query/some/path").is_some());
+        assert!(em.matches("/query").is_none());
+        assert!(em.matches("/queryok").is_none());
     }
 
     #[test]
     fn test_endpoint_match_star2() {
         let em = EndpointMatch::try_from("/query*").unwrap();
         assert!(&*em == "/query/");
-        assert!(em.matches("/query/some/path"));
-        assert!(!em.matches("/query"));
-        assert!(!em.matches("/queryok"));
+        assert!(em.matches("/query/some/path").is_some());
+        assert!(em.matches("/query").is_none());
+        assert!(em.matches("/queryok").is_none());
     }
 
     #[test]
