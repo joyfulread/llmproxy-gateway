@@ -27,7 +27,7 @@ jobs:
           --health-retries 5
         ports:
           # Maps port 6379 on service container to the host
-          - 6666:6379
+          - 6379:6379
 
     steps:
       - uses: actions/checkout@v4
@@ -57,7 +57,6 @@ jobs:
         run: |
           python3 ./crates/auth-server/tests/integration_tests.py
           echo "127.0.0.1 www.example.com" | sudo tee -a /etc/hosts > /dev/null
-          echo "127.0.0.1 auth.example.com" | sudo tee -a /etc/hosts > /dev/null
           python3 ./crates/auth-server/tests/integration_tests_py.py
 
       - name: Add custom CA to trusted store
@@ -80,3 +79,4 @@ jobs:
             target/release/email-service
             target/release/mock-server
             target/release/mock-server-deploy
+            target/release/static-web-server

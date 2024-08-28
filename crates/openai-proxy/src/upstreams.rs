@@ -32,7 +32,7 @@ impl AppState {
         let req = match Request::builder()
             .version(Version::HTTP_2)
             .method(Method::GET)
-            .uri(CHECK_API_KEY_URI.clone())
+            .uri(&*CHECK_API_KEY_URI)
             .header(AUTHORIZATION, format!("bearer {}", bearer))
             .body(Body::empty())
         {
@@ -75,7 +75,7 @@ impl AppState {
         let req = match Request::builder()
             .version(Version::HTTP_2)
             .method(Method::POST)
-            .uri(CHECK_AND_FREEZE_QUOTA_URI.clone())
+            .uri(&*CHECK_AND_FREEZE_QUOTA_URI)
             .header(AUTHORIZATION, format!("bearer {}", bearer))
             .header(
                 CONTENT_TYPE,
@@ -171,7 +171,7 @@ impl AppState {
                 let req = match Request::builder()
                     .version(Version::HTTP_2)
                     .method(Method::POST)
-                    .uri(DEDUCT_AND_UNFREEZE_URI.clone())
+                    .uri(&*DEDUCT_AND_UNFREEZE_URI)
                     .header(
                         CONTENT_TYPE,
                         HeaderValue::from_static(APPLICATION_JSON.as_ref()),

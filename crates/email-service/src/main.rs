@@ -1,6 +1,6 @@
 pub mod opts;
 
-use std::{io, sync::LazyLock};
+use std::{io, sync::LazyLock, time::Duration};
 
 use axum::{
     extract::State,
@@ -14,7 +14,7 @@ use h2c_server::{run_server_h2c, ServerConfig};
 use hyper::StatusCode;
 use lettre::{
     message::header::ContentType,
-    transport::smtp::{authentication::Credentials, SMTP_PORT},
+    transport::smtp::{authentication::Credentials, PoolConfig, SMTP_PORT},
     AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor,
 };
 use opts::{Config, Opts};
@@ -30,6 +30,8 @@ pub static CREDENTIALS: LazyLock<Credentials> = LazyLock::new(|| {
 });
 
 pub type TokioMailer = AsyncSmtpTransport<Tokio1Executor>;
+const DEFAULT_MIN_IDLE: u32 = 1;
+const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
 
 fn main() -> io::Result<()> {
     env_logger::init();
@@ -42,6 +44,8 @@ fn main() -> io::Result<()> {
             .unwrap()
             .credentials(CREDENTIALS.clone())
             .port(CONF.outgoing_server.port_u16().unwrap_or(SMTP_PORT))
+            .pool_config(PoolConfig::default().min_idle(DEFAULT_MIN_IDLE))
+            .timeout(Some(DEFAULT_TIMEOUT))
             .build();
 
         let app = axum::Router::new()

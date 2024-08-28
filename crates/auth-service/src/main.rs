@@ -1,3 +1,4 @@
+pub mod captcha;
 pub mod credentials;
 pub mod is_valid;
 pub mod opts;
@@ -23,14 +24,19 @@ pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let conf_file = std::fs::read(opts.config_file).unwrap();
     serde_yml::from_slice(&conf_file).unwrap()
 });
-static SIGNIN_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
-    LazyLock::new(|| auth::load_encoding_key(&CONF.signin_private_key).unwrap());
+static CAPTCHA_SECRET: LazyLock<String> = LazyLock::new(|| {
+    let captcha_secret = std::fs::read_to_string(&CONF.captcha_secret).unwrap();
+    captcha_secret.trim().to_string()
+});
+static AUTH_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
+    LazyLock::new(|| auth::load_encoding_key(&CONF.auth_private_key).unwrap());
 
 #[derive(Clone)]
 pub struct AppState {
     pub key_store: Arc<KeyStore>,
     pub db_client: Arc<H2cClient<Body>>,
     pub email_client: Arc<H2cClient<Body>>,
+    pub outgoing_client: Arc<reqwest::Client>,
     pub rng: Arc<Mutex<StdRng>>,
 }
 
@@ -53,10 +59,17 @@ fn main() -> io::Result<()> {
         let email_client = client_h2c(CONF.email_service_addr.clone(), ClientConfig::default())
             .expect("failed to create mailer");
 
+        let outgoing_client = reqwest::ClientBuilder::new()
+            .tls_built_in_root_certs(true)
+            .https_only(true)
+            .build()
+            .expect("failed to init outgoing client");
+
         let app_state = AppState {
             key_store,
             db_client: Arc::new(db_client),
             email_client: Arc::new(email_client),
+            outgoing_client: Arc::new(outgoing_client),
             rng: Arc::new(Mutex::new(StdRng::from_entropy())),
         };
 

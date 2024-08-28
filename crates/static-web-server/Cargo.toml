@@ -1,0 +1,18 @@
+[package]
+name = "static-web-server"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+axum.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_yml.workspace = true
+h2c-server.workspace = true
+tokio.workspace = true
+log.workspace = true
+env_logger.workspace = true
+net-parse.workspace = true
+url.workspace = true
+mime.workspace = true
+tower-http = { version = "0.5", features = ["fs"] }

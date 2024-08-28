@@ -65,7 +65,6 @@ certbot certonly \
 
 - `llm4free.com`
 - `www.llm4free.com`
-- `auth.llm4free.com`
 - `api.llm4free.com`
 
 ### 6. 部署kvrocks

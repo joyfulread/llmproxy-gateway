@@ -1,6 +1,6 @@
 bind: unix:/tmp/email-service.sock
 outgoing_server: smtpout.secureserver.net:465
-credentials: ./crates/email-service/configs/email-secret.yaml
+credentials: crates/email-service/configs/email-secret.yaml
 # should contain two keys (yaml)
 # authentication_identity: some@email.com
 # secret: xxxx

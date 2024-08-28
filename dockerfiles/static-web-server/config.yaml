@@ -1,0 +1,4 @@
+bind: unix:/var/run/llm4free-sockets/static-web-server.sock
+root: /assets
+page_404: /assets/404.html
+workers: 1

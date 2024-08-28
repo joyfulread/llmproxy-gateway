@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>注册 - LLM4Free</title>
+        <link rel="stylesheet" href="../style.css" />
+        <script
+            src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+            async
+            defer
+        ></script>
+        <script src="../script.js" async defer></script>
+        <script>
+            function onRegsiterCaptchaSuccess() {
+                onCaptchaSuccess("registerButton");
+            }
+        </script>
+    </head>
+    <body>
+        <div class="container">
+            <h1>注册</h1>
+            <p>请输入您的注册信息。</p>
+            <form id="registrationForm" onsubmit="onSubmitRegister(event)">
+                <div>
+                    <label for="username">邮箱</label>
+                    <input
+                        type="text"
+                        id="username"
+                        placeholder="请输入邮箱"
+                        required
+                    />
+                </div>
+                <div>
+                    <label for="password">密码</label>
+                    <input
+                        type="password"
+                        id="password"
+                        placeholder="请输入密码"
+                        required
+                    />
+                </div>
+                <div
+                    class="cf-turnstile"
+                    data-sitekey="0x4AAAAAAAiM2fmD6VuFJbm4"
+                    data-callback="onRegsiterCaptchaSuccess"
+                    data-action="signup"
+                    data-feedback-enabled="false"
+                ></div>
+                <button id="registerButton" class="button" disabled>
+                    注册
+                </button>
+                <!-- 禁用初始 -->
+            </form>
+
+            <!-- 验证码输入部分 -->
+            <div id="verificationSection" style="display: none">
+                <h2>输入验证码</h2>
+                <p>我们已向您的邮箱发送验证码，请输入验证码以完成注册。</p>
+                <form id="verificationForm" onsubmit="verifyCode(event)">
+                    <input
+                        type="text"
+                        id="verificationCode"
+                        placeholder="请输入验证码"
+                        required
+                    />
+                    <button class="button">验证</button>
+                </form>
+            </div>
+
+            <p>已有账号？ <a href="/signin/">直接登录</a></p>
+            <p><a href="/">返回首页</a></p>
+        </div>
+    </body>
+</html>

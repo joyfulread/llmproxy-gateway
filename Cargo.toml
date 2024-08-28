@@ -15,6 +15,7 @@ members = [
     "crates/email-service",
     "crates/keystore",
     "crates/tokio-runtime",
+    "crates/static-web-server",
 ]
 resolver = "2"
 
@@ -82,4 +83,4 @@ serde_yml = "0.0.11"
 tower = { version = "0.4", default-features = false }
 tokio-crate = { package = "tokio", version = "1", features = ["full"] }
 tokio-stream = { version = "0.1", default-features = false }
-url = "2.5"
+url = { version = "2.5", features = ["serde"] }

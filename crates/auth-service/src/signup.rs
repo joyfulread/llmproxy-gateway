@@ -1,12 +1,13 @@
 use std::{ops::DerefMut, str::FromStr};
 
 use crate::{
+    captcha::read_token_from_body,
     credentials::{post_email_password_to_db, AccountInfo},
     is_valid::is_valid_pswd,
     AppState, CONF,
 };
 use axum::{
-    extract::{Query, State},
+    extract::{self, Query, State},
     http::HeaderValue,
     response::{IntoResponse, Response},
 };
@@ -21,6 +22,7 @@ use email_service::{
 use hyper::{header::CONTENT_TYPE, Method, Request, StatusCode, Version};
 use keystore::make_key;
 use mime::APPLICATION_JSON;
+use net_parse::LLMPROXY_GATEWAY_IP;
 use rand::{distributions::Alphanumeric, Rng};
 use serde::Deserialize;
 
@@ -54,11 +56,34 @@ fn signup_mail_body(code: &str) -> String {
     )
 }
 
+const SIGNUP_ACTION: &str = "signup";
+
 /// this should be protected be gateway rate limiter
 pub async fn email_signup(
     State(state): State<AppState>,
     TypedHeader(account): TypedHeader<Authorization<Basic>>,
+    request: extract::Request,
 ) -> Response {
+    let (parts, body) = request.into_parts();
+    let remote_ip = parts
+        .headers
+        .get(LLMPROXY_GATEWAY_IP)
+        .and_then(|h| h.to_str().ok());
+    let Some(captcha_token) = read_token_from_body(body).await else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    if !state
+        .verify_captcha_token(
+            &captcha_token,
+            SIGNUP_ACTION,
+            &CONF.captcha_expected_hostnames,
+            remote_ip,
+        )
+        .await
+    {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+
     // check password.
     if let Err(e) = is_valid_pswd(account.password(), &CONF.password_config) {
         return (StatusCode::UNPROCESSABLE_ENTITY, e.to_string()).into_response();
@@ -73,7 +98,7 @@ pub async fn email_signup(
     let Ok(req) = Request::builder()
         .version(Version::HTTP_2)
         .method(Method::POST)
-        .uri(CONF.db_query_email.clone())
+        .uri(&CONF.db_query_email)
         .body(account.username().to_string().into())
     else {
         log::error!("failed to build check email existence");
@@ -115,7 +140,7 @@ pub async fn email_signup(
     let Ok(req) = Request::builder()
         .version(Version::HTTP_2)
         .method(Method::POST)
-        .uri(CONF.email_service_uri.clone())
+        .uri(&CONF.email_service_uri)
         .header(
             CONTENT_TYPE,
             HeaderValue::from_static(APPLICATION_JSON.as_ref()),
@@ -187,7 +212,7 @@ pub async fn email_signup_verify(
             email: verify.username(),
             password: verify.password(),
         },
-        CONF.db_signup_email_password.clone(),
+        &CONF.db_signup_email_password,
         &CONF.auth_signin,
     )
     .await

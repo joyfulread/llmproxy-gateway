@@ -41,6 +41,7 @@ services:
       - auth-service.conf
     secrets:
       - auth_private_key
+      - captcha_secret_key
 
   email-service:
     build:
@@ -88,6 +89,23 @@ services:
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: never
 
+  static-web-server:
+    build:
+      context: ..
+      dockerfile: dockerfiles/static-web-server/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
+      - /root/dockerfiles/auth-demo.com:/assets:ro
+    pull_policy: never
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+    configs:
+      - static-web-server.conf
+
   kvrocks:
     image: apache/kvrocks:2.9.0
     volumes:
@@ -112,6 +130,8 @@ configs:
     file: ./email-service/config.yaml
   openai-proxy.conf:
     file: ./openai-proxy/config.yaml
+  static-web-server.conf:
+    file: ./static-web-server/config.yaml
 
 secrets:
   server_cert:
@@ -128,3 +148,5 @@ secrets:
     file: /root/.secrets/email/credentials.conf
   openai_apikey_0:
     file: /root/.secrets/openai/api_secret_0
+  captcha_secret_key:
+    file: /root/.secrets/captcha/secret_key

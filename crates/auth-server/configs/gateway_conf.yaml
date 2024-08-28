@@ -1,9 +1,10 @@
 version: 1
 
 hosts:
-  auth.example.com:
+  www.example.com:
+    jwt_public_key: "keys/eddsa_mock_public.pem"
     endpoints:
-      - path: "/refresh"
+      - path: "/auth/refresh"
         backend: "auth_backend"
         methods_allowed: ["POST", "DELETE"]
         jwt_public_key: "keys/eddsa_mock-refresh_public.pem"
@@ -15,7 +16,7 @@ hosts:
         auth:
           type: "cookie"
           name: "refresh_token"
-      - path: "/signin"
+      - path: "/auth/signin"
         backend: "auth_backend"
         methods_allowed: ["GET"]
         jwt_public_key: "keys/eddsa_mock-auth_public.pem"
@@ -27,9 +28,6 @@ hosts:
         auth:
           type: "query"
           name: "code"
-  www.example.com:
-    jwt_public_key: "keys/eddsa_mock_public.pem"
-    endpoints:
       - path: "/signup"
         backend: "front"
         methods_allowed: ["POST"]

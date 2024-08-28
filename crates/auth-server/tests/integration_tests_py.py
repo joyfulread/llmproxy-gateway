@@ -11,7 +11,6 @@ urllib3.disable_warnings()
 
 N_THREADS = 20
 TEST_DATA_CSV = "crates/auth-server/tests/Test Data.csv"
-AUTH_SERVER_URL = "https://auth.example.com:8443"
 MOCK_SERVER_URL = "https://www.example.com:8443"
 TEST_DATA = dict()
 with open(TEST_DATA_CSV, 'r') as f:
@@ -102,7 +101,7 @@ def test_access(email: str, session: Session):
 
 def test_refresh(email: str, session: Session):
     rsp = session.post(
-        url=AUTH_SERVER_URL + "/refresh",
+        url=MOCK_SERVER_URL + "/auth/refresh",
         verify=False,
     )
     rsp.raise_for_status()
@@ -123,7 +122,7 @@ def test_access_should_fail(email: str, session: Session, code):
 
 def test_refresh_should_fail(email: str, session: Session, code):
     rsp = session.post(
-        url=AUTH_SERVER_URL + "/refresh",
+        url=MOCK_SERVER_URL + "/auth/refresh",
         verify=False,
     )
     assert rsp.status_code == code

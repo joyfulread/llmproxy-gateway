@@ -12,7 +12,7 @@ use http::{
     uri::{Parts, PathAndQuery},
     HeaderValue, StatusCode, Uri,
 };
-use net_parse::EndpointMatch;
+use net_parse::{EndpointMatch, LLMPROXY_GATEWAY_IP};
 use pingora_core::protocols::http::error_resp::gen_error_response;
 use pingora_core::{prelude::*, upstreams::peer::Scheme};
 use pingora_http::{RequestHeader, ResponseHeader};
@@ -108,7 +108,7 @@ impl ProxyHttp for GateWay {
 
     async fn upstream_request_filter(
         &self,
-        _session: &mut Session,
+        session: &mut Session,
         upstream_request: &mut RequestHeader,
         ctx: &mut Self::CTX,
     ) -> Result<()>
@@ -118,6 +118,9 @@ impl ProxyHttp for GateWay {
         if let Some(claims) = &ctx.claims {
             // authorized connections read userid from authorization headers
             upstream_request.insert_header(AUTHORIZATION, claims)?;
+        }
+        if let Some(ip) = session.client_addr() {
+            upstream_request.insert_header(LLMPROXY_GATEWAY_IP, ip.to_string())?
         }
         if let Some(uri) = ctx.uri_rewrite.take() {
             upstream_request.set_uri(uri);

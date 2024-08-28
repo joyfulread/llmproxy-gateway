@@ -53,9 +53,9 @@ fn main() -> std::io::Result<()> {
         };
 
         let app = axum::Router::new()
-            .route("/refresh", post(app::refresh))
-            .route("/signout", post(app::signout))
-            .route("/signin", get(app::signin))
+            .route("/auth/refresh", post(app::refresh))
+            .route("/auth/signout", post(app::signout))
+            .route("/auth/signin", get(app::signin))
             .with_state(app_state);
 
         run_server_h2c(&app, &CONF.bind, ServerConfig::default()).await

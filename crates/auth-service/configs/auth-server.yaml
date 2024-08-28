@@ -1,10 +1,10 @@
 bind: "unix:/tmp/auth-server.sock"
 access_private_key: "keys/eddsa_mock_private.pem"
 refresh_private_key: "keys/eddsa_mock-refresh_private.pem"
-auth_server_domain: "auth.example.com"
+cookie_domain: "www.example.com"
 credentials_api_addr: "unix:/tmp/auth-service.sock"
 credentials_api_path: "http://internal/credentials"
-redis: "redis://127.0.0.1:6666"
+redis: "redis://127.0.0.1:6379"
 access_token_valid_for_secs: 900 # 15 minutes
 refresh_token_valid_for_secs: 1296000 # 15 days
 workers: 2

@@ -220,8 +220,8 @@ async fn wildcard_others(req: Request) -> impl IntoResponse {
 }
 
 static AUTH_SIGNIN: LazyLock<url::Url> =
-    LazyLock::new(|| url::Url::try_from("https://auth.example.com:8443/signin").unwrap());
-static SIGNIN_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
+    LazyLock::new(|| url::Url::try_from("https://www.example.com:8443/auth/signin").unwrap());
+static AUTH_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
     LazyLock::new(|| auth::load_encoding_key("./keys/eddsa_mock-auth_private.pem").unwrap());
 const SIGNIN_CHALLENGE_VALID_FOR: u64 = 10;
 
@@ -278,7 +278,7 @@ fn redirect_to_auth(user_id: u64, state: Arc<AppState>, url: &url::Url) -> Respo
         SIGNIN_CHALLENGE_VALID_FOR,
         &mut *state.rng.lock().unwrap(),
     );
-    let token = auth::encode_claims(&claims, &SIGNIN_PRIVATE_KEY).unwrap();
+    let token = auth::encode_claims(&claims, &AUTH_PRIVATE_KEY).unwrap();
 
     // register challenge
     state

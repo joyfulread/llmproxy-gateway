@@ -1,9 +1,11 @@
 version: 1
 
 hosts:
-  auth.example.com:
+  www.example.com:
+    jwt_public_key: "keys/eddsa_mock_public.pem"
+    alternative_hostnames: ["example.com"]
     endpoints:
-      - path: "/refresh"
+      - path: "/auth/refresh"
         backend: "auth_server"
         methods_allowed: ["POST"]
         jwt_public_key: "keys/eddsa_mock-refresh_public.pem"
@@ -17,7 +19,7 @@ hosts:
         auth:
           type: "cookie"
           name: "refresh_token"
-      - path: "/signout"
+      - path: "/auth/signout"
         backend: "auth_server"
         methods_allowed: ["POST"]
         jwt_public_key: "keys/eddsa_mock-refresh_public.pem"
@@ -29,7 +31,7 @@ hosts:
         auth:
           type: "cookie"
           name: "refresh_token"
-      - path: "/signin"
+      - path: "/auth/signin"
         backend: "auth_server"
         methods_allowed: ["GET"]
         jwt_public_key: "keys/eddsa_mock-auth_public.pem"
@@ -41,18 +43,19 @@ hosts:
         auth:
           type: "query"
           name: "code"
-  www.example.com:
-    jwt_public_key: "keys/eddsa_mock_public.pem"
-    endpoints:
       - path: "/signin/email"
         backend: "auth_front"
         methods_allowed: ["POST"]
+        # A Turnstile token can have up to 2048 characters.
+        body_size_limit: 2560
         ip_rate_limit:
           limit: 1
         auth: null
       - path: "/signup/email"
         backend: "auth_front"
         methods_allowed: ["POST"]
+        # A Turnstile token can have up to 2048 characters.
+        body_size_limit: 2560
         ip_rate_limit:
           limit: 1
           duration: 10
@@ -63,11 +66,16 @@ hosts:
         ip_rate_limit:
           limit: 1
         auth: null
-      - path: "/"
+      - path: "/api/counter"
         backend: "front"
         methods_allowed: ["GET"]
+        rewrite_path: "/"
         auth:
           type: "bearer"
+      - path: "/*"
+        backend: "static_web_server"
+        methods_allowed: ["GET"]
+        auth: null
 
 backends:
   auth_server:
@@ -79,6 +87,9 @@ backends:
   front:
     up_streams:
       - addr: "unix:/tmp/mock-server.sock"
+  static_web_server:
+    up_streams:
+      - addr: "unix:/tmp/static-server.sock"
 
 listen:
   addr: "127.0.0.1:8443"
