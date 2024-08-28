@@ -15,8 +15,12 @@ struct Verify<'a> {
 }
 
 #[derive(Deserialize)]
-struct VerifyResponse {
+struct VerifySuccess {
     success: bool,
+}
+
+#[derive(Deserialize)]
+struct VerifyContent {
     hostname: String,
     action: String,
     // cdata: "sessionid-123456789"
@@ -57,14 +61,24 @@ impl AppState {
                 return false;
             }
         };
-        let rsp: VerifyResponse = match serde_json::from_slice(&bytes) {
+        let rsp_success: VerifySuccess = match serde_json::from_slice(&bytes) {
+            Ok(rsp) => rsp,
+            Err(e) => {
+                log::error!("Error decoding success field from captcha service: {e}");
+                return false;
+            }
+        };
+        if !rsp_success.success {
+            return false;
+        }
+        let rsp: VerifyContent = match serde_json::from_slice(&bytes) {
             Ok(rsp) => rsp,
             Err(e) => {
                 log::error!("Error decoding data from captcha service: {e}");
                 return false;
             }
         };
-        rsp.success && rsp.action == expected_action && expected_host_names.contains(&rsp.hostname)
+        rsp.action == expected_action && expected_host_names.contains(&rsp.hostname)
     }
 }
 

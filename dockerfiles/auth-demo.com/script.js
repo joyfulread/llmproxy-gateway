@@ -5,12 +5,6 @@ const refresh_url = "/auth/refresh";
 
 let accessToken = localStorage.getItem("accessToken");
 
-// 成功获取数据
-function handleAuthorized() {
-  const modal = document.getElementById("unAuthorizedModal");
-  modal.style.display = "none";
-}
-
 // 处理401错误和未登录状态的函数
 function handleUnauthorized() {
   const modal = document.getElementById("unAuthorizedModal");
@@ -108,7 +102,7 @@ function onSubmitRegister(e) {
     return;
   }
 
-  email = document.getElementById("username").value;
+  const email = document.getElementById("username").value;
   const password = document.getElementById("password").value;
 
   const request = new XMLHttpRequest();
@@ -127,6 +121,7 @@ function onSubmitRegister(e) {
       } else {
         alert("注册失败，请重试：", request.responseText);
       }
+      window.location.reload();
     }
   };
   request.send(captchaResponse);
@@ -169,7 +164,6 @@ async function fetchCounter() {
     if (response.ok) {
       const data = await response.text();
       document.getElementById("counterValue").innerText = data; // 更新显示数字
-      handleAuthorized();
       return;
     } else if (response.status === 401) {
       const success = await refreshAccessToken();

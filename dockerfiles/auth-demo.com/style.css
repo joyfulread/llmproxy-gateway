@@ -87,7 +87,7 @@ input[type="password"]:focus {
     height: 100%;
     overflow: auto;
     background-color: rgba(0, 0, 0, 0.6); /* Darker background */
-    display: flex;
+    display: none;
     justify-content: center;
     align-items: center;
 }
