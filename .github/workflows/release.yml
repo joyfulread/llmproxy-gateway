@@ -25,7 +25,7 @@ jobs:
           --health-retries 5
         ports:
           # Maps port 6379 on service container to the host
-          - 6666:6379
+          - 6379:6379
 
     permissions:
       contents: write
@@ -74,64 +74,20 @@ jobs:
             target/release/auth-server
             target/release/quic-proxy-server
             target/release/openai-proxy
-            target/release/mock-server
+            target/release/auth-service
+            target/release/email-service
+            target/release/static-web-server
 
-      - name: Upload llmproxy-gateway
-        uses: actions/upload-release-asset@v1
+      - name: Release
+        uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          upload_url: ${{ github.event.release.upload_url }}
-          asset_path: target/release/llmproxy-gateway
-          asset_name: llmproxy-gateway-linux-x86_64-${{ github.event.release.tag_name }}
-          asset_content_type: application/octet-stream
-
-      - name: Upload auth-server
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ github.event.release.upload_url }}
-          asset_path: target/release/auth-server
-          asset_name: auth-server-linux-x86_64-${{ github.event.release.tag_name }}
-          asset_content_type: application/octet-stream
-
-      - name: Upload quic-proxy-server
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ github.event.release.upload_url }}
-          asset_path: target/release/quic-proxy-server
-          asset_name: quic-proxy-server-linux-x86_64-${{ github.event.release.tag_name }}
-          asset_content_type: application/octet-stream
-
-      - name: Upload openai-proxy
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ github.event.release.upload_url }}
-          asset_path: target/release/openai-proxy
-          asset_name: openai-proxy-linux-x86_64-${{ github.event.release.tag_name }}
-          asset_content_type: application/octet-stream
-
-      - name: Upload email-service
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ github.event.release.upload_url }}
-          asset_path: target/release/email-service
-          asset_name: email-service-linux-x86_64-${{ github.event.release.tag_name }}
-          asset_content_type: application/octet-stream
-
-      - name: Upload auth-service
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ github.event.release.upload_url }}
-          asset_path: target/release/auth-service
-          asset_name: auth-service-linux-x86_64-${{ github.event.release.tag_name }}
-          asset_content_type: application/octet-stream
+          files: |
+            target/release/llmproxy-gateway
+            target/release/auth-server
+            target/release/quic-proxy-server
+            target/release/openai-proxy
+            target/release/auth-service
+            target/release/email-service
+            target/release/static-web-server

@@ -27,7 +27,7 @@ jobs:
           --health-retries 5
         ports:
           # Maps port 6379 on service container to the host
-          - 6666:6379
+          - 6379:6379
 
     steps:
       - uses: actions/checkout@v4
@@ -79,3 +79,4 @@ jobs:
             target/release/email-service
             target/release/mock-server
             target/release/mock-server-deploy
+            target/release/static-web-server

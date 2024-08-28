@@ -28,5 +28,5 @@ password_config:
   requires_digit: true
   requires_special: false
 
-redis: "unix:/tmp/redis.sock"
+redis: "redis://127.0.0.1:6379"
 workers: 2
