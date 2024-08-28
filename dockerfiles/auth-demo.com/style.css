@@ -1,0 +1,138 @@
+body {
+    font-family: Arial, sans-serif;
+    background-color: #f4f4f4;
+    color: #333;
+    margin: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+.container {
+    text-align: center;
+    padding: 20px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    width: 320px;
+}
+
+h1 {
+    font-size: 36px;
+    color: #3498db;
+}
+
+p {
+    font-size: 18px;
+    margin-bottom: 20px;
+}
+
+.button {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 10px 20px;
+    background-color: #3498db; /* 按钮正常背景色 */
+    color: white;
+    text-decoration: none;
+    border: none; /* 移除边框 */
+    border-radius: 5px;
+    transition:
+        background-color 0.3s ease,
+        transform 0.1s ease;
+    font-size: 16px; /* 字体大小 */
+    cursor: pointer; /* 鼠标样式为手指 */
+}
+
+.button:hover {
+    background-color: #2980b9; /* 悬停时的背景色 */
+}
+
+.button:active {
+    transform: scale(0.95); /* 按钮按下时缩小一点 */
+}
+
+.button:disabled {
+    background-color: #ccc; /* 禁用状态的背景色 */
+    color: #666; /* 禁用状态的文本颜色 */
+    cursor: not-allowed; /* 鼠标样式为禁止 */
+    opacity: 0.7; /* 禁用时降低透明度 */
+}
+
+input[type="text"],
+input[type="password"] {
+    width: 100%; /* 宽度100% */
+    padding: 10px; /* 内边距 */
+    margin: 10px 0; /* 上下外边距 */
+    border: 1px solid #ccc; /* 边框颜色 */
+    border-radius: 5px; /* 圆角 */
+    box-sizing: border-box; /* 包括边框和内边距在内的总宽高 */
+    font-size: 16px; /* 字体大小 */
+}
+
+input[type="text"]:focus,
+input[type="password"]:focus {
+    border-color: #3498db; /* 获得焦点时边框颜色 */
+    outline: none; /* 去掉默认的焦点样式 */
+}
+
+/* Basic styles for the modal */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    background-color: rgba(0, 0, 0, 0.6); /* Darker background */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.modal-content {
+    background-color: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    width: 90%;
+    max-width: 500px;
+    text-align: center;
+}
+
+.close {
+    color: #aaa;
+    float: right;
+    font-size: 24px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: -10px;
+    margin-right: -12px;
+}
+
+.close:hover,
+.close:focus {
+    color: black;
+    text-decoration: none;
+}
+
+.modal-content p {
+    font-size: 18px;
+    margin-bottom: 20px;
+}
+
+#confirmBtn {
+    padding: 10px 20px;
+    background-color: #3498db;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+#confirmBtn:hover {
+    background-color: #2980b9;
+}

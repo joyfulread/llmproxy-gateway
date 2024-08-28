@@ -22,7 +22,7 @@ pub struct Config {
     /// Path to the refresh private key.
     pub refresh_private_key: PathBuf,
     /// The domain of this server, for cookies.
-    pub auth_server_domain: Host,
+    pub cookie_domain: Host,
     /// Upstream api for checking credentials (addr).
     pub credentials_api_addr: SocketAddr,
     /// Upstream api for checking credentials (path).

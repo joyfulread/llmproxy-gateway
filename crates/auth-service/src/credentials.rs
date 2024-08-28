@@ -15,9 +15,8 @@ use hyper::{
 use keystore::make_key;
 use mime::APPLICATION_JSON;
 use serde::Serialize;
-use url::Url;
 
-use crate::{AppState, CONF, SIGNIN_PRIVATE_KEY};
+use crate::{AppState, AUTH_PRIVATE_KEY, CONF};
 
 const SIGNIN_PREFIX: &[u8] = b"signin:";
 
@@ -50,8 +49,8 @@ pub async fn credentials(
 pub async fn post_email_password_to_db(
     state: &AppState,
     account: &AccountInfo<'_>,
-    db_uri: Uri,
-    redirect_url: &Url,
+    db_uri: &Uri,
+    redirect_url: &Uri,
 ) -> Response {
     let Ok(account) = serde_json::to_string(account) else {
         log::error!("Error Json serializing AccountBodyOwned");
@@ -99,14 +98,14 @@ pub async fn post_email_password_to_db(
     }
 }
 
-pub(crate) async fn redirect_to_auth(state: &AppState, user_id: u64, url: &url::Url) -> Response {
+pub(crate) async fn redirect_to_auth(state: &AppState, user_id: u64, uri: &Uri) -> Response {
     // generate sign in challenge token valid
     let (claims, code) = SigninChallengeToken::new(
         user_id,
         CONF.signin_challenge_valid_for,
         &mut *state.rng.lock().unwrap(),
     );
-    let token = auth::encode_claims(&claims, &SIGNIN_PRIVATE_KEY).unwrap();
+    let token = auth::encode_claims(&claims, &AUTH_PRIVATE_KEY).unwrap();
 
     // register challenge
     if !state
@@ -121,7 +120,9 @@ pub(crate) async fn redirect_to_auth(state: &AppState, user_id: u64, url: &url::
     }
 
     // redirect to auth service for the user to finish signin.
-    let mut url = url.clone();
-    url.query_pairs_mut().append_pair("code", &token);
-    (StatusCode::SEE_OTHER, [(LOCATION, url.as_str())]).into_response()
+    (
+        StatusCode::SEE_OTHER,
+        [(LOCATION, format!("{}?code={}", uri, token))],
+    )
+        .into_response()
 }

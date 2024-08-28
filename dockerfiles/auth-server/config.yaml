@@ -1,7 +1,7 @@
 bind: "unix:/var/run/llm4free-sockets/auth-server.sock"
 access_private_key: "/run/secrets/access_private_key"
 refresh_private_key: "/run/secrets/refresh_private_key"
-auth_server_domain: "auth.llm4free.com"
+cookie_domain: "www.llm4free.com"
 credentials_api_addr: "unix:/var/run/llm4free-sockets/auth-service.sock"
 credentials_api_path: "http://internal/credentials"
 redis: "unix:/var/run/llm4free-sockets/kvrocks.sock"

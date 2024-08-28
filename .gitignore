@@ -8,3 +8,4 @@ __pycache__
 *.so
 **/*secret*
 images
+*.br

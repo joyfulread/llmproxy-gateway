@@ -5,7 +5,7 @@ use rand::rngs::StdRng;
 use std::sync::LazyLock;
 
 pub static DELETE_COOKIE_REFRESH_TOKEN: LazyLock<String> =
-    LazyLock::new(|| delete_cookie_refresh_token(&CONF.auth_server_domain).to_string());
+    LazyLock::new(|| delete_cookie_refresh_token(&CONF.cookie_domain).to_string());
 static REFRESH_TOKEN_VALID_FOR: LazyLock<time::Duration> =
     LazyLock::new(|| time::Duration::seconds(CONF.refresh_token_valid_for_secs as i64));
 
@@ -33,7 +33,7 @@ pub fn set_cookie_refresh_token<'a>(refresh_token: &'a str, domain: &'a str) -> 
         .max_age(*REFRESH_TOKEN_VALID_FOR)
         .same_site(cookie::SameSite::Strict)
         .http_only(true)
-        .path("/")
+        .path("/auth/")
         .domain(domain)
         .secure(true)
         .build()
@@ -44,7 +44,7 @@ fn delete_cookie_refresh_token(domain: &str) -> cookie::Cookie<'_> {
         .expires(time::OffsetDateTime::UNIX_EPOCH)
         .same_site(cookie::SameSite::Strict)
         .http_only(true)
-        .path("/")
+        .path("/auth/")
         .domain(domain)
         .secure(true)
         .build()

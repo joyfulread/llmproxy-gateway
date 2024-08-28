@@ -6,6 +6,8 @@ use std::{
     str::FromStr as _,
 };
 
+pub const LLMPROXY_GATEWAY_IP: &str = "LLMProxy-Gateway-IP";
+
 pub fn deserialize_uri<'de, D>(deserializer: D) -> Result<Uri, D::Error>
 where
     D: Deserializer<'de>,

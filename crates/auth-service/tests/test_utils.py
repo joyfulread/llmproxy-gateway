@@ -19,6 +19,7 @@ GATEWAY_KEY = "gateway"
 AUTH_SERVER_KEY = "auth-server"
 EMAIL_SERVICE_KEY = "email-service"
 AUTH_SERVICE_KEY = "auth-service"
+STATIC_SERVER_KEY = "static-server"
 
 
 def cargo_build_release():
@@ -27,6 +28,13 @@ def cargo_build_release():
         "build",
         "--release",
         "--all-targets"
+    ]).wait()
+
+
+def br_compress():
+    subprocess.Popen([
+        "dockerfiles/br-compress.sh",
+        "dockerfiles/auth-demo.com"
     ]).wait()
 
 
@@ -80,7 +88,17 @@ def run_email_service(log_level: str = "info"):
         [
             "target/release/email-service",
             "-c",
-            "crates/email-service/configs/email_secret.yaml"
+            "crates/email-service/configs/email-service.yaml"
+        ],
+        env={"RUST_LOG": log_level},
+    )
+
+def run_static_server(log_level: str = "info"):
+    PROCESSES[STATIC_SERVER_KEY] = subprocess.Popen(
+        [
+            "target/release/static-web-server",
+            "-c",
+            "crates/auth-service/configs/static-server.yaml"
         ],
         env={"RUST_LOG": log_level},
     )
@@ -88,10 +106,12 @@ def run_email_service(log_level: str = "info"):
 
 def run_all_services():
     cargo_build_release()
+    br_compress()
     run_mock_server()
     run_auth_server()
     run_auth_service()
     run_email_service()
+    run_static_server()
     run_gateway()
 
 

@@ -14,7 +14,6 @@ pub const GATEWAY_ADDR: SocketAddr =
 pub const CA_CERT: &str = "../../certs/ca.crt";
 pub const N_THREADS: usize = 25;
 pub const TEST_DATA_CSV: &str = "tests/Test Data.csv";
-pub const AUTH_SERVER_URL: &str = "https://auth.example.com:8443";
 pub const MOCK_SERVER_URL: &str = "https://www.example.com:8443";
 pub static REFRESH_TOKENS: LazyLock<Mutex<HashMap<String, String>>> =
     LazyLock::new(Default::default);
@@ -144,7 +143,7 @@ pub async fn test_access(email: &str, client: &Client) {
 }
 
 pub async fn test_refresh(email: &str, client: &Client) {
-    let url = format!("{}/refresh", AUTH_SERVER_URL);
+    let url = format!("{}/auth/refresh", MOCK_SERVER_URL);
     let refresh_token = REFRESH_TOKENS.lock().unwrap().get(email).unwrap().clone();
     let cookie = Cookie::new(REFRESH_TOKEN, refresh_token)
         .encoded()
@@ -180,7 +179,7 @@ pub async fn test_access_should_fail(email: &str, client: &Client, expected_code
 }
 
 pub async fn test_refresh_should_fail(email: &str, client: &Client, expected_code: u16) {
-    let url = format!("{}/refresh", AUTH_SERVER_URL);
+    let url = format!("{}/auth/refresh", MOCK_SERVER_URL);
     let refresh_token = REFRESH_TOKENS.lock().unwrap().get(email).unwrap().clone();
     let cookie = Cookie::new(REFRESH_TOKEN, refresh_token)
         .encoded()
@@ -198,7 +197,7 @@ pub async fn test_refresh_should_fail(email: &str, client: &Client, expected_cod
 }
 
 pub async fn test_refresh_too_frequent(email: &str, client: &Client) {
-    let url = format!("{}/refresh", AUTH_SERVER_URL);
+    let url = format!("{}/auth/refresh", MOCK_SERVER_URL);
     let refresh_token = REFRESH_TOKENS.lock().unwrap().get(email).unwrap().clone();
     let cookie = Cookie::new(REFRESH_TOKEN, refresh_token)
         .encoded()

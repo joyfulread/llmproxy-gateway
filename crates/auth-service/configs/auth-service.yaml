@@ -11,8 +11,14 @@ support_mailbox: "LLM4FREE Support <support@llm4free.com>"
 verification_code_valid_duration: 300 # 5 minutes
 verification_code_length: 6
 
-auth_signin: "https://auth.example.com:8443/signin"
-signin_private_key: "keys/eddsa_mock-auth_private.pem"
+captcha_endpoint: https://challenges.cloudflare.com/turnstile/v0/siteverify
+captcha_secret: "crates/auth-service/configs/captcha-secret"
+captcha_expected_hostnames:
+  - "example.com"
+  - "www.example.com"
+
+auth_signin: "/auth/signin"
+auth_private_key: "keys/eddsa_mock-auth_private.pem"
 signin_challenge_valid_for: 10
 password_config:
   min_len: 8
@@ -22,5 +28,5 @@ password_config:
   requires_digit: true
   requires_special: false
 
-redis: "redis://127.0.0.1:6666"
+redis: "unix:/tmp/redis.sock"
 workers: 2

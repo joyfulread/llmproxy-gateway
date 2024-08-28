@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>登录 - LLM4Free</title>
+        <link rel="stylesheet" href="../style.css" />
+        <script
+            src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+            async
+            defer
+        ></script>
+        <script src="../script.js" async defer></script>
+        <script>
+            function onLoginCaptchaSuccess() {
+                onCaptchaSuccess("loginButton");
+            }
+        </script>
+    </head>
+    <body>
+        <div class="container">
+            <h1>登录</h1>
+            <p>请填写您的登录信息。</p>
+            <form id="loginForm" onsubmit="onSubmitLogin(event)">
+                <div>
+                    <label for="username">邮箱</label>
+                    <input
+                        type="text"
+                        id="username"
+                        placeholder="请输入邮箱"
+                        required
+                    />
+                </div>
+                <div>
+                    <label for="password">密码</label>
+                    <input
+                        type="password"
+                        id="password"
+                        placeholder="请输入密码"
+                        required
+                    />
+                </div>
+                <div
+                    class="cf-turnstile"
+                    data-sitekey="0x4AAAAAAAiM2fmD6VuFJbm4"
+                    data-callback="onLoginCaptchaSuccess"
+                    data-action="signin"
+                    data-feedback-enabled="false"
+                ></div>
+                <button id="loginButton" class="button" disabled>登录</button>
+            </form>
+            <p>没有账号？ <a href="/signup/">注册新账号</a></p>
+            <p><a href="/">返回首页</a></p>
+        </div>
+    </body>
+</html>

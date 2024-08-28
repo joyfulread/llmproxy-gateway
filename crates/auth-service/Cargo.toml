@@ -25,3 +25,8 @@ mime.workspace = true
 http-body-util.workspace = true
 serde_json.workspace = true
 email-service.workspace = true
+reqwest = { version = "0.12", default-features = false, features = [
+    "http2",
+    "json",
+    "default-tls",
+] }

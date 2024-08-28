@@ -11,8 +11,14 @@ support_mailbox: "LLM4FREE Support <support@llm4free.com>"
 verification_code_valid_duration: 300 # 5 minutes
 verification_code_length: 6
 
-auth_signin: "https://auth.llm4free.com/signin"
-signin_private_key: "/run/secrets/auth_private_key"
+captcha_endpoint: https://challenges.cloudflare.com/turnstile/v0/siteverify
+captcha_secret: "/run/secrets/captcha_secret_key"
+captcha_expected_hostnames:
+  - "llm4free.com"
+  - "www.llm4free.com"
+
+auth_signin: "/auth/signin"
+auth_private_key: "/run/secrets/auth_private_key"
 signin_challenge_valid_for: 10
 password_config:
   min_len: 8

@@ -4,7 +4,6 @@ use hyper::Uri;
 use net_parse::{deserialize_uri, SocketAddr};
 use serde::Deserialize;
 use std::path::PathBuf;
-use url::Url;
 
 use crate::is_valid::PasswordConfig;
 
@@ -43,10 +42,17 @@ pub struct Config {
     pub verification_code_valid_duration: u64,
     pub verification_code_length: usize,
 
+    pub captcha_endpoint: reqwest::Url,
+    /// path to the secret key
+    pub captcha_secret: String,
+    /// accepted host names
+    pub captcha_expected_hostnames: Vec<String>,
+
     /// auth sign in url (redirected to)
-    pub auth_signin: Url,
+    #[serde(deserialize_with = "deserialize_uri")]
+    pub auth_signin: Uri,
     /// sign in private key
-    pub signin_private_key: PathBuf,
+    pub auth_private_key: PathBuf,
     /// sign in challenge valid for seconds
     #[serde(default = "default_signin_challenge_valid_for")]
     pub signin_challenge_valid_for: u64,

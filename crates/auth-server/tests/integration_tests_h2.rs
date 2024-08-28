@@ -8,8 +8,8 @@ fn client() -> reqwest::Client {
     let cert_bytes = std::fs::read(CA_CERT).unwrap();
     let cert = reqwest::Certificate::from_pem(&cert_bytes).unwrap();
     reqwest::ClientBuilder::new()
-        .resolve("auth.example.com", GATEWAY_ADDR)
         .resolve("www.example.com", GATEWAY_ADDR)
+        .use_rustls_tls()
         .redirect(Policy::limited(5))
         .add_root_certificate(cert)
         .no_proxy()

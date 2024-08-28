@@ -116,7 +116,7 @@ pub async fn signin(State(app): State<AuthApp>, req: Request) -> impl IntoRespon
         .status(StatusCode::OK)
         .header(
             SET_COOKIE,
-            set_cookie_refresh_token(&refresh_token, &CONF.auth_server_domain).to_string(),
+            set_cookie_refresh_token(&refresh_token, &CONF.cookie_domain).to_string(),
         )
         .body(access_token.into())
     else {

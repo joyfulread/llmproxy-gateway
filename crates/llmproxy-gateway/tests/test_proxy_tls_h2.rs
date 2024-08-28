@@ -27,6 +27,7 @@ fn client() -> reqwest::Client {
     reqwest::ClientBuilder::new()
         .resolve("example.com", GATEWAY_ADDR)
         .resolve("www.example.com", GATEWAY_ADDR)
+        .use_rustls_tls()
         .tls_built_in_root_certs(false)
         .add_root_certificate(cert)
         .no_proxy()
