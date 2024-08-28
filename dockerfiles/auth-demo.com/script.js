@@ -3,8 +3,6 @@
 const signout_url = "/auth/signout";
 const refresh_url = "/auth/refresh";
 
-let accessToken = localStorage.getItem("accessToken");
-
 // 处理401错误和未登录状态的函数
 function handleUnauthorized() {
   const modal = document.getElementById("unAuthorizedModal");
@@ -84,14 +82,20 @@ function onSubmitLogin(e) {
       localStorage.setItem("accessToken", accessToken);
       window.location.href = "/console/";
     } else {
-      alert("登录失败，请检查您的凭据：", request.responseText);
+      if (request.responseText === "") {
+        alert("登录失败，请检查您的凭据。");
+      } else {
+        alert("登录失败，请检查您的凭据：" + request.responseText);
+      }
+      window.location.reload();
     }
   };
   request.send(captchaResponse);
 }
 
-// 注册逻辑
-let email; // 用于存储用户的邮箱
+// For registration verification.
+let register_email;
+let register_password;
 
 function onSubmitRegister(e) {
   e.preventDefault(); // 阻止表单提交
@@ -102,14 +106,14 @@ function onSubmitRegister(e) {
     return;
   }
 
-  const email = document.getElementById("username").value;
-  const password = document.getElementById("password").value;
+  register_email = document.getElementById("username").value;
+  register_password = document.getElementById("password").value;
 
   const request = new XMLHttpRequest();
   request.open("POST", "/signup/email");
   request.setRequestHeader(
     "Authorization",
-    "Basic " + btoa(email + ":" + password),
+    "Basic " + btoa(register_email + ":" + register_password),
   );
   request.onload = function () {
     if (request.status === 200) {
@@ -119,7 +123,7 @@ function onSubmitRegister(e) {
       if (request.responseText === "") {
         alert("注册失败，请重试。");
       } else {
-        alert("注册失败，请重试：", request.responseText);
+        alert("注册失败，请重试：" + request.responseText);
       }
       window.location.reload();
     }
@@ -136,15 +140,17 @@ function verifyCode(e) {
   request.open("POST", `/signup/verify_email?code=${code}`);
   request.setRequestHeader(
     "Authorization",
-    "Basic " + btoa(email + ":" + document.getElementById("password").value),
+    "Basic " + btoa(register_email + ":" + register_password),
   );
   request.onload = function () {
     if (request.status === 200) {
       const accessToken = request.responseText;
       localStorage.setItem("accessToken", accessToken);
+      register_email = null;
+      register_password = null;
       window.location.href = "/console/";
     } else {
-      alert("验证码验证失败，请重试：", request.status);
+      alert("验证码验证失败，请重试：" + request.status);
     }
   };
   request.send();
