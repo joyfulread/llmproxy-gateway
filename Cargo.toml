@@ -62,11 +62,6 @@ hyper-util = { version = "0.1", default-features = false, features = [
     "service",
 ] }
 jsonwebtoken = "9.3"
-lettre = { version = "0.11.7", features = [
-    "tokio1",
-    "serde",
-    "tokio1-native-tls",
-] }
 log = "0.4"
 mime = "0.3"
 pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }

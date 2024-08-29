@@ -164,3 +164,14 @@ fi
 
 chmod +x /etc/letsencrypt/renewal-hooks/post/00_reload_gateway.sh
 chmod +x /etc/letsencrypt/renewal-hooks/post/01_reload_openai_proxy.sh
+
+### 微软SMTP AUTH邮箱配置
+
+主要参考
+1. [SMTP AUTH](https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/how-to-set-up-a-multifunction-device-or-application-to-send-email-using-microsoft-365-or-office-365)/
+2. [SMTP OAUTH](https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth)
+
+- `https://admin.exchange.microsoft.com` Settings -> Mail Flow -> uncheck TURN OFF SMTP AUTH
+- `https://entra.microsoft.com` Identity -> Overview -> Properties -> Manage security defaults -> Disabled
+- `https://entra.microsoft.com` Applications -> App registrations -> Certificates & secrets -> New client secret
+- `https://admin.exchange.microsoft.com` Powershell -> `New-ServicePrincipal` -> `Add-MailboxPermission`

@@ -1,4 +1,4 @@
-use std::{ops::DerefMut, str::FromStr};
+use std::{ops::DerefMut, str::FromStr, sync::LazyLock};
 
 use crate::{
     captcha::read_token_from_body,
@@ -30,30 +30,17 @@ const SIGNUP_PREFIX: &[u8] = b"signup:";
 const SUBJECT: &str = "欢迎注册LLM4FREE🤗";
 const CODE: &str = "code";
 const PASSWORD: &str = "password";
-
-fn signup_mail_body(code: &str) -> String {
-    format!(
-        r#"<h2>感谢注册LLM4FREE🤗</h2>
-            您的注册验证码是（有效期：{}分钟）：
-            </br>
-            <p class="code">
-                <b>{}</b>
-            </p>
-            <p>
-            （切勿转发他人）
-            </p>
-
-            <style>
-            .code {{
-                text-align: center;
-                padding: 20px;
-                background-color: #eeeeee;
-            }}
-            </style>
-        "#,
-        CONF.verification_code_valid_duration / 60,
-        code,
+const TEMPLATE: &str = include_str!("signup_template.html");
+static PARTIAL_TEMPLATE: LazyLock<String> = LazyLock::new(|| {
+    TEMPLATE.replace(
+        "{{verification_code_duration}}",
+        &format!("{}", CONF.verification_code_valid_duration / 60),
     )
+});
+
+#[inline]
+fn signup_mail_body(code: &str) -> String {
+    PARTIAL_TEMPLATE.replace("{{verification_code}}", code)
 }
 
 const SIGNUP_ACTION: &str = "signup";

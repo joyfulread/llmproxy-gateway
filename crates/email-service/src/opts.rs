@@ -12,6 +12,15 @@ pub struct Opts {
     pub config_file: PathBuf,
 }
 
+#[derive(Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct ExchangeOAuth {
+    pub user: String,
+    pub tenant_id: String,
+    pub application_id: String,
+    pub client_secret: String,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
