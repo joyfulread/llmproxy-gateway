@@ -14,10 +14,7 @@ use h2c_server::{run_server_h2c, ServerConfig};
 use hyper::StatusCode;
 use lettre::{
     message::header::ContentType,
-    transport::smtp::{
-        client::{Tls, TlsParameters},
-        PoolConfig, SMTP_PORT,
-    },
+    transport::smtp::{PoolConfig, SMTP_PORT},
     AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor,
 };
 use opts::{Config, Opts};
@@ -41,12 +38,6 @@ fn main() -> io::Result<()> {
     rt.block_on(async {
         let transport = TokioMailer::starttls_relay(CONF.outgoing_server.host().unwrap())
             .unwrap()
-            .tls(Tls::Required(
-                TlsParameters::builder(CONF.outgoing_server.host().unwrap().into())
-                    .dangerous_accept_invalid_hostnames(true)
-                    .build()
-                    .unwrap(),
-            ))
             .port(CONF.outgoing_server.port_u16().unwrap_or(SMTP_PORT))
             .pool_config(PoolConfig::default().min_idle(DEFAULT_MIN_IDLE))
             .timeout(Some(DEFAULT_TIMEOUT))
