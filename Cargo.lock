@@ -853,6 +853,7 @@ dependencies = [
  "lettre",
  "log",
  "mime",
+ "msal-rs",
  "net-parse",
  "serde",
  "serde_json",
@@ -1402,6 +1403,7 @@ dependencies = [
  "tokio",
  "tokio-rustls 0.26.0",
  "tower-service",
+ "webpki-roots 0.26.3",
 ]
 
 [[package]]
@@ -1822,6 +1824,21 @@ dependencies = [
  "serde",
  "tokio-runtime",
  "url",
+]
+
+[[package]]
+name = "msal-rs"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2864fce9b80705e38fa66726aab130b2c4c18341e8e684e0b1a25b02957fedae"
+dependencies = [
+ "base64 0.22.1",
+ "hex",
+ "jsonwebtoken",
+ "reqwest 0.12.7",
+ "serde",
+ "thiserror",
+ "uuid",
 ]
 
 [[package]]
@@ -2674,6 +2691,7 @@ dependencies = [
  "wasm-bindgen-futures",
  "wasm-streams",
  "web-sys",
+ "webpki-roots 0.26.3",
  "windows-registry",
 ]
 

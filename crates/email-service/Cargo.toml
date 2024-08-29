@@ -10,21 +10,41 @@ path = "src/lib.rs"
 [[bin]]
 name = "email-service"
 path = "src/main.rs"
+required-features = ["build-binary"]
 
 [dependencies]
-env_logger.workspace = true
-h2c-server.workspace = true
-axum.workspace = true
-clap.workspace = true
-log.workspace = true
-net-parse.workspace = true
 serde.workspace = true
-hyper.workspace = true
-tokio.workspace = true
 lettre.workspace = true
-serde_yml.workspace = true
+
+env_logger = { workspace = true, optional = true }
+h2c-server = { workspace = true, optional = true }
+axum = { workspace = true, optional = true }
+clap = { workspace = true, optional = true }
+log = { workspace = true, optional = true }
+net-parse = { workspace = true, optional = true }
+serde_yml = { workspace = true, optional = true }
+hyper = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+msal-rs = "0.1.2"
+
+[features]
+default = ["build-binary"]
+build-binary = [
+    "env_logger",
+    "h2c-server",
+    "axum",
+    "clap",
+    "log",
+    "net-parse",
+    "serde_yml",
+    "hyper",
+    "tokio",
+]
 
 [dev-dependencies]
+hyper.workspace = true
+axum.workspace = true
+tokio.workspace = true
 h2c-client.workspace = true
 serde_json.workspace = true
 mime.workspace = true
