@@ -32,28 +32,14 @@ const CODE: &str = "code";
 const PASSWORD: &str = "password";
 
 fn signup_mail_body(code: &str) -> String {
-    format!(
-        r#"<h2>感谢注册LLM4FREE🤗</h2>
-            您的注册验证码是（有效期：{}分钟）：
-            </br>
-            <p class="code">
-                <b>{}</b>
-            </p>
-            <p>
-            （切勿转发他人）
-            </p>
-
-            <style>
-            .code {{
-                text-align: center;
-                padding: 20px;
-                background-color: #eeeeee;
-            }}
-            </style>
-        "#,
-        CONF.verification_code_valid_duration / 60,
-        code,
-    )
+    const TEMPLATE: &str = include_str!("signup_template.html");
+    let output = TEMPLATE
+        .replace(
+            "{{verification_code_duration}}",
+            &format!("{}", CONF.verification_code_valid_duration / 60),
+        )
+        .replace("{{verification_code}}", code);
+    output
 }
 
 const SIGNUP_ACTION: &str = "signup";
