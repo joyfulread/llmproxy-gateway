@@ -14,7 +14,11 @@ required-features = ["build-binary"]
 
 [dependencies]
 serde.workspace = true
-lettre.workspace = true
+lettre = { version = "0.11.7", features = [
+    "tokio1",
+    "serde",
+    "tokio1-native-tls",
+] }
 
 env_logger = { workspace = true, optional = true }
 h2c-server = { workspace = true, optional = true }
