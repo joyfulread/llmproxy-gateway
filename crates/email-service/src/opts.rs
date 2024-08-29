@@ -20,6 +20,8 @@ pub struct Config {
     /// Outgoing server address, should contain both port
     #[serde(deserialize_with = "deserialize_uri")]
     pub outgoing_server: Uri,
+    /// Credentials
+    pub credentials: PathBuf,
     /// Runtime Workers
     #[serde(default = "default_workers")]
     pub workers: usize,
