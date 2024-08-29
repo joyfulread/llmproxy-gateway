@@ -31,7 +31,7 @@ mod test_send_mail {
         let mail = serde_json::to_string(&Mail {
             from: Mailbox::new(
                 Some("LLM4free Support".into()),
-                "support@llm4free.com".parse().unwrap(),
+                "support@llm4free.info".parse().unwrap(),
             ),
             to: Mailbox::new(None, "leonwang998@foxmail.com".parse().unwrap()),
             subject: "Welcome to LLM4Free".into(),

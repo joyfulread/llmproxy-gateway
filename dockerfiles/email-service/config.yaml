@@ -1,3 +1,2 @@
 bind: unix:/var/run/llm4free-sockets/email-service.sock
-outgoing_server: smtpout.secureserver.net:465
-credentials: /run/secrets/email_credentials
+outgoing_server: llm4free-info.mail.protection.outlook.com:25

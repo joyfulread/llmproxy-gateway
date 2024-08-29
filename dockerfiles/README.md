@@ -164,3 +164,11 @@ fi
 
 chmod +x /etc/letsencrypt/renewal-hooks/post/00_reload_gateway.sh
 chmod +x /etc/letsencrypt/renewal-hooks/post/01_reload_openai_proxy.sh
+
+### 12. 邮件
+
+TXT记录：
+```sh
+SPF
+v=spf1 ip4:103.84.110.174 include:spf.protection.outlook.com ~all
+```
