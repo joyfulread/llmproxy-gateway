@@ -37,6 +37,10 @@ pub struct RequestCtx {
     filtered: bool,
     /// maximum body size limit before sending paylod too large error.
     body_size_limit: Option<usize>,
+    /// read timeout.
+    read_timeout: Option<Duration>,
+    /// write timeout.
+    write_timeout: Option<Duration>,
 }
 
 #[async_trait]
@@ -49,6 +53,8 @@ impl ProxyHttp for GateWay {
             uri_rewrite: None,
             filtered: false,
             body_size_limit: None,
+            read_timeout: None,
+            write_timeout: None,
         }
     }
 
@@ -94,6 +100,10 @@ impl ProxyHttp for GateWay {
             ));
         };
 
+        let mut options = DEFAULT_PEER_OPTIONS;
+        options.read_timeout = ctx.read_timeout.take();
+        options.write_timeout = ctx.write_timeout.take();
+
         let peer = Box::new(HttpPeer {
             _address: backend.addr,
             scheme: Scheme::HTTP,
@@ -101,7 +111,7 @@ impl ProxyHttp for GateWay {
             proxy: None,
             client_cert_key: None,
             group_key: 0,
-            options: DEFAULT_PEER_OPTIONS,
+            options,
         });
         Ok(peer)
     }

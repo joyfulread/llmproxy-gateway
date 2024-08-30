@@ -58,6 +58,12 @@ hosts:
         # Set to null to disable limit.
         # Default: 512 bytes.
         body_size_limit: 512
+        # Read timeout in seconds.
+        # Default: 5 seconds.
+        read_timeout: 5
+        # Write timeout in seconds.
+        # Default: 5 seconds.
+        write_timeout: null
 
       # Endpoint configuration for a specific path "/api"
       # Paths can use `*`-wildcard at the end to match any
