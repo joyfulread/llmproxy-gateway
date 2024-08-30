@@ -191,6 +191,14 @@ pub struct EndpointConfig {
     /// Default: 1KB.
     #[serde(default = "default_body_size_limit")]
     pub body_size_limit: Option<usize>,
+    /// Default read timeout.
+    /// Default: 5 seconds.
+    #[serde(default = "default_read_timeout")]
+    pub read_timeout: Option<u64>,
+    /// Default write timeout.
+    /// Default: 5 seconds.
+    #[serde(default = "default_write_timeout")]
+    pub write_timeout: Option<u64>,
 }
 
 #[derive(Deserialize, Debug)]

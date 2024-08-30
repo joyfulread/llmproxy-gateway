@@ -27,6 +27,7 @@ use std::{
     fmt::Debug,
     path::Path,
     sync::Arc,
+    time::Duration,
 };
 
 pub struct ProxyService {
@@ -122,6 +123,8 @@ pub struct EndPoint {
     pub methods_allowed: Option<Vec<Method>>,
     pub auth: AuthSettings,
     pub body_size_limit: Option<usize>,
+    pub read_timeout: Option<Duration>,
+    pub write_timeout: Option<Duration>,
 }
 
 #[derive(Clone)]
@@ -257,6 +260,8 @@ fn create_endpoint_alts(
             auth: auth.clone(),
             rewrite_to: rewrite_to.clone(),
             body_size_limit: conf.body_size_limit,
+            read_timeout: conf.read_timeout.map(Duration::from_secs),
+            write_timeout: conf.write_timeout.map(Duration::from_secs),
         },
     ));
 
@@ -281,6 +286,8 @@ fn create_endpoint_alts(
                 auth: auth.clone(),
                 rewrite_to: rewrite_to.clone().or_else(|| endpoint_path.clone()),
                 body_size_limit: conf.body_size_limit,
+                read_timeout: conf.read_timeout.map(Duration::from_secs),
+                write_timeout: conf.write_timeout.map(Duration::from_secs),
             },
         ));
     }
