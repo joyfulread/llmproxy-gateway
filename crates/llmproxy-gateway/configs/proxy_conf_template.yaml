@@ -3,113 +3,132 @@
 # Configuration file format.
 version: 1
 
-# hosts:
-#
-# A collection of host configurations, each specified by a pure domain name without scheme, port, path, or query.
-# Each host maps to a set of endpoint configurations.
-#
-# Note that we do not expect over 100 hosts or over 100 endpoints per host
-# as our algorithm uses linear search (which is significantly faster than
-# hashmap, tree, or binary search for small datasets).
-hosts:
-  # Example host configuration for "example.com"
-  www.example.com:
-    # JWT public key path for verifying JWT tokens.
-    # Required fields: true if any endpoint requires authentication
-    jwt_public_key: "../../keys/eddsa_mock_public.pem"
+services:
+  # There can be multiple services, but they must be listening to different addresses.
+  main:
+    # listen:
+    #
+    # Address configuration for listening to incoming connections.
+    #
+    # Note: Use either NoTls or Tls configuration.
+    # Required fields: true
 
-    # Alternative host names.
-    # These are aliases for the same host configuration.
-    # Required fields: false
-    # Default: []
-    alternative_hostnames:
-      - "example.com"
+    # To use TLS, uncomment the following lines
+    # listen:
+    #   addr: "127.0.0.1:8443" # Only allow TCP address for TLS
+    #   enable_h2: true # Enable HTTP/2, Default: true.
+    #   cert_path: "/mock/path/to/cert.pem" # TLS certificate chain path
+    #   key_path: "/mock/path/to/key.pem" # TLS private key path
+    listen:
+      # listen to TCP or Unix socket without TLS
+      addr: "127.0.0.1:8080" # Example: "unix:/path/to/socket" for Unix socket
+    # hosts:
+    #
+    # A collection of host configurations, each specified by a pure domain name without scheme, port, path, or query.
+    # Each host maps to a set of endpoint configurations.
+    #
+    # Note that we do not expect over 100 hosts or over 100 endpoints per host
+    # as our algorithm uses linear search (which is significantly faster than
+    # hashmap, tree, or binary search for small datasets).
+    hosts:
+      # Example host configuration for "example.com"
+      www.example.com:
+        # JWT public key path for verifying JWT tokens.
+        # Required fields: true if any endpoint requires authentication
+        jwt_public_key: "../../keys/eddsa_mock_public.pem"
 
-    # Define the endpoints for "example.com"
-    endpoints:
-      # Endpoint configuration for the root path
-      - path: "/"
-        # Backend identifier as in the backends section
-        backend: "example_root_backend"
-        # HTTP methods allowed for this endpoint. An empty list allows all methods.
-        # Required fields: true
-        methods_allowed: ["GET", "POST"]
-        # Rate limit for the endpoint in requests per second by IP address.
-        # Note: This is always checked, even before decoding jwt (auth or not).
-        # Duration is used to specify the time window in seconds.
-        ip_rate_limit:
-          limit: 15
-          duration: 60
-        # Rate limit for the endpoint in requests per second by user ID.
-        # Note: This is used only when the endpoint requires authentication.
+        # Alternative host names.
+        # These are aliases for the same host configuration.
         # Required fields: false
-        # Default: 5
-        user_id_rate_limit:
-          limit: 10
-        # The authentication requirement for this endpoint.
-        # Can be `null`, `bearer`, `query`, `cookie` type auth.
-        # See the example below for more details.
-        # For `query`, the query pairs with the specified name will
-        # be removed for downstream requests.
-        # Default: bearer.
-        auth: null # public endpoint
-        # Default body size limit in bytes.
-        # Set to 0 to require empty body.
-        # Set to null to disable limit.
-        # Default: 512 bytes.
-        body_size_limit: 512
-        # Read timeout in seconds.
-        # Default: 5 seconds.
-        read_timeout: 5
-        # Write timeout in seconds.
-        # Default: 5 seconds.
-        write_timeout: null
+        # Default: []
+        alternative_hostnames:
+          - "example.com"
 
-      # Endpoint configuration for a specific path "/api"
-      # Paths can use `*`-wildcard at the end to match any
-      # path starting with the prefix.
-      - path: "/api"
-        # Backend identifier as in the backends section
-        backend: "example_api_backend"
-        # Allow all HTTP methods
-        methods_allowed: []
-        # Rewrite request path.
-        # This will rewrite downstream request path.
-        #
-        # When the `path` is not `*`-wildcard, rewrite path must not be wildcard.
-        # When the `path` is `*`-wildcard, rewrite path must be wildcard,
-        # and the new path replaces the starts prefix.
-        rewrite_path: "/internal/api"
-        # Alternative paths, useful for dealing with trailing slash
-        # Note that the paths will be rewritten to the canonical path.
-        #
-        # Alternative paths are not allowed if the path uses `*`-wildcard.
-        # in this case `/api`.
-        alternative_paths: ["/api/"]
-        # Example rate limits
-        ip_rate_limit:
-          limit: 30
-        user_id_rate_limit:
-          limit: 20
-        # The authentication requirement for this endpoint.
-        # Set to null for public endpoints.
-        auth:
-          # Type can be `"cookie"`, `"query"` or `"bearer"`, and
-          # `name` is required for `"cookie"` and `"query"` types.
-          type: "bearer"
+        # Define the endpoints for "example.com"
+        endpoints:
+          # Endpoint configuration for the root path
+          - path: "/"
+            # Backend identifier as in the backends section
+            backend: "example_root_backend"
+            # HTTP methods allowed for this endpoint. An empty list allows all methods.
+            # Required fields: true
+            methods_allowed: ["GET", "POST"]
+            # Rate limit for the endpoint in requests per second by IP address.
+            # Note: This is always checked, even before decoding jwt (auth or not).
+            # Duration is used to specify the time window in seconds.
+            ip_rate_limit:
+              limit: 15
+              duration: 60
+            # Rate limit for the endpoint in requests per second by user ID.
+            # Note: This is used only when the endpoint requires authentication.
+            # Required fields: false
+            # Default: 5
+            user_id_rate_limit:
+              limit: 10
+            # The authentication requirement for this endpoint.
+            # Can be `null`, `bearer`, `query`, `cookie` type auth.
+            # See the example below for more details.
+            # For `query`, the query pairs with the specified name will
+            # be removed for downstream requests.
+            # Default: bearer.
+            auth: null # public endpoint
+            # Default body size limit in bytes.
+            # Set to 0 to require empty body.
+            # Set to null to disable limit.
+            # Default: 512 bytes.
+            body_size_limit: 512
+            # Read timeout in seconds.
+            # Default: 5 seconds.
+            read_timeout: 5
+            # Write timeout in seconds.
+            # Default: 5 seconds.
+            write_timeout: null
 
-      - path: "/refresh"
-        backend: "example_api_backend"
-        methods_allowed: ["POST"]
-        # override the jwt public key for this endpoint
-        jwt_public_key: "../../keys/eddsa_mock-refresh_public.pem"
-        auth:
-          # Cookie jwt authentication.
-          # After the jwt is verified, the payload will be extracted
-          # and inserted into auth header `Authorization` (base64 encoded json).
-          type: "cookie"
-          # needed when `type` is `"cookie"`
-          name: "refresh_token"
+          # Endpoint configuration for a specific path "/api"
+          # Paths can use `*`-wildcard at the end to match any
+          # path starting with the prefix.
+          - path: "/api"
+            # Backend identifier as in the backends section
+            backend: "example_api_backend"
+            # Allow all HTTP methods
+            methods_allowed: []
+            # Rewrite request path.
+            # This will rewrite downstream request path.
+            #
+            # When the `path` is not `*`-wildcard, rewrite path must not be wildcard.
+            # When the `path` is `*`-wildcard, rewrite path must be wildcard,
+            # and the new path replaces the starts prefix.
+            rewrite_path: "/internal/api"
+            # Alternative paths, useful for dealing with trailing slash
+            # Note that the paths will be rewritten to the canonical path.
+            #
+            # Alternative paths are not allowed if the path uses `*`-wildcard.
+            # in this case `/api`.
+            alternative_paths: ["/api/"]
+            # Example rate limits
+            ip_rate_limit:
+              limit: 30
+            user_id_rate_limit:
+              limit: 20
+            # The authentication requirement for this endpoint.
+            # Set to null for public endpoints.
+            auth:
+              # Type can be `"cookie"`, `"query"` or `"bearer"`, and
+              # `name` is required for `"cookie"` and `"query"` types.
+              type: "bearer"
+
+          - path: "/refresh"
+            backend: "example_api_backend"
+            methods_allowed: ["POST"]
+            # override the jwt public key for this endpoint
+            jwt_public_key: "../../keys/eddsa_mock-refresh_public.pem"
+            auth:
+              # Cookie jwt authentication.
+              # After the jwt is verified, the payload will be extracted
+              # and inserted into auth header `Authorization` (base64 encoded json).
+              type: "cookie"
+              # needed when `type` is `"cookie"`
+              name: "refresh_token"
 
 # backends:
 #
@@ -129,25 +148,6 @@ backends:
     # Example upstream address for the API backend
     up_streams:
       - addr: "unix:/tmp/mock-server-2.sock"
-
-# listen:
-#
-# Address configuration for listening to incoming connections.
-#
-# Note: Use either NoTls or Tls configuration.
-# Required fields: true
-
-# For TCP or Unix socket without TLS
-listen:
-  addr: "127.0.0.1:8080" # Example: "unix:/path/to/socket" for Unix socket
-
-# To use TLS, uncomment the following lines
-# listen:
-#   addr: "127.0.0.1:8443" # Only allow TCP address for TLS
-#   enable_h2: true # Enable HTTP/2, Default: true.
-#   cert_path: "/mock/path/to/cert.pem" # TLS certificate chain path
-#   key_path: "/mock/path/to/key.pem" # TLS private key path
-
 # prometheus:
 #
 # Address for Prometheus metrics scraping. If not specified, Prometheus is disabled.

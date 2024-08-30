@@ -8,18 +8,31 @@ use std::{
     str::FromStr,
 };
 
-/// Configuration for proxy settings, including host mappings and endpoint definitions.
 #[derive(Deserialize, Debug)]
 #[allow(dead_code)]
 #[serde(deny_unknown_fields)]
 pub struct ProxyConfigFile {
-    /// config file version
+    /// config file version (not used for the moment)
     pub version: u32,
+    /// Services, mapping from name to service configuration.
+    #[serde(with = "serde_with::rust::maps_duplicate_key_is_error")]
+    pub services: BTreeMap<String, ServiceConfig>,
     /// The mapping from a string identifier
     /// to the upstream backends.
     /// Required.
     #[serde(with = "serde_with::rust::maps_duplicate_key_is_error")]
     pub backends: BTreeMap<String, BackEndGroup>,
+    /// Prometheus metrics scraping address.
+    pub prometheus: Option<std::net::SocketAddr>,
+    /// Sentry DSN for error reporting.
+    pub sentry: Option<SentryUri>,
+}
+
+/// Configuration for proxy settings, including host mappings and endpoint definitions.
+#[derive(Deserialize, Debug)]
+#[allow(dead_code)]
+#[serde(deny_unknown_fields)]
+pub struct ServiceConfig {
     /// The list of hosts and their endpoints.
     /// Host name should be pure domain name without scheme, port, path or query.
     /// Required.
@@ -29,10 +42,6 @@ pub struct ProxyConfigFile {
     /// When no tls is specified, the address can be unix socket.
     /// Required.
     pub listen: ListenConfig,
-    /// Prometheus metrics scraping address.
-    pub prometheus: Option<std::net::SocketAddr>,
-    /// Sentry DSN for error reporting.
-    pub sentry: Option<SentryUri>,
 }
 
 #[derive(Deserialize, Debug)]

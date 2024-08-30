@@ -7,4 +7,4 @@ pub(crate) mod proxy_service;
 
 pub use gateway::GateWay;
 pub use opt::Opt;
-pub use proxy_service::{Listen, ProxyService};
+pub use proxy_service::{Listen, ProxyServices};

@@ -1,84 +1,92 @@
 version: 1
 
-hosts:
-  www.example.com:
-    jwt_public_key: "keys/eddsa_mock_public.pem"
-    alternative_hostnames:
-      - "example.com"
-    endpoints:
-      - path: "/hello_world"
-        backend: "example_root_backend"
-        methods_allowed: ["GET", "POST"]
-        rewrite_path: "/"
-        alternative_paths: ["/hello_world/"]
-        ip_rate_limit:
-          limit: 20
-        auth: null
+services:
+  main:
+    listen:
+      addr: "127.0.0.1:8443"
+      enable_h2: true
+      cert_path: "./certs/example.com.crt"
+      key_path: "./certs/example.com.key"
 
-      - path: "/api"
-        backend: "example_api_backend"
-        methods_allowed: []
-        alternative_paths: ["/api/"]
-        ip_rate_limit:
-          limit: 30
-        user_id_rate_limit:
-          limit: 20
-        auth:
-          type: "bearer"
+    hosts:
+      www.example.com:
+        jwt_public_key: "keys/eddsa_mock_public.pem"
+        alternative_hostnames:
+          - "example.com"
+        endpoints:
+          - path: "/hello_world"
+            backend: "example_root_backend"
+            methods_allowed: ["GET", "POST"]
+            rewrite_path: "/"
+            alternative_paths: ["/hello_world/"]
+            ip_rate_limit:
+              limit: 20
+            auth: null
 
-      - path: "/query"
-        backend: "example_api_backend"
-        methods_allowed: ["GET"]
-        alternative_paths: ["/query/"]
-        auth: null
+          - path: "/api"
+            backend: "example_api_backend"
+            methods_allowed: []
+            alternative_paths: ["/api/"]
+            ip_rate_limit:
+              limit: 30
+            user_id_rate_limit:
+              limit: 20
+            auth:
+              type: "bearer"
 
-      - path: "/drain"
-        backend: "example_api_backend"
-        methods_allowed: ["POST"]
-        body_size_limit: 1048576
-        auth: null
+          - path: "/query"
+            backend: "example_api_backend"
+            methods_allowed: ["GET"]
+            alternative_paths: ["/query/"]
+            auth: null
 
-      - path: "/one_byte"
-        backend: "example_api_backend"
-        methods_allowed: ["POST"]
-        body_size_limit: 0
-        auth: null
+          - path: "/drain"
+            backend: "example_api_backend"
+            methods_allowed: ["POST"]
+            body_size_limit: 1048576
+            auth: null
 
-      - path: "/refresh"
-        backend: "example_api_backend"
-        methods_allowed: ["POST"]
-        jwt_public_key: "keys/eddsa_mock-refresh_public.pem"
-        auth:
-          type: "cookie"
-          name: "refresh_token"
+          - path: "/one_byte"
+            backend: "example_api_backend"
+            methods_allowed: ["POST"]
+            body_size_limit: 0
+            auth: null
 
-      - path: "/query_test"
-        backend: "example_api_backend"
-        methods_allowed: ["GET"]
-        auth:
-          type: "query"
-          name: "code"
+          - path: "/refresh"
+            backend: "example_api_backend"
+            methods_allowed: ["POST"]
+            jwt_public_key: "keys/eddsa_mock-refresh_public.pem"
+            auth:
+              type: "cookie"
+              name: "refresh_token"
 
-      - path: "/wildcard/prioritized"
-        backend: "example_api_backend"
-        methods_allowed: ["GET"]
-        auth: null
+          - path: "/query_test"
+            backend: "example_api_backend"
+            methods_allowed: ["GET"]
+            auth:
+              type: "query"
+              name: "code"
 
-      - path: "/wildcard/*"
-        backend: "example_api_backend"
-        methods_allowed: ["GET"]
-        auth: null
+          - path: "/wildcard/prioritized"
+            backend: "example_api_backend"
+            methods_allowed: ["GET"]
+            auth: null
 
-      - path: "/wildcard/ignored"
-        backend: "example_api_backend"
-        methods_allowed: ["PUT"]
-        auth: null
+          - path: "/wildcard/*"
+            backend: "example_api_backend"
+            methods_allowed: ["GET"]
+            auth: null
 
-      - path: "/wildcard_rewrite_test/some_path/*"
-        rewrite_path: "/wildcard/*"
-        backend: "example_api_backend"
-        methods_allowed: ["GET"]
-        auth: null
+          - path: "/wildcard/ignored"
+            backend: "example_api_backend"
+            methods_allowed: ["PUT"]
+            auth: null
+
+          - path: "/wildcard_rewrite_test/some_path/*"
+            rewrite_path: "/wildcard/*"
+            backend: "example_api_backend"
+            methods_allowed: ["GET"]
+            auth: null
 
 backends:
   example_root_backend:
@@ -91,9 +99,3 @@ backends:
   example_api_backend:
     up_streams:
       - addr: "unix:/tmp/mock-server-2.sock"
-
-listen:
-  addr: "127.0.0.1:8443"
-  enable_h2: true
-  cert_path: "./certs/example.com.crt"
-  key_path: "./certs/example.com.key"
