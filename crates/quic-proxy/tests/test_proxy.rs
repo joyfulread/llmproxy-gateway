@@ -86,8 +86,6 @@ fn test_main() {
 
     let mut server = Some(run_server());
 
-    println!("Running: test_proxy_1");
-    test_proxy_1();
     println!("Running: test_proxy_2");
     test_proxy_2();
     println!("Running: test_proxy_3");
@@ -132,28 +130,6 @@ fn test_main() {
         sleep(Duration::from_secs(3)).await;
 
         println!("Request test after restart");
-        let response = client
-            .get("https://httpbin.org/get".try_into().unwrap())
-            .await
-            .unwrap();
-        assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(response.version(), Version::HTTP_2);
-        let mut body = response.into_body().into_data_stream();
-        let mut all_bytes = Vec::new();
-        while let Some(Ok(bytes)) = body.next().await {
-            all_bytes.extend(bytes);
-        }
-        let http_bin_get: HttpBinGet = serde_json::from_slice(&all_bytes).unwrap();
-        assert_eq!(http_bin_get.url, "https://httpbin.org/get");
-        drop(body);
-        drop(client);
-        EP.wait_idle().await;
-    });
-}
-
-fn test_proxy_1() {
-    RUNTIME.block_on(async {
-        let client = create_client(&EP, &PROXY_CLIENT_CONFIG).await;
         let response = client
             .get("https://httpbin.org/get".try_into().unwrap())
             .await
