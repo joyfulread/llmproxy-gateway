@@ -1,9 +1,10 @@
 mod handler;
 mod openai_chat;
 mod opts;
+mod tokenizer;
 mod upstreams;
 
-use axum::{body::Body, routing::post};
+use axum::{body::Body, extract::DefaultBodyLimit, routing::post};
 use clap::Parser as _;
 use h2c_client::H2cClient;
 use handler::handle_chat_completion;
@@ -81,6 +82,7 @@ fn main() -> std::io::Result<()> {
 
             let app = axum::Router::new()
                 .route("/chat/completions", post(handle_chat_completion))
+                .layer(DefaultBodyLimit::max(20 * 1024 * 1024))
                 .with_state(state);
 
             if let Err(e) = h2c_server::run_server_h2c(&app, &CONF.bind, Default::default()).await {

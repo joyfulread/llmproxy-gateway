@@ -12,10 +12,7 @@ use axum_extra::{
 use hyper::StatusCode;
 use openai::{chat::CreateChatCompletionRequest, error::ApiError};
 
-use crate::{
-    openai_chat::{chat_complete, count_prompt},
-    AppState,
-};
+use crate::{openai_chat::chat_complete, tokenizer::count_prompt_token, AppState};
 
 const INSUFFICIENT_BALANCE_MSG: &str =
     "You exceeded your current quota, please check your plan and billing details.";
@@ -79,11 +76,11 @@ pub async fn handle_chat_completion(
     }
 
     let model = request.model.clone();
-    let Ok(tokenizer) = tiktoken_rs::get_bpe_from_model(&model) else {
+    let Some(prompt_token_estimate) = count_prompt_token(&model, &request) else {
         let rsp = (StatusCode::NOT_FOUND, INVALID_MODEL_NAME.as_str());
         return rsp.into_response();
     };
-    let prompt_token_estimate = count_prompt(&model, tokenizer, &request);
+
     let chat_id = match app
         .check_and_freeze_quota(&model, bearer, prompt_token_estimate)
         .await
