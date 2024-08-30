@@ -11,21 +11,21 @@ static TOKENIZERS: LazyLock<[(Tokenizer, CoreBPE); 2]> = LazyLock::new(|| {
 });
 
 pub fn count_prompt_token(model: &str, request: &CreateChatCompletionRequest) -> Option<i32> {
+    let tokenizer = tiktoken_rs::tokenizer::get_tokenizer(model)?;
+    let core = TOKENIZERS
+        .iter()
+        .find_map(|(t, m)| if t == &tokenizer { Some(m) } else { None })?;
+    let (tokens_per_message, tokens_per_name, extra) = if model.starts_with("gpt-3.5") {
+        (
+            4,  // every message follows <im_start>{role/name}\n{content}<im_end>\n
+            -1, // if there's a name, the role is omitted
+            0,
+        )
+    } else {
+        (3, 1, 3)
+    };
     // CPU intensive.
     tokio::task::block_in_place(|| {
-        let tokenizer = tiktoken_rs::tokenizer::get_tokenizer(model)?;
-        let core = TOKENIZERS
-            .iter()
-            .find_map(|(t, m)| if t == &tokenizer { Some(m) } else { None })?;
-        let (tokens_per_message, tokens_per_name, extra) = if model.starts_with("gpt-3.5") {
-            (
-                4,  // every message follows <im_start>{role/name}\n{content}<im_end>\n
-                -1, // if there's a name, the role is omitted
-                0,
-            )
-        } else {
-            (3, 1, 3)
-        };
         Some(
             request
                 .messages
