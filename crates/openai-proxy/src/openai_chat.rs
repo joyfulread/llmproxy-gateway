@@ -6,9 +6,8 @@ use openai::{
         ChatCompletionResponseStream, CreateChatCompletionRequest, CreateChatCompletionResponse,
     },
     error::OpenAIError,
-    types::{ChatCompletionRequestMessage, ChatCompletionStreamOptions, CompletionUsage},
+    types::*,
 };
-use tiktoken_rs::CoreBPE;
 use tokio::sync::{mpsc::unbounded_channel, oneshot};
 use tokio_stream::{wrappers::UnboundedReceiverStream, StreamExt};
 
@@ -123,81 +122,4 @@ fn process_response_stream(
         }
     });
     UnboundedReceiverStream::new(r)
-}
-
-// token count utilities.
-
-pub fn count_prompt(model: &str, tokenizer: CoreBPE, request: &CreateChatCompletionRequest) -> i32 {
-    let (tokens_per_message, tokens_per_name, extra) = if model.starts_with("gpt-3.5") {
-        (
-            4,  // every message follows <im_start>{role/name}\n{content}<im_end>\n
-            -1, // if there's a name, the role is omitted
-            0,
-        )
-    } else {
-        (3, 1, 3)
-    };
-    request
-        .messages
-        .iter()
-        .map(|msg| count_token(tokens_per_message, tokens_per_name, &tokenizer, msg))
-        .sum::<i32>()
-        + extra // can't explain where this extra three token comes from
-}
-
-fn count_token(
-    tokens_per_message: i32,
-    tokens_per_name: i32,
-    tokenizer: &CoreBPE,
-    msg: &ChatCompletionRequestMessage,
-) -> i32 {
-    let mut num_tokens = 0i32;
-    match msg {
-        openai::types::ChatCompletionRequestMessage::System(msg) => {
-            num_tokens += tokenizer.encode_with_special_tokens("system").len() as i32;
-            num_tokens += tokenizer.encode_with_special_tokens(&msg.content).len() as i32;
-            if let Some(name) = &msg.name {
-                num_tokens += tokenizer.encode_with_special_tokens(name).len() as i32;
-                num_tokens += tokens_per_name;
-            }
-        }
-        openai::types::ChatCompletionRequestMessage::User(msg) => {
-            num_tokens += tokenizer.encode_with_special_tokens("user").len() as i32;
-            num_tokens += match &msg.content {
-                openai::types::ChatCompletionRequestUserMessageContent::Text(text) => {
-                    tokenizer.encode_with_special_tokens(text).len()
-                }
-                openai::types::ChatCompletionRequestUserMessageContent::Array(texts) => texts
-                    .iter()
-                    .map(|text| match text {
-                        openai::types::ChatCompletionRequestMessageContentPart::Text(text) => {
-                            tokenizer.encode_with_special_tokens(&text.text).len()
-                        }
-                        // TODO: handle image token counts
-                        openai::types::ChatCompletionRequestMessageContentPart::ImageUrl(_) => 0,
-                    })
-                    .sum::<usize>(),
-            } as i32;
-            if let Some(name) = &msg.name {
-                num_tokens += tokenizer.encode_with_special_tokens(name).len() as i32;
-                num_tokens += tokens_per_name;
-            }
-        }
-        openai::types::ChatCompletionRequestMessage::Assistant(msg) => {
-            num_tokens += tokenizer.encode_with_special_tokens("assistant").len() as i32;
-            num_tokens += tokenizer
-                .encode_with_special_tokens(msg.content.as_deref().unwrap_or_default())
-                .len() as i32;
-            // TODO: handle these Tool and Function
-            if let Some(name) = &msg.name {
-                num_tokens += tokenizer.encode_with_special_tokens(name).len() as i32;
-                num_tokens += tokens_per_name;
-            }
-        }
-        // TODO: handle these Tool and Function
-        openai::types::ChatCompletionRequestMessage::Tool(_) => {}
-        openai::types::ChatCompletionRequestMessage::Function(_) => {}
-    }
-    num_tokens += tokens_per_message;
-    num_tokens
 }

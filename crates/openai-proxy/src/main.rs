@@ -1,6 +1,7 @@
 mod handler;
 mod openai_chat;
 mod opts;
+mod tokenizer;
 mod upstreams;
 
 use axum::{body::Body, routing::post};
