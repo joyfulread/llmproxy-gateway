@@ -4,7 +4,7 @@ use crate::{
     gateway::RateLimiter,
     proxy_config_file::{
         AuthMethod, BackEndGroup, EndpointConfig, EndpointsConfig, ListenConfig, ProxyConfigFile,
-        RateLimitConfig,
+        RateLimitConfig, ServiceConfig,
     },
 };
 use auth::DecodingKey;
@@ -30,15 +30,19 @@ use std::{
     time::Duration,
 };
 
+pub struct ProxyServices {
+    pub services: Vec<ProxyService>,
+    pub health_check_tasks: Vec<Box<dyn Service>>,
+    pub prometheus: Option<listening::Service<PrometheusServer>>,
+    pub sentry: Option<String>,
+}
+
 pub struct ProxyService {
     pub hosts: Hosts,
     pub listen: Listen,
-    pub prometheus: Option<listening::Service<PrometheusServer>>,
-    pub sentry: Option<String>,
-    pub health_check_tasks: Vec<Box<dyn Service>>,
 }
 
-impl ProxyService {
+impl ProxyServices {
     pub fn load<P: AsRef<Path>>(path: P) -> Result<Self, String> {
         ProxyConfigFile::load(path)?.try_into()
     }
@@ -50,9 +54,19 @@ pub enum Listen {
     Tls { addr: String, tls: TlsSettings },
 }
 
+impl Listen {
+    pub fn addr(&self) -> &str {
+        match self {
+            Self::NoTlsInet { addr, .. }
+            | Self::Tls { addr, .. }
+            | Self::NoTlsUnix { addr, .. } => addr,
+        }
+    }
+}
+
 pub type Hosts = Box<[(String, Arc<EndPoints>)]>;
 
-impl TryFrom<ProxyConfigFile> for ProxyService {
+impl TryFrom<ProxyConfigFile> for ProxyServices {
     type Error = String;
 
     fn try_from(conf: ProxyConfigFile) -> Result<Self, Self::Error> {
@@ -72,29 +86,20 @@ impl TryFrom<ProxyConfigFile> for ProxyService {
             backends.insert(id, backend);
         }
 
-        // parsing listen
-        let listen = conf.listen.try_into()?;
-        let is_unix_domain = matches!(listen, Listen::NoTlsUnix { .. });
-
-        if conf.hosts.is_empty() {
-            return Err("No hosts defined".into());
-        }
-
         // parsing hosts
-        let mut hosts = BTreeMap::new();
-        for (host, endpoints) in conf.hosts {
-            let host_name = host.0.clone();
-            let (endpoints, host_set) =
-                create_endpoints_group(host, endpoints, &backends, is_unix_domain).map_err(
-                    |e| format!("Error parsing proxy config for host `{}`: {}", host_name, e),
-                )?;
-            for host in host_set {
-                if hosts.insert(host.0, endpoints.clone()).is_some() {
-                    return Err(format!("duplicate alternative hostname `{}`", host_name));
-                }
+        let mut services = Vec::with_capacity(conf.services.len());
+        let mut addr_checker = BTreeSet::new();
+        for (name, service) in conf.services.into_iter() {
+            let service = create_proxy_service(service, &backends)?;
+            if !addr_checker.insert(service.listen.addr().to_string()) {
+                return Err(format!(
+                    "duplicate listen address `{}` for service {}",
+                    service.listen.addr(),
+                    name
+                ));
             }
+            services.push(service);
         }
-        let hosts = hosts.into_iter().collect();
 
         // parsing the rest of the sections.
         let prometheus = conf.prometheus.map(|addr| {
@@ -104,13 +109,43 @@ impl TryFrom<ProxyConfigFile> for ProxyService {
         });
         let sentry = conf.sentry.map(|s| s.0);
         Ok(Self {
-            hosts,
+            services,
             prometheus,
             sentry,
-            listen,
             health_check_tasks,
         })
     }
+}
+
+fn create_proxy_service(
+    conf: ServiceConfig,
+    backends: &BTreeMap<String, Arc<LoadBalancer<RoundRobin>>>,
+) -> Result<ProxyService, String> {
+    if conf.hosts.is_empty() {
+        return Err("No hosts defined".into());
+    }
+
+    // parsing listen
+    let listen = conf.listen.try_into()?;
+    let is_unix_domain = matches!(listen, Listen::NoTlsUnix { .. });
+
+    // parsing hosts
+    let mut hosts = BTreeMap::new();
+    for (host, endpoints) in conf.hosts {
+        let host_name = host.0.clone();
+        let (endpoints, host_set) =
+            create_endpoints_group(host, endpoints, backends, is_unix_domain).map_err(|e| {
+                format!("Error parsing proxy config for host `{}`: {}", host_name, e)
+            })?;
+        for host in host_set {
+            if hosts.insert(host.0, endpoints.clone()).is_some() {
+                return Err(format!("duplicate alternative hostname `{}`", host_name));
+            }
+        }
+    }
+    let hosts = hosts.into_iter().collect();
+
+    Ok(ProxyService { hosts, listen })
 }
 
 pub type EndPoints = Box<[(EndpointMatch, EndPoint)]>;
@@ -159,7 +194,7 @@ fn create_endpoints_group(
         let endpoint_path_name = endpoint.path.to_string();
         let Some(load_balancer) = backends.get(&endpoint.backend) else {
             return Err(format!(
-                "backend id `{}` not found is backends definition for endpoint {}",
+                "backend id `{}` not found in backends definition for endpoint {}",
                 endpoint.backend, endpoint_path_name
             ));
         };
@@ -404,11 +439,10 @@ impl Debug for EndPoint {
     }
 }
 
-impl Debug for ProxyService {
+impl Debug for ProxyServices {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ProxyService")
-            .field("hosts", &self.hosts)
-            .field("listen", &self.listen)
+            .field("number of services", &self.services.len())
             .field("prometheus", &self.prometheus.is_some())
             .field("sentry", &self.sentry)
             .field("health_check_tasks", &self.health_check_tasks.len())
