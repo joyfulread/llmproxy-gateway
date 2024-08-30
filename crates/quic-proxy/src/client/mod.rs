@@ -204,7 +204,7 @@ async fn connect_quic_handshake(
         {
             Ok(conn) => {
                 log::warn!(
-                    "Successfully connected to procy server: {}",
+                    "Successfully connected to proxy server: {}",
                     proxy_server_addr
                 );
                 break conn;
