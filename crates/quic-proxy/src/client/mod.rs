@@ -150,14 +150,13 @@ fn spawn_health_check(
                 open_bi_tcp_handshake(&conn, ConnectCode::Ping),
             )
             .await;
-            log::info!(
-                "health check succeed, connection path stats: {:?}",
-                conn.stats().path
-            );
             match connect_result {
                 Ok(Ok(s)) => {
                     drop(s);
-                    log::debug!("Health check: success");
+                    log::debug!(
+                        "health check succeed, connection path stats: {:?}",
+                        conn.stats().path
+                    );
                     continue; // loop on, healthy
                 }
                 Ok(Err(err)) => {
