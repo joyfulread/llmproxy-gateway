@@ -1,4 +1,5 @@
 mod handler;
+mod image;
 mod openai_chat;
 mod opts;
 mod tokenizer;

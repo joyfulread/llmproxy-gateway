@@ -66,6 +66,10 @@ jobs:
         run: |
           RUST_LOG=info python3 crates/quic-proxy/tests/test_proxy.py
 
+      - name: Other tests
+        run: |
+          cargo test --release -p openai-proxy
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
