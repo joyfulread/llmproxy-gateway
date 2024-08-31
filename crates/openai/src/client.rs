@@ -98,6 +98,8 @@ impl<H: HttpClient<Full<Bytes>>, C: Config> Client<H, C> {
 
             let status = response.status();
 
+            log::info!("successfully sent request to openAI");
+
             // Deserialize response body from either error object or actual response object
             if !status.is_success() {
                 let bytes = response
