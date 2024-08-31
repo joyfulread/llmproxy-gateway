@@ -76,7 +76,7 @@ pub async fn handle_chat_completion(
     }
 
     let model = request.model.clone();
-    let Some(prompt_token_estimate) = count_prompt_token(&model, &request) else {
+    let Ok(prompt_token_estimate) = count_prompt_token(&model, &request) else {
         let rsp = (StatusCode::NOT_FOUND, INVALID_MODEL_NAME.as_str());
         return rsp.into_response();
     };
