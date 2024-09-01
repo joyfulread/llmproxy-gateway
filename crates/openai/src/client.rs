@@ -20,7 +20,6 @@ use url::Url;
 pub struct Client<H: HttpClient<Full<Bytes>>, C: Config> {
     http_client: H,
     config: C,
-    backoff: backoff::ExponentialBackoff,
 }
 
 impl<H: HttpClient<Full<Bytes>>, C: Config> Client<H, C> {
@@ -28,7 +27,6 @@ impl<H: HttpClient<Full<Bytes>>, C: Config> Client<H, C> {
         Self {
             http_client,
             config,
-            backoff: Default::default(),
         }
     }
 
@@ -88,57 +86,47 @@ impl<H: HttpClient<Full<Bytes>>, C: Config> Client<H, C> {
     {
         let client = &self.http_client;
 
-        backoff::future::retry(self.backoff.clone(), || async {
-            let request = request_maker().map_err(backoff::Error::Permanent)?;
-            let response = client
-                .request(request)
+        let request = request_maker()?;
+        let response = client
+            .request(request)
+            .await
+            .map_err(OpenAIError::Request)?;
+
+        let status = response.status();
+
+        // Deserialize response body from either error object or actual response object
+        if !status.is_success() {
+            let bytes = response
+                .into_body()
+                .collect()
                 .await
-                .map_err(OpenAIError::Request)
-                .map_err(backoff::Error::Permanent)?;
+                .map(|c| c.to_bytes())
+                .map_err(OpenAIError::RequestHyper)?;
 
-            let status = response.status();
+            let wrapped_error: WrappedError = serde_json::from_slice(bytes.as_ref())
+                .map_err(|e| map_deserialization_error(e, bytes.as_ref()))?;
 
-            // Deserialize response body from either error object or actual response object
-            if !status.is_success() {
-                let bytes = response
-                    .into_body()
-                    .collect()
-                    .await
-                    .map(|c| c.to_bytes())
-                    .map_err(OpenAIError::RequestHyper)
-                    .map_err(backoff::Error::Permanent)?;
-
-                let wrapped_error: WrappedError = serde_json::from_slice(bytes.as_ref())
-                    .map_err(|e| map_deserialization_error(e, bytes.as_ref()))
-                    .map_err(backoff::Error::Permanent)?;
-
-                if status == StatusCode::TOO_MANY_REQUESTS
+            if status == StatusCode::TOO_MANY_REQUESTS
                         // API returns 429 also when:
                         // "You exceeded your current quota, please check your plan and billing details."
                         && wrapped_error.error.r#type != Some("insufficient_quota".to_string())
-                {
-                    // Rate limited retry...
-                    log::warn!("Rate limited: {}", wrapped_error.error.message);
-                    return Err(backoff::Error::Transient {
-                        err: OpenAIError::ApiError {
-                            code: status,
-                            response: bytes,
-                            error: wrapped_error.error,
-                        },
-                        retry_after: None,
-                    });
-                } else {
-                    return Err(backoff::Error::Permanent(OpenAIError::ApiError {
-                        code: status,
-                        response: bytes,
-                        error: wrapped_error.error,
-                    }));
-                }
+            {
+                log::warn!("Rate limited: {}", wrapped_error.error.message);
+                return Err(OpenAIError::ApiError {
+                    code: status,
+                    response: bytes,
+                    error: wrapped_error.error,
+                });
+            } else {
+                return Err(OpenAIError::ApiError {
+                    code: status,
+                    response: bytes,
+                    error: wrapped_error.error,
+                });
             }
+        }
 
-            Ok(response)
-        })
-        .await
+        Ok(response)
     }
 }
 
