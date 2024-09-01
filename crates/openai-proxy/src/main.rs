@@ -2,6 +2,7 @@ mod handler;
 mod image;
 mod openai_chat;
 mod opts;
+mod parser;
 mod tokenizer;
 mod upstreams;
 

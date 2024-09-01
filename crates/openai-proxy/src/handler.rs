@@ -1,6 +1,8 @@
 use std::sync::LazyLock;
 
+use actson::{tokio::AsyncBufReaderJsonFeeder, JsonEvent, JsonParser};
 use axum::{
+    body::Body,
     extract::State,
     response::{IntoResponse, Response},
     Json,
@@ -11,8 +13,15 @@ use axum_extra::{
 };
 use hyper::StatusCode;
 use openai::{chat::CreateChatCompletionRequest, error::ApiError};
+use struson::writer::JsonStreamWriter;
+use tokio::io::BufReader;
 
-use crate::{openai_chat::chat_complete, tokenizer::count_prompt_token, AppState};
+use crate::{
+    openai_chat::chat_complete,
+    parser::{chat_completion::ChatCompletionState, io::StreamAsAsyncRead, PushEvent as _},
+    tokenizer::count_prompt_token,
+    AppState,
+};
 
 const INSUFFICIENT_BALANCE_MSG: &str =
     "You exceeded your current quota, please check your plan and billing details.";
@@ -63,6 +72,26 @@ pub enum CheckQuota {
     RateLimit,
     InsufficentBalance,
     InternalError,
+}
+
+pub async fn handle_chat_completion_stream(body: Body) {
+    let async_read = StreamAsAsyncRead::new(body.into_data_stream());
+    let mut parser = JsonParser::new(AsyncBufReaderJsonFeeder::new(BufReader::new(async_read)));
+    let mut state = ChatCompletionState::S0ExpectingObject;
+    let buffer = Vec::new();
+    let mut writer = JsonStreamWriter::new(buffer);
+    // TODO: need to handle unwrap as json parse error
+    while let Some(event) = parser.next_event().unwrap() {
+        match event {
+            JsonEvent::NeedMoreInput => parser.feeder.fill_buf().await.unwrap(),
+            event => {
+                if state.push_event(event, &parser, &mut writer).is_err() {
+                    // TODO: error handling.
+                    break;
+                }
+            }
+        }
+    }
 }
 
 pub async fn handle_chat_completion(
