@@ -6,43 +6,37 @@ pub mod value;
 
 #[cfg(test)]
 pub mod test_utils {
-    use std::{fmt::Debug, io};
+    use std::{fmt::Debug, io, task::Poll};
 
     use crate::parser::{io::json_parse_error, PushEvent};
-    use actson::{feeder::SliceJsonFeeder, JsonParser};
+    use actson::{
+        feeder::{JsonFeeder, SliceJsonFeeder},
+        JsonParser,
+    };
     use serde::{de::DeserializeOwned, Serialize};
     use struson::writer::{JsonStreamWriter, JsonWriter};
 
-    pub fn test_json_parse_impl<T, P>(data: &T, mut parser: P) -> Result<T, io::Error>
+    pub fn test_json_parse_impl<T, P>(data: &T, parser: P) -> Result<T, io::Error>
     where
         T: Serialize + DeserializeOwned + Debug,
         P: PushEvent,
     {
         let json_str = serde_json::to_string(data).unwrap();
+        test_json_str_parse(&json_str, parser)
+    }
 
-        let mut output = Vec::new();
-        let mut writer = JsonStreamWriter::new(&mut output);
-
-        let feeder = SliceJsonFeeder::new(json_str.as_bytes());
-        let mut json_parser = JsonParser::new(feeder);
-
-        while let Some(event) = json_parser.next_event().map_err(|e| json_parse_error(e))? {
-            match event {
-                actson::JsonEvent::NeedMoreInput => unreachable!(),
-                _ => {
-                    let _ = parser.push_event(event, &json_parser, &mut writer)?;
-                }
-            }
-        }
-        writer.finish_document()?;
-
+    pub fn test_json_str_parse<T, P>(json_str: &str, parser: P) -> Result<T, io::Error>
+    where
+        T: DeserializeOwned + Debug,
+        P: PushEvent,
+    {
+        let output = json_str_parse(json_str, parser)?;
         let decoded: T = serde_json::from_slice(&output).unwrap();
         Ok(decoded)
     }
 
-    pub fn test_json_str_parse<T, P>(json_str: &str, mut parser: P) -> Result<T, io::Error>
+    pub fn json_str_parse<P>(json_str: &str, mut parser: P) -> Result<Vec<u8>, io::Error>
     where
-        T: DeserializeOwned + Debug,
         P: PushEvent,
     {
         let mut output = Vec::new();
@@ -51,17 +45,25 @@ pub mod test_utils {
         let feeder = SliceJsonFeeder::new(json_str.as_bytes());
         let mut json_parser = JsonParser::new(feeder);
 
+        let mut last_push_return = Poll::Pending;
         while let Some(event) = json_parser.next_event().map_err(|e| json_parse_error(e))? {
             match event {
                 actson::JsonEvent::NeedMoreInput => unreachable!(),
                 _ => {
-                    let _ = parser.push_event(event, &json_parser, &mut writer)?;
+                    last_push_return = parser.push_event(event, &json_parser, &mut writer)?;
+                    if matches!(last_push_return, Poll::Ready(())) {
+                        if !json_parser.feeder.is_done()
+                            || json_parser.next_event().is_ok_and(|s| s.is_some())
+                        {
+                            return Err(json_parse_error("invalid json, trailing data"));
+                        }
+                        break;
+                    }
                 }
             }
         }
         writer.finish_document()?;
-
-        let decoded: T = serde_json::from_slice(&output).unwrap();
-        Ok(decoded)
+        assert_eq!(last_push_return, Poll::Ready(()));
+        Ok(output)
     }
 }
