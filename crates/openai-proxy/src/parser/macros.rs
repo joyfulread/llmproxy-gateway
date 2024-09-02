@@ -26,7 +26,7 @@ macro_rules! int {
     ($writer:expr, $parser:expr, $evt:expr, $int_type:ty) => {{
         expect_event!($evt, JsonEvent::ValueInt);
         let number: $int_type = $parser.current_int().map_err(json_parse_error)?;
-        $writer.number_value(number)?;
+        $writer.number_value(number).await?;
     }};
 }
 
@@ -35,7 +35,10 @@ macro_rules! float {
     ($writer:expr, $parser:expr, $evt:expr, $int_type:ty) => {{
         expect_event!($evt, JsonEvent::ValueFloat);
         let number = $parser.current_float().map_err(json_parse_error)? as $int_type;
-        $writer.fp_number_value(number).map_err(json_parse_error)?;
+        $writer
+            .fp_number_value(number)
+            .await
+            .map_err(json_parse_error)?;
     }};
 }
 
@@ -44,7 +47,10 @@ macro_rules! string {
     ($writer:expr, $parser:expr, $evt:expr) => {{
         expect_event!($evt, JsonEvent::ValueString);
         let string = $parser.current_str().map_err(json_parse_error)?;
-        $writer.string_value(string).map_err(json_parse_error)?;
+        $writer
+            .string_value(string)
+            .await
+            .map_err(json_parse_error)?;
     }};
 }
 
@@ -52,8 +58,8 @@ macro_rules! string {
 macro_rules! bool_value {
     ($writer:expr, $parser:expr, $evt:expr) => {{
         match $evt {
-            JsonEvent::ValueTrue => $writer.bool_value(true).map_err(json_parse_error)?,
-            JsonEvent::ValueFalse => $writer.bool_value(false).map_err(json_parse_error)?,
+            JsonEvent::ValueTrue => $writer.bool_value(true).await.map_err(json_parse_error)?,
+            JsonEvent::ValueFalse => $writer.bool_value(false).await.map_err(json_parse_error)?,
             _ => {
                 return Err(json_parse_error(format!(
                     "error: expecting {:?}, got `{:?}`",

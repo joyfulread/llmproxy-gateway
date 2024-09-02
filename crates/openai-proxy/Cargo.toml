@@ -26,4 +26,5 @@ tiktoken-rs = { version = "0.5.9", default-features = false }
 data-url = "0.3.1"
 imagesize = "0.13.0"
 actson = { version = "1.1.0", features = ["tokio"] }
-struson = "0.5.0"
+struson = { git = "https://github.com/Congyuwang/struson", branch = "async-writer" }
+tower-http = { version = "0.5.2", features = ["limit"] }

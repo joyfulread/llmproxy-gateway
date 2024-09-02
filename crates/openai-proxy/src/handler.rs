@@ -13,7 +13,7 @@ use axum_extra::{
 };
 use hyper::StatusCode;
 use openai::{chat::CreateChatCompletionRequest, error::ApiError};
-use struson::writer::JsonStreamWriter;
+use struson::writer::async_stream_writer::AsyncJsonStreamWriter;
 use tokio::io::BufReader;
 
 use crate::{
@@ -79,13 +79,13 @@ pub async fn handle_chat_completion_stream(body: Body) {
     let mut parser = JsonParser::new(AsyncBufReaderJsonFeeder::new(BufReader::new(async_read)));
     let mut state = ChatCompletionState::S0ExpectingObject;
     let buffer = Vec::new();
-    let mut writer = JsonStreamWriter::new(buffer);
+    let mut writer = AsyncJsonStreamWriter::new(buffer);
     // TODO: need to handle unwrap as json parse error
     while let Some(event) = parser.next_event().unwrap() {
         match event {
             JsonEvent::NeedMoreInput => parser.feeder.fill_buf().await.unwrap(),
             event => {
-                if state.push_event(event, &parser, &mut writer).is_err() {
+                if state.push_event(event, &parser, &mut writer).await.is_err() {
                     // TODO: error handling.
                     break;
                 }

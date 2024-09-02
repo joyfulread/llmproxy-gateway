@@ -2004,6 +2004,7 @@ dependencies = [
  "tiktoken-rs",
  "tokio-runtime",
  "tokio-stream",
+ "tower-http",
 ]
 
 [[package]]
@@ -3391,12 +3392,12 @@ dependencies = [
 [[package]]
 name = "struson"
 version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bd1ac2aafe0de8ac5f0daf57eab7d8e986724237e03b3092dbb47b867b9c4a76"
+source = "git+https://github.com/Congyuwang/struson?branch=async-writer#84e87fa639273e4c0c033baff8f4e4745d26377f"
 dependencies = [
  "duplicate",
  "strum",
  "thiserror",
+ "tokio",
 ]
 
 [[package]]

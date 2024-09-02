@@ -19,6 +19,7 @@ use quic_proxy::{
     quic::client::{quinn_client, quinn_client_config, ClientAuthConfig},
 };
 use std::sync::{Arc, LazyLock};
+use tower_http::limit::RequestBodyLimitLayer;
 
 pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let opts = Opts::parse();
@@ -31,6 +32,7 @@ pub static API_KEY: LazyLock<String> = LazyLock::new(|| {
 });
 
 pub type OpenaiClient = openai::OpenaiClient<ProxyClient<Full<Bytes>>>;
+pub const REQUEST_BODY_LIMIT: usize = 20 * 1024 * 1024; // 20MB
 
 #[derive(Clone)]
 pub struct AppState {
@@ -84,7 +86,8 @@ fn main() -> std::io::Result<()> {
 
             let app = axum::Router::new()
                 .route("/chat/completions", post(handle_chat_completion))
-                .layer(DefaultBodyLimit::max(20 * 1024 * 1024))
+                .layer(DefaultBodyLimit::disable())
+                .layer(RequestBodyLimitLayer::new(REQUEST_BODY_LIMIT))
                 .with_state(state);
 
             if let Err(e) = h2c_server::run_server_h2c(&app, &CONF.bind, Default::default()).await {

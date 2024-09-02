@@ -1,15 +1,13 @@
-use std::{error::Error, io::Write, task::Poll};
+use std::{error::Error, task::Poll};
 
 use actson::{feeder::JsonFeeder, JsonEvent, JsonParser};
-use struson::writer::{JsonStreamWriter, JsonWriter};
+use struson::writer::async_stream_writer::AsyncJsonStreamWriter;
+use tokio::io::AsyncWrite;
 
 use crate::{bool_value, expect_event, float, int, nullable, string};
 
 use super::{
-    fields::{
-        function_call::FunctionCallState, logit_bias::LogitBiasState, stop::StopState,
-        stream_options::StreamOptionsState, tool_choice::ToolChoiceState, value::ValueState,
-    },
+    fields::{stream_options::StreamOptionsState, value::NullableValueState},
     io::json_parse_error,
     PushEvent,
 };
@@ -26,18 +24,18 @@ pub enum ChatCompletionState {
 }
 
 impl PushEvent for ChatCompletionState {
-    fn push_event<W: Write, F: JsonFeeder>(
+    async fn push_event<W: AsyncWrite + Unpin + Send, F: JsonFeeder>(
         &mut self,
         event: JsonEvent,
         parser: &JsonParser<F>,
-        writer: &mut JsonStreamWriter<W>,
+        writer: &mut AsyncJsonStreamWriter<W>,
     ) -> Result<Poll<()>, std::io::Error> {
         match self {
             ChatCompletionState::S0ExpectingObject => {
                 expect_event!(event, JsonEvent::StartObject);
                 *self = ChatCompletionState::S1InsideObjectLayer1;
                 // write
-                writer.begin_object()?;
+                writer.begin_object().await?;
                 Ok(Poll::Pending)
             }
             ChatCompletionState::S1InsideObjectLayer1 => match event {
@@ -47,7 +45,7 @@ impl PushEvent for ChatCompletionState {
 
                     // IMPORTANT: We give special treatment to StreamOptions
                     if !matches!(field_name, ChatCompletionField::StreamOptions(_)) {
-                        writer.name(field_name_str)?;
+                        writer.name(field_name_str).await?;
                     }
                     *self = ChatCompletionState::S2InsideFieldLayer1(field_name);
                     Ok(Poll::Pending)
@@ -69,7 +67,7 @@ impl PushEvent for ChatCompletionState {
                 ))),
             },
             ChatCompletionState::S2InsideFieldLayer1(field_name) => {
-                match field_name.push_event(event, parser, writer) {
+                match field_name.push_event(event, parser, writer).await {
                     Err(e) => Err(json_parse_error(format!(
                         "json parser error in field `{:?}`: `{:?}`",
                         field_name,
@@ -93,33 +91,33 @@ pub enum ChatCompletionField {
     Messages,
     Model,
     FrequencyPenalty,
-    LogitBias(ValueState),
+    LogitBias(NullableValueState),
     Logprobs,
     TopLogprobs,
     MaxTokens,
     N,
     PresencePenalty,
-    ResponseFormat,
+    ResponseFormat(NullableValueState),
     Seed,
     ServiceTier,
-    Stop(ValueState),
+    Stop(NullableValueState),
     Stream,
     StreamOptions(StreamOptionsState),
     Temperature,
     TopP,
-    Tools,
-    ToolChoice(ValueState),
+    Tools(NullableValueState),
+    ToolChoice(NullableValueState),
     ParallelToolCalls,
     User,
-    FunctionCall(ValueState),
+    FunctionCall(NullableValueState),
 }
 
 impl PushEvent for ChatCompletionField {
-    fn push_event<W: Write, F: JsonFeeder>(
+    async fn push_event<W: AsyncWrite + Unpin + Send, F: JsonFeeder>(
         &mut self,
         event: JsonEvent,
         parser: &JsonParser<F>,
-        writer: &mut JsonStreamWriter<W>,
+        writer: &mut AsyncJsonStreamWriter<W>,
     ) -> Result<Poll<()>, std::io::Error> {
         match self {
             ChatCompletionField::Messages => {
@@ -132,76 +130,68 @@ impl PushEvent for ChatCompletionField {
             }
             ChatCompletionField::FrequencyPenalty => {
                 nullable!(event, {
-                    writer.null_value()?;
+                    writer.null_value().await?;
                 });
                 float!(writer, parser, event, f32);
                 Ok(Poll::Ready(()))
             }
-            ChatCompletionField::LogitBias(inner) => {
-                nullable!(event, {
-                    writer.null_value()?;
-                });
-                inner.push_event(event, parser, writer)
-            }
+            ChatCompletionField::LogitBias(inner) => inner.push_event(event, parser, writer).await,
             ChatCompletionField::Logprobs => {
                 nullable!(event, {
-                    writer.null_value()?;
+                    writer.null_value().await?;
                 });
                 bool_value!(writer, parser, event);
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::TopLogprobs => {
                 nullable!(event, {
-                    writer.null_value()?;
+                    writer.null_value().await?;
                 });
                 int!(writer, parser, event, u8);
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::MaxTokens => {
                 nullable!(event, {
-                    writer.null_value()?;
+                    writer.null_value().await?;
                 });
                 int!(writer, parser, event, u32);
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::N => {
                 nullable!(event, {
-                    writer.null_value()?;
+                    writer.null_value().await?;
                 });
                 int!(writer, parser, event, u8);
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::PresencePenalty => {
                 nullable!(event, {
-                    writer.null_value()?;
+                    writer.null_value().await?;
                 });
                 float!(writer, parser, event, f32);
                 Ok(Poll::Ready(()))
             }
-            ChatCompletionField::ResponseFormat => todo!(),
+            ChatCompletionField::ResponseFormat(inner) => {
+                inner.push_event(event, parser, writer).await
+            }
             ChatCompletionField::Seed => {
                 nullable!(event, {
-                    writer.null_value()?;
+                    writer.null_value().await?;
                 });
                 int!(writer, parser, event, i64);
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::ServiceTier => {
                 nullable!(event, {
-                    writer.null_value()?;
+                    writer.null_value().await?;
                 });
                 string!(writer, parser, event);
                 Ok(Poll::Ready(()))
             }
-            ChatCompletionField::Stop(inner) => {
-                nullable!(event, {
-                    writer.null_value()?;
-                });
-                inner.push_event(event, parser, writer)
-            }
+            ChatCompletionField::Stop(inner) => inner.push_event(event, parser, writer).await,
             ChatCompletionField::Stream => {
                 nullable!(event, {
-                    writer.null_value()?;
+                    writer.null_value().await?;
                 });
                 // TODO: add CX to record information
                 bool_value!(writer, parser, event);
@@ -211,48 +201,40 @@ impl PushEvent for ChatCompletionField {
                 nullable!(event, {
                     // IMPORTANT: do not write anything about StreamOptions, yet.
                 });
-                inner.push_event(event, parser, writer)
+                inner.push_event(event, parser, writer).await
             }
             ChatCompletionField::Temperature => {
                 nullable!(event, {
-                    writer.null_value()?;
+                    writer.null_value().await?;
                 });
                 float!(writer, parser, event, f32);
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::TopP => {
                 nullable!(event, {
-                    writer.null_value()?;
+                    writer.null_value().await?;
                 });
                 float!(writer, parser, event, f32);
                 Ok(Poll::Ready(()))
             }
-            ChatCompletionField::Tools => todo!(),
-            ChatCompletionField::ToolChoice(inner) => {
-                nullable!(event, {
-                    writer.null_value()?;
-                });
-                inner.push_event(event, parser, writer)
-            }
+            ChatCompletionField::Tools(inner) => inner.push_event(event, parser, writer).await,
+            ChatCompletionField::ToolChoice(inner) => inner.push_event(event, parser, writer).await,
             ChatCompletionField::ParallelToolCalls => {
                 nullable!(event, {
-                    writer.null_value()?;
+                    writer.null_value().await?;
                 });
                 bool_value!(writer, parser, event);
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::User => {
                 nullable!(event, {
-                    writer.null_value()?;
+                    writer.null_value().await?;
                 });
                 string!(writer, parser, event);
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::FunctionCall(inner) => {
-                nullable!(event, {
-                    writer.null_value()?;
-                });
-                inner.push_event(event, parser, writer)
+                inner.push_event(event, parser, writer).await
             }
         }
     }
@@ -261,8 +243,6 @@ impl PushEvent for ChatCompletionField {
 #[derive(Debug)]
 pub enum ChatCompletionFieldInner {
     Messages,
-    ResponseFormat,
-    Tools,
 }
 
 impl TryFrom<&str> for ChatCompletionField {
@@ -273,25 +253,25 @@ impl TryFrom<&str> for ChatCompletionField {
             "messages" => ChatCompletionField::Messages,
             "model" => ChatCompletionField::Model,
             "frequency_penalty" => ChatCompletionField::FrequencyPenalty,
-            "logit_bias" => ChatCompletionField::LogitBias(ValueState::new()),
+            "logit_bias" => ChatCompletionField::LogitBias(NullableValueState::new()),
             "logprobs" => ChatCompletionField::Logprobs,
             "top_logprobs" => ChatCompletionField::TopLogprobs,
             "max_tokens" => ChatCompletionField::MaxTokens,
             "n" => ChatCompletionField::N,
             "presence_penalty" => ChatCompletionField::PresencePenalty,
-            "response_format" => ChatCompletionField::ResponseFormat,
+            "response_format" => ChatCompletionField::ResponseFormat(NullableValueState::new()),
             "seed" => ChatCompletionField::Seed,
             "service_tier" => ChatCompletionField::ServiceTier,
-            "stop" => ChatCompletionField::Stop(ValueState::new()),
+            "stop" => ChatCompletionField::Stop(NullableValueState::new()),
             "stream" => ChatCompletionField::Stream,
             "stream_options" => ChatCompletionField::StreamOptions(StreamOptionsState::Init),
             "temperature" => ChatCompletionField::Temperature,
             "top_p" => ChatCompletionField::TopP,
-            "tools" => ChatCompletionField::Tools,
-            "tool_choice" => ChatCompletionField::ToolChoice(ValueState::new()),
+            "tools" => ChatCompletionField::Tools(NullableValueState::new()),
+            "tool_choice" => ChatCompletionField::ToolChoice(NullableValueState::new()),
             "parallel_tool_calls" => ChatCompletionField::ParallelToolCalls,
             "user" => ChatCompletionField::User,
-            "function_call" => ChatCompletionField::FunctionCall(ValueState::new()),
+            "function_call" => ChatCompletionField::FunctionCall(NullableValueState::new()),
             unknown_field => {
                 return Err(json_parse_error(format!("unknown field: {unknown_field}")))
             }

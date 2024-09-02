@@ -2,69 +2,73 @@
 use crate::parser::{io::json_parse_error, PushEvent};
 use actson::JsonEvent;
 use std::task::Poll;
-use struson::writer::JsonWriter;
+use struson::writer::async_stream_writer::AsyncJsonStreamWriter;
+use tokio::io::AsyncWrite;
 
 #[derive(Debug)]
-pub struct ValueState {
+pub struct NullableValueState {
     stack: usize,
 }
 
-impl ValueState {
+impl NullableValueState {
     pub fn new() -> Self {
         Self { stack: 0 }
     }
 }
 
-impl PushEvent for ValueState {
-    fn push_event<W: std::io::Write, F: actson::feeder::JsonFeeder>(
+impl PushEvent for NullableValueState {
+    async fn push_event<W: AsyncWrite + Send + Unpin, F: actson::feeder::JsonFeeder>(
         &mut self,
         event: actson::JsonEvent,
         parser: &actson::JsonParser<F>,
-        writer: &mut struson::writer::JsonStreamWriter<W>,
+        writer: &mut AsyncJsonStreamWriter<W>,
     ) -> Result<std::task::Poll<()>, std::io::Error> {
         // JsonParser does all the validation.
         // Se we only need to keep track of the return stack to decide when the current object finishes.
         match event {
             JsonEvent::StartObject => {
                 self.stack += 1;
-                writer.begin_object()?;
+                writer.begin_object().await?;
             }
             JsonEvent::EndObject => {
-                writer.end_object()?;
+                writer.end_object().await?;
                 self.stack -= 1;
             }
             JsonEvent::StartArray => {
                 self.stack += 1;
-                writer.begin_array()?;
+                writer.begin_array().await?;
             }
             JsonEvent::EndArray => {
-                writer.end_array()?;
+                writer.end_array().await?;
                 self.stack -= 1;
             }
             JsonEvent::FieldName => {
                 let field_name = parser.current_str().map_err(json_parse_error)?;
-                writer.name(field_name)?;
+                writer.name(field_name).await?;
             }
             JsonEvent::ValueString => {
                 let value = parser.current_str().map_err(json_parse_error)?;
-                writer.string_value(value)?;
+                writer.string_value(value).await?;
             }
             JsonEvent::ValueInt => {
                 let value: i64 = parser.current_int().map_err(json_parse_error)?;
-                writer.number_value(value)?;
+                writer.number_value(value).await?;
             }
             JsonEvent::ValueFloat => {
                 let value: f64 = parser.current_float().map_err(json_parse_error)?;
-                writer.fp_number_value(value).map_err(json_parse_error)?;
+                writer
+                    .fp_number_value(value)
+                    .await
+                    .map_err(json_parse_error)?;
             }
             JsonEvent::ValueTrue => {
-                writer.bool_value(true)?;
+                writer.bool_value(true).await?;
             }
             JsonEvent::ValueFalse => {
-                writer.bool_value(false)?;
+                writer.bool_value(false).await?;
             }
             JsonEvent::ValueNull => {
-                writer.null_value()?;
+                writer.null_value().await?;
             }
             _ => unreachable!(),
         }
@@ -82,11 +86,11 @@ mod test_value {
 
     use crate::parser::fields::{
         test_utils::{json_str_parse, test_json_str_parse},
-        value::ValueState,
+        value::NullableValueState,
     };
 
-    #[test]
-    fn test_parse_str() {
+    #[tokio::test]
+    async fn test_parse_str() {
         let option =
             ChatCompletionToolChoiceOption::Named(openai::types::ChatCompletionNamedToolChoice {
                 r#type: ChatCompletionToolType::Function,
@@ -101,37 +105,55 @@ mod test_value {
                     "name": "function-name"
                 }
             }"#,
-            ValueState::new(),
+            NullableValueState::new(),
         )
+        .await
         .unwrap();
         assert_eq!(option, parsed);
     }
 
-    #[test]
-    fn test_parse_empty() {
-        assert_eq!(json_str_parse(r#"{}"#, ValueState::new()).unwrap(), b"{}");
-    }
-
-    #[test]
-    fn test_parse_empty_arr() {
-        assert_eq!(json_str_parse(r#"[]"#, ValueState::new()).unwrap(), b"[]");
-    }
-
-    #[test]
-    fn test_parse_single_value() {
+    #[tokio::test]
+    async fn test_parse_empty() {
         assert_eq!(
-            json_str_parse("\"hello\"", ValueState::new()).unwrap(),
+            json_str_parse(r#"{}"#, NullableValueState::new())
+                .await
+                .unwrap(),
+            b"{}"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_parse_empty_arr() {
+        assert_eq!(
+            json_str_parse(r#"[]"#, NullableValueState::new())
+                .await
+                .unwrap(),
+            b"[]"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_parse_single_value() {
+        assert_eq!(
+            json_str_parse("\"hello\"", NullableValueState::new())
+                .await
+                .unwrap(),
             b"\"hello\""
         );
     }
 
-    #[test]
-    fn test_parse_single_null() {
-        assert_eq!(json_str_parse("null", ValueState::new()).unwrap(), b"null");
+    #[tokio::test]
+    async fn test_parse_single_null() {
+        assert_eq!(
+            json_str_parse("null", NullableValueState::new())
+                .await
+                .unwrap(),
+            b"null"
+        );
     }
 
-    #[test]
-    fn test_parse_invalid() {
+    #[tokio::test]
+    async fn test_parse_invalid() {
         json_str_parse(
             r#"{
                 "type": "function",
@@ -139,18 +161,21 @@ mod test_value {
                     "name": "function-name"
                 }
             "#,
-            ValueState::new(),
+            NullableValueState::new(),
         )
+        .await
         .unwrap_err();
     }
 
-    #[test]
-    fn test_parse_invalid2() {
-        json_str_parse(r#"{}{}"#, ValueState::new()).unwrap_err();
+    #[tokio::test]
+    async fn test_parse_invalid2() {
+        json_str_parse(r#"{}{}"#, NullableValueState::new())
+            .await
+            .unwrap_err();
     }
 
-    #[test]
-    fn test_parse_invalid3() {
+    #[tokio::test]
+    async fn test_parse_invalid3() {
         json_str_parse(
             r#"{
                 "type": "func,
@@ -158,8 +183,9 @@ mod test_value {
                     "name": "function-name"
                 }
             "#,
-            ValueState::new(),
+            NullableValueState::new(),
         )
+        .await
         .unwrap_err();
     }
 }

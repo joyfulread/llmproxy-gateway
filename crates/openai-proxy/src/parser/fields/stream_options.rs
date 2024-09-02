@@ -1,6 +1,8 @@
 use std::task::Poll;
 
 use actson::JsonEvent;
+use struson::writer::async_stream_writer::AsyncJsonStreamWriter;
+use tokio::io::AsyncWrite;
 
 use crate::{
     expect_event,
@@ -17,13 +19,13 @@ pub enum StreamOptionsState {
 }
 
 impl PushEvent for StreamOptionsState {
-    fn push_event<W: std::io::Write, F: actson::feeder::JsonFeeder>(
+    async fn push_event<W: AsyncWrite + Send + Unpin, F: actson::feeder::JsonFeeder>(
         &mut self,
         event: JsonEvent,
         parser: &actson::JsonParser<F>,
         // NOTE: we diliberately write nothing!!
         // We do not write stream options, but write it in the end depending `stream: bool`.
-        _writer: &mut struson::writer::JsonStreamWriter<W>,
+        _writer: &mut AsyncJsonStreamWriter<W>,
     ) -> Result<Poll<()>, std::io::Error> {
         match self {
             Self::Init => {
@@ -51,5 +53,75 @@ impl PushEvent for StreamOptionsState {
                 Ok(Poll::Ready(()))
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod test_stream_options {
+    use std::io;
+
+    use actson::{
+        feeder::{JsonFeeder as _, SliceJsonFeeder},
+        JsonParser,
+    };
+
+    use super::*;
+
+    pub async fn test_parse_no_write<P>(json_str: &str, mut parser: P) -> Result<(), io::Error>
+    where
+        P: PushEvent,
+    {
+        // dummy writer, since nothing is written.
+        let mut output = Vec::new();
+        let mut writer = AsyncJsonStreamWriter::new(&mut output);
+
+        let feeder = SliceJsonFeeder::new(json_str.as_bytes());
+        let mut json_parser = JsonParser::new(feeder);
+
+        let mut last_push_return = Poll::Pending;
+        while let Some(event) = json_parser.next_event().map_err(|e| json_parse_error(e))? {
+            match event {
+                actson::JsonEvent::NeedMoreInput => unreachable!(),
+                _ => {
+                    last_push_return = parser.push_event(event, &json_parser, &mut writer).await?;
+                    if matches!(last_push_return, Poll::Ready(())) {
+                        if !json_parser.feeder.is_done()
+                            || json_parser.next_event().is_ok_and(|s| s.is_some())
+                        {
+                            return Err(json_parse_error("invalid json, trailing data"));
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        drop(writer);
+        drop(output);
+        assert_eq!(last_push_return, Poll::Ready(()));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn test_stream_options() {
+        test_parse_no_write(
+            r#"{
+                "include_usage": true
+            }"#,
+            StreamOptionsState::Init,
+        )
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_stream_option_invalid() {
+        test_parse_no_write(
+            r#"{
+                "include_usage": 1
+            }"#,
+            StreamOptionsState::Init,
+        )
+        .await
+        .unwrap_err();
     }
 }
