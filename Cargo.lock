@@ -5,8 +5,7 @@ version = 3
 [[package]]
 name = "actson"
 version = "1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0ce2e71edbecfb3b48a724ca7199e2c09bfc016ab7411a438d382ff9cce3dca6"
+source = "git+https://github.com/Congyuwang/actson-rs?rev=f339248eba8c1238507567cca0e79fa0b890afb9#f339248eba8c1238507567cca0e79fa0b890afb9"
 dependencies = [
  "btoi",
  "num-traits",
@@ -202,9 +201,9 @@ dependencies = [
 
 [[package]]
 name = "async-trait"
-version = "0.1.81"
+version = "0.1.82"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e0c28dcc82d7c8ead5cb13beb15405b57b8546e93215673ff8ca0349a028107"
+checksum = "a27b8a3a6e1a44fa4c8baf1f653e4172e81486d4941f2237e20dc2d0cf4ddff1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2453,9 +2452,9 @@ checksum = "33cb294fe86a74cbcf50d4445b37da762029549ebeea341421c7c70370f86cac"
 
 [[package]]
 name = "psm"
-version = "0.1.21"
+version = "0.1.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5787f7cda34e3033a72192c018bc5883100330f362ef279a8cbccfce8bb4e874"
+checksum = "3b1f9bf148c15500d44581654fb9260bc9d82970f3ef777a79a40534f6aa784f"
 dependencies = [
  "cc",
 ]
@@ -2497,9 +2496,9 @@ dependencies = [
 
 [[package]]
 name = "quinn"
-version = "0.11.3"
+version = "0.11.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b22d8e7369034b9a7132bc2008cac12f2013c8132b45e0554e6e20e2617f2156"
+checksum = "a2d2fb862b7ba45e615c1429def928f2e15f815bdf933b27a2d3824e224c1f46"
 dependencies = [
  "bytes",
  "pin-project-lite",
@@ -2515,9 +2514,9 @@ dependencies = [
 
 [[package]]
 name = "quinn-proto"
-version = "0.11.6"
+version = "0.11.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba92fb39ec7ad06ca2582c0ca834dfeadcaf06ddfc8e635c80aa7e1c05315fdd"
+checksum = "ea0a9b3a42929fad8a7c3de7f86ce0814cfa893328157672680e9fb1145549c5"
 dependencies = [
  "bytes",
  "rand",
@@ -3392,7 +3391,7 @@ dependencies = [
 [[package]]
 name = "struson"
 version = "0.5.0"
-source = "git+https://github.com/Congyuwang/struson?branch=async-writer#84e87fa639273e4c0c033baff8f4e4745d26377f"
+source = "git+https://github.com/Congyuwang/struson?rev=ab3f90f69790386ab7b9fb5c25d3e9536c17fc6d#ab3f90f69790386ab7b9fb5c25d3e9536c17fc6d"
 dependencies = [
  "duplicate",
  "strum",

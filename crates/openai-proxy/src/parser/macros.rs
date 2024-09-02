@@ -1,4 +1,14 @@
 #[macro_export]
+macro_rules! ignore_fill_input {
+    ($evt:expr) => {{
+        let ParseEvent::Json(event) = $evt else {
+            return Ok(std::task::Poll::Pending);
+        };
+        event
+    }};
+}
+
+#[macro_export]
 macro_rules! expect_event {
     ($evt:expr, $expected:pat) => {{
         if !matches!($evt, $expected) {
@@ -43,14 +53,25 @@ macro_rules! float {
 }
 
 #[macro_export]
+macro_rules! string_value {
+    ($writer:expr, $string:expr) => {{
+        $writer.start_string_value_writer().await?;
+        $writer
+            .write_string_value_writer($string.as_bytes())
+            .await?;
+        $writer.finish_string_value_writer().await?;
+    }};
+}
+
+#[macro_export]
 macro_rules! string {
     ($writer:expr, $parser:expr, $evt:expr) => {{
         expect_event!($evt, JsonEvent::ValueString);
         let string = $parser.current_str().map_err(json_parse_error)?;
-        $writer
-            .string_value(string)
-            .await
-            .map_err(json_parse_error)?;
+        // $writer.string_value(string).await?
+        $writer.start_string_value_writer().await?;
+        $writer.write_string_value_writer(string.as_bytes()).await?;
+        $writer.finish_string_value_writer().await?;
     }};
 }
 

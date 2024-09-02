@@ -18,7 +18,10 @@ use tokio::io::BufReader;
 
 use crate::{
     openai_chat::chat_complete,
-    parser::{chat_completion::ChatCompletionState, io::StreamAsAsyncRead, PushEvent as _},
+    parser::{
+        chat_completion::ChatCompletionState, io::StreamAsAsyncRead, ParseEvent,
+        PushEventNotify as _,
+    },
     tokenizer::count_prompt_token,
     AppState,
 };
@@ -80,13 +83,25 @@ pub async fn handle_chat_completion_stream(body: Body) {
     let mut state = ChatCompletionState::S0ExpectingObject;
     let buffer = Vec::new();
     let mut writer = AsyncJsonStreamWriter::new(buffer);
-    // TODO: need to handle unwrap as json parse error
+    // TODO: need to handle 3 unwraps here
     while let Some(event) = parser.next_event().unwrap() {
         match event {
-            JsonEvent::NeedMoreInput => parser.feeder.fill_buf().await.unwrap(),
+            JsonEvent::NeedMoreInput => {
+                parser.feeder.fill_buf().await.unwrap();
+                if state
+                    .push_event(ParseEvent::FillInput, &parser, &mut writer)
+                    .await
+                    .is_err()
+                {
+                    break;
+                }
+            }
             event => {
-                if state.push_event(event, &parser, &mut writer).await.is_err() {
-                    // TODO: error handling.
+                if state
+                    .push_event(ParseEvent::Json(event), &parser, &mut writer)
+                    .await
+                    .is_err()
+                {
                     break;
                 }
             }

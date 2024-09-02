@@ -4,12 +4,12 @@ use actson::{feeder::JsonFeeder, JsonEvent, JsonParser};
 use struson::writer::async_stream_writer::AsyncJsonStreamWriter;
 use tokio::io::AsyncWrite;
 
-use crate::{bool_value, expect_event, float, int, nullable, string};
+use crate::{bool_value, expect_event, float, ignore_fill_input, int, nullable, string};
 
 use super::{
     fields::{stream_options::StreamOptionsState, value::NullableValueState},
     io::json_parse_error,
-    PushEvent,
+    ParseEvent, PushEvent, PushEventNotify,
 };
 
 /// [`openai::types::CreateChatCompletionRequest`]
@@ -23,54 +23,58 @@ pub enum ChatCompletionState {
     Finished,
 }
 
-impl PushEvent for ChatCompletionState {
+impl PushEventNotify for ChatCompletionState {
     async fn push_event<W: AsyncWrite + Unpin + Send, F: JsonFeeder>(
         &mut self,
-        event: JsonEvent,
+        event: ParseEvent,
         parser: &JsonParser<F>,
         writer: &mut AsyncJsonStreamWriter<W>,
     ) -> Result<Poll<()>, std::io::Error> {
         match self {
             ChatCompletionState::S0ExpectingObject => {
+                let event = ignore_fill_input!(event);
                 expect_event!(event, JsonEvent::StartObject);
                 *self = ChatCompletionState::S1InsideObjectLayer1;
                 // write
                 writer.begin_object().await?;
                 Ok(Poll::Pending)
             }
-            ChatCompletionState::S1InsideObjectLayer1 => match event {
-                JsonEvent::FieldName => {
-                    let field_name_str = parser.current_str().map_err(json_parse_error)?;
-                    let field_name = field_name_str.try_into()?;
+            ChatCompletionState::S1InsideObjectLayer1 => {
+                let event = ignore_fill_input!(event);
+                match event {
+                    JsonEvent::FieldName => {
+                        let field_name_str = parser.current_str().map_err(json_parse_error)?;
+                        let field_name = field_name_str.try_into()?;
 
-                    // IMPORTANT: We give special treatment to StreamOptions
-                    if !matches!(field_name, ChatCompletionField::StreamOptions(_)) {
-                        writer.name(field_name_str).await?;
+                        // IMPORTANT: We give special treatment to StreamOptions
+                        if !matches!(field_name, ChatCompletionField::StreamOptions(_)) {
+                            writer.name(field_name_str).await?;
+                        }
+                        *self = ChatCompletionState::S2InsideFieldLayer1(field_name);
+                        Ok(Poll::Pending)
                     }
-                    *self = ChatCompletionState::S2InsideFieldLayer1(field_name);
-                    Ok(Poll::Pending)
+                    JsonEvent::EndObject => {
+                        *self = ChatCompletionState::Finished;
+                        // TODO: before end_object() and `finish document`
+                        // 1. check required fields.
+                        // 2. compute total credit and data usage.
+                        // 3. credit check.
+                        // 4. add stream options.
+                        // 5. end_object and finish_document
+                        // TODO: Pending or Ready?
+                        Ok(Poll::Pending)
+                    }
+                    _ => Err(json_parse_error(format!(
+                        "error: expect `{:?}`, got `{:?}`",
+                        "JsonEvent::FieldName | JsonEvent::EndObject", event
+                    ))),
                 }
-                JsonEvent::EndObject => {
-                    *self = ChatCompletionState::Finished;
-                    // TODO: before end_object() and `finish document`
-                    // 1. check required fields.
-                    // 2. compute total credit and data usage.
-                    // 3. credit check.
-                    // 4. add stream options.
-                    // 5. end_object and finish_document
-                    // TODO: Pending or Ready?
-                    Ok(Poll::Pending)
-                }
-                _ => Err(json_parse_error(format!(
-                    "error: expect `{:?}`, got `{:?}`",
-                    "JsonEvent::FieldName | JsonEvent::EndObject", event
-                ))),
-            },
-            ChatCompletionState::S2InsideFieldLayer1(field_name) => {
-                match field_name.push_event(event, parser, writer).await {
+            }
+            ChatCompletionState::S2InsideFieldLayer1(inner) => {
+                match inner.push_event(event, parser, writer).await {
                     Err(e) => Err(json_parse_error(format!(
                         "json parser error in field `{:?}`: `{:?}`",
-                        field_name,
+                        inner,
                         e.source()
                     ))),
                     Ok(Poll::Pending) => Ok(Poll::Pending),
@@ -112,16 +116,25 @@ pub enum ChatCompletionField {
     FunctionCall(NullableValueState),
 }
 
-impl PushEvent for ChatCompletionField {
+impl PushEventNotify for ChatCompletionField {
     async fn push_event<W: AsyncWrite + Unpin + Send, F: JsonFeeder>(
         &mut self,
-        event: JsonEvent,
+        event: ParseEvent,
         parser: &JsonParser<F>,
         writer: &mut AsyncJsonStreamWriter<W>,
     ) -> Result<Poll<()>, std::io::Error> {
+        // Only Messages needs FillInput Event
+        if let ChatCompletionField::Messages = self {
+            // do something here and return
+            return Ok(Poll::Ready(()));
+        }
+
+        // ignore fill_input event for all other fields
+        let event = ignore_fill_input!(event);
         match self {
             ChatCompletionField::Messages => {
-                todo!()
+                // already processed
+                unreachable!()
             }
             ChatCompletionField::Model => {
                 // required

@@ -1,5 +1,8 @@
 //! Decode Generic Value type
-use crate::parser::{io::json_parse_error, PushEvent};
+use crate::{
+    parser::{io::json_parse_error, PushEvent},
+    string_value,
+};
 use actson::JsonEvent;
 use std::task::Poll;
 use struson::writer::async_stream_writer::AsyncJsonStreamWriter;
@@ -48,7 +51,7 @@ impl PushEvent for NullableValueState {
             }
             JsonEvent::ValueString => {
                 let value = parser.current_str().map_err(json_parse_error)?;
-                writer.string_value(value).await?;
+                string_value!(writer, value);
             }
             JsonEvent::ValueInt => {
                 let value: i64 = parser.current_int().map_err(json_parse_error)?;
@@ -83,6 +86,7 @@ impl PushEvent for NullableValueState {
 #[cfg(test)]
 mod test_value {
     use openai::types::{ChatCompletionToolChoiceOption, ChatCompletionToolType, FunctionName};
+    use serde::{Deserialize, Serialize};
 
     use crate::parser::fields::{
         test_utils::{json_str_parse, test_json_str_parse},
@@ -134,12 +138,21 @@ mod test_value {
 
     #[tokio::test]
     async fn test_parse_single_value() {
-        assert_eq!(
-            json_str_parse("\"hello\"", NullableValueState::new())
-                .await
-                .unwrap(),
-            b"\"hello\""
-        );
+        #[derive(Deserialize, Serialize, PartialEq, Debug)]
+        struct Test {
+            name: String,
+        }
+        let original = Test {
+            name: "hello\nworld".into(),
+        };
+        let output = json_str_parse(
+            &serde_json::to_string(&original).unwrap(),
+            NullableValueState::new(),
+        )
+        .await
+        .unwrap();
+        let parsed: Test = serde_json::from_slice(&output).unwrap();
+        assert_eq!(original, parsed);
     }
 
     #[tokio::test]

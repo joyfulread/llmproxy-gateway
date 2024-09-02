@@ -25,6 +25,8 @@ axum-extra.workspace = true
 tiktoken-rs = { version = "0.5.9", default-features = false }
 data-url = "0.3.1"
 imagesize = "0.13.0"
-actson = { version = "1.1.0", features = ["tokio"] }
-struson = { git = "https://github.com/Congyuwang/struson", branch = "async-writer" }
+actson = { git = "https://github.com/Congyuwang/actson-rs", features = [
+    "tokio",
+], rev = "f339248eba8c1238507567cca0e79fa0b890afb9" }
+struson = { git = "https://github.com/Congyuwang/struson", rev = "ab3f90f69790386ab7b9fb5c25d3e9536c17fc6d" }
 tower-http = { version = "0.5.2", features = ["limit"] }
