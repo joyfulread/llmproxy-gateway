@@ -23,8 +23,8 @@ impl PushEvent for StopState {
             StopState::Init => {
                 match event {
                     JsonEvent::StartArray => {
-                        writer.begin_array().map_err(json_parse_error)?;
                         *self = StopState::Array(0);
+                        writer.begin_array().map_err(json_parse_error)?;
                         Ok(Poll::Pending)
                     }
                     JsonEvent::ValueString => {

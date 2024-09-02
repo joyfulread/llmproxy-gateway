@@ -1,4 +1,5 @@
 pub mod function_call;
+pub mod logit_bias;
 pub mod stop;
 pub mod stream_options;
 pub mod tool_choice;

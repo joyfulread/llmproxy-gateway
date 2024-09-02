@@ -256,10 +256,10 @@ mod test_tool_choice {
             });
         let parsed = test_json_str_parse(
             r#"{
-                "type": "function",
                 "function": {
                     "name": "function-name"
-                }
+                },
+                "type": "function"
             }"#,
             ToolChoiceState::Init,
         )

@@ -1,11 +1,9 @@
 //! Decode Generic Value type
-
-use std::task::Poll;
-
+use crate::parser::{io::json_parse_error, PushEvent};
 use actson::JsonEvent;
+use std::task::Poll;
 use struson::writer::JsonWriter;
 
-use crate::parser::{io::json_parse_error, PushEvent};
 #[derive(Debug)]
 pub struct ValueState {
     stack: usize,

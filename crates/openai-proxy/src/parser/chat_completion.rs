@@ -1,4 +1,4 @@
-use std::{io::Write, task::Poll};
+use std::{error::Error, io::Write, task::Poll};
 
 use actson::{feeder::JsonFeeder, JsonEvent, JsonParser};
 use struson::writer::{JsonStreamWriter, JsonWriter};
@@ -7,8 +7,8 @@ use crate::{bool_value, expect_event, float, int, nullable, string};
 
 use super::{
     fields::{
-        function_call::FunctionCallState, stop::StopState, stream_options::StreamOptionsState,
-        tool_choice::ToolChoiceState,
+        function_call::FunctionCallState, logit_bias::LogitBiasState, stop::StopState,
+        stream_options::StreamOptionsState, tool_choice::ToolChoiceState, value::ValueState,
     },
     io::json_parse_error,
     PushEvent,
@@ -69,12 +69,19 @@ impl PushEvent for ChatCompletionState {
                 ))),
             },
             ChatCompletionState::S2InsideFieldLayer1(field_name) => {
-                if let Poll::Ready(()) = field_name.push_event(event, parser, writer)? {
-                    *self = ChatCompletionState::S1InsideObjectLayer1;
+                match field_name.push_event(event, parser, writer) {
+                    Err(e) => Err(json_parse_error(format!(
+                        "json parser error in field `{:?}`: `{:?}`",
+                        field_name,
+                        e.source()
+                    ))),
+                    Ok(Poll::Pending) => Ok(Poll::Pending),
+                    Ok(Poll::Ready(())) => {
+                        *self = ChatCompletionState::S1InsideObjectLayer1;
+                        Ok(Poll::Pending)
+                    }
                 }
-                Ok(Poll::Pending)
             }
-
             ChatCompletionState::Finished => todo!(),
         }
     }
@@ -86,7 +93,7 @@ pub enum ChatCompletionField {
     Messages,
     Model,
     FrequencyPenalty,
-    LogitBias,
+    LogitBias(ValueState),
     Logprobs,
     TopLogprobs,
     MaxTokens,
@@ -95,16 +102,16 @@ pub enum ChatCompletionField {
     ResponseFormat,
     Seed,
     ServiceTier,
-    Stop(StopState),
+    Stop(ValueState),
     Stream,
     StreamOptions(StreamOptionsState),
     Temperature,
     TopP,
     Tools,
-    ToolChoice(ToolChoiceState),
+    ToolChoice(ValueState),
     ParallelToolCalls,
     User,
-    FunctionCall(FunctionCallState),
+    FunctionCall(ValueState),
 }
 
 impl PushEvent for ChatCompletionField {
@@ -130,7 +137,12 @@ impl PushEvent for ChatCompletionField {
                 float!(writer, parser, event, f32);
                 Ok(Poll::Ready(()))
             }
-            ChatCompletionField::LogitBias => todo!(),
+            ChatCompletionField::LogitBias(inner) => {
+                nullable!(event, {
+                    writer.null_value()?;
+                });
+                inner.push_event(event, parser, writer)
+            }
             ChatCompletionField::Logprobs => {
                 nullable!(event, {
                     writer.null_value()?;
@@ -249,7 +261,6 @@ impl PushEvent for ChatCompletionField {
 #[derive(Debug)]
 pub enum ChatCompletionFieldInner {
     Messages,
-    LogitBias,
     ResponseFormat,
     Tools,
 }
@@ -262,7 +273,7 @@ impl TryFrom<&str> for ChatCompletionField {
             "messages" => ChatCompletionField::Messages,
             "model" => ChatCompletionField::Model,
             "frequency_penalty" => ChatCompletionField::FrequencyPenalty,
-            "logit_bias" => ChatCompletionField::LogitBias,
+            "logit_bias" => ChatCompletionField::LogitBias(ValueState::new()),
             "logprobs" => ChatCompletionField::Logprobs,
             "top_logprobs" => ChatCompletionField::TopLogprobs,
             "max_tokens" => ChatCompletionField::MaxTokens,
@@ -271,16 +282,16 @@ impl TryFrom<&str> for ChatCompletionField {
             "response_format" => ChatCompletionField::ResponseFormat,
             "seed" => ChatCompletionField::Seed,
             "service_tier" => ChatCompletionField::ServiceTier,
-            "stop" => ChatCompletionField::Stop(StopState::Init),
+            "stop" => ChatCompletionField::Stop(ValueState::new()),
             "stream" => ChatCompletionField::Stream,
             "stream_options" => ChatCompletionField::StreamOptions(StreamOptionsState::Init),
             "temperature" => ChatCompletionField::Temperature,
             "top_p" => ChatCompletionField::TopP,
             "tools" => ChatCompletionField::Tools,
-            "tool_choice" => ChatCompletionField::ToolChoice(ToolChoiceState::Init),
+            "tool_choice" => ChatCompletionField::ToolChoice(ValueState::new()),
             "parallel_tool_calls" => ChatCompletionField::ParallelToolCalls,
             "user" => ChatCompletionField::User,
-            "function_call" => ChatCompletionField::FunctionCall(FunctionCallState::Init),
+            "function_call" => ChatCompletionField::FunctionCall(ValueState::new()),
             unknown_field => {
                 return Err(json_parse_error(format!("unknown field: {unknown_field}")))
             }
