@@ -3391,7 +3391,7 @@ dependencies = [
 [[package]]
 name = "struson"
 version = "0.5.0"
-source = "git+https://github.com/Congyuwang/struson?rev=ab3f90f69790386ab7b9fb5c25d3e9536c17fc6d#ab3f90f69790386ab7b9fb5c25d3e9536c17fc6d"
+source = "git+https://github.com/Congyuwang/struson?rev=516fc8ccb81ad841185715eaa4c4bd4032dee04f#516fc8ccb81ad841185715eaa4c4bd4032dee04f"
 dependencies = [
  "duplicate",
  "strum",

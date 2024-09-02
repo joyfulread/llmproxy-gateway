@@ -10,6 +10,7 @@ pub mod io;
 pub mod macros;
 
 pub enum ParseEvent {
+    /// Sent after parser has been pushed new buffer.
     FillInput,
     Json(JsonEvent),
 }
@@ -93,7 +94,8 @@ mod test_parse_large_string {
     enum PoemState {
         Init,
         Field,
-        Value(usize),
+        // started, pos
+        Value(bool, usize),
     }
 
     impl PushEventNotify for PoemState {
@@ -116,17 +118,19 @@ mod test_parse_large_string {
                     expect_event!(event, JsonEvent::FieldName);
                     let name = parser.current_str().map_err(json_parse_error)?;
                     writer.name(name).await?;
-                    // prepare for the next string
-                    writer.start_string_value_writer().await?;
-                    *self = PoemState::Value(0);
+                    *self = PoemState::Value(false, 0);
                     Ok(Poll::Pending)
                 }
-                PoemState::Value(received) => match event {
+                PoemState::Value(started, received) => match event {
                     ParseEvent::FillInput => {
                         let Some(buf) = parser.current_str_buffer() else {
                             return Ok(Poll::Pending);
                         };
                         if buf.len() > *received {
+                            if !*started {
+                                writer.start_string_value_writer().await?;
+                                *started = true;
+                            }
                             writer.write_string_value_writer(&buf[*received..]).await?;
                             *received = buf.len();
                         }
@@ -135,6 +139,10 @@ mod test_parse_large_string {
                     ParseEvent::Json(event) => match event {
                         JsonEvent::ValueString => {
                             let buf = parser.current_str().unwrap().as_bytes();
+                            if !*started {
+                                writer.start_string_value_writer().await?;
+                                *started = true;
+                            }
                             if buf.len() > *received {
                                 writer.write_string_value_writer(&buf[*received..]).await?;
                                 *received = buf.len();

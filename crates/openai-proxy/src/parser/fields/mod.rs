@@ -7,18 +7,16 @@ pub mod value;
 pub mod test_utils {
     use std::{fmt::Debug, io, task::Poll};
 
-    use crate::parser::{io::json_parse_error, PushEvent};
-    use actson::{
-        feeder::{JsonFeeder, SliceJsonFeeder},
-        JsonParser,
-    };
+    use crate::parser::{io::json_parse_error, ParseEvent, PushEventNotify};
+    use actson::{feeder::JsonFeeder, tokio::AsyncBufReaderJsonFeeder, JsonParser};
     use serde::{de::DeserializeOwned, Serialize};
     use struson::writer::async_stream_writer::AsyncJsonStreamWriter;
+    use tokio::io::BufReader;
 
     pub async fn test_json_parse_impl<T, P>(data: &T, parser: P) -> Result<T, io::Error>
     where
         T: Serialize + DeserializeOwned + Debug,
-        P: PushEvent,
+        P: PushEventNotify,
     {
         let json_str = serde_json::to_string(data).unwrap();
         test_json_str_parse(&json_str, parser).await
@@ -27,7 +25,7 @@ pub mod test_utils {
     pub async fn test_json_str_parse<T, P>(json_str: &str, parser: P) -> Result<T, io::Error>
     where
         T: DeserializeOwned + Debug,
-        P: PushEvent,
+        P: PushEventNotify,
     {
         let output = json_str_parse(json_str, parser).await?;
         let decoded: T = serde_json::from_slice(&output).unwrap();
@@ -36,24 +34,41 @@ pub mod test_utils {
 
     pub async fn json_str_parse<P>(json_str: &str, mut parser: P) -> Result<Vec<u8>, io::Error>
     where
-        P: PushEvent,
+        P: PushEventNotify,
     {
         let mut output = Vec::new();
         let mut writer = AsyncJsonStreamWriter::new(&mut output);
 
-        let feeder = SliceJsonFeeder::new(json_str.as_bytes());
+        // we use a very small buf size for test
+        let feeder =
+            AsyncBufReaderJsonFeeder::new(BufReader::with_capacity(8, json_str.as_bytes()));
         let mut json_parser = JsonParser::new(feeder);
 
         let mut last_push_return = Poll::Pending;
         while let Some(event) = json_parser.next_event().map_err(|e| json_parse_error(e))? {
             match event {
-                actson::JsonEvent::NeedMoreInput => unreachable!(),
+                actson::JsonEvent::NeedMoreInput => {
+                    json_parser
+                        .feeder
+                        .fill_buf()
+                        .await
+                        .map_err(json_parse_error)?;
+                    last_push_return = parser
+                        .push_event(ParseEvent::FillInput, &json_parser, &mut writer)
+                        .await?;
+                }
                 _ => {
-                    last_push_return = parser.push_event(event, &json_parser, &mut writer).await?;
+                    last_push_return = parser
+                        .push_event(ParseEvent::Json(event), &json_parser, &mut writer)
+                        .await?;
                     if matches!(last_push_return, Poll::Ready(())) {
-                        if !json_parser.feeder.is_done()
-                            || json_parser.next_event().is_ok_and(|s| s.is_some())
-                        {
+                        if !json_parser.next_event().is_ok_and(|s| s.is_some()) {
+                            return Err(json_parse_error("invalid json, unfinished events"));
+                        }
+                        // need to poll once more for feeder to know it's done.
+                        // TODO: figure out why.
+                        let _ = json_parser.feeder.fill_buf().await;
+                        if !json_parser.feeder.is_done() {
                             return Err(json_parse_error("invalid json, trailing data"));
                         }
                         break;

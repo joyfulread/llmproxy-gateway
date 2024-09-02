@@ -68,7 +68,6 @@ macro_rules! string {
     ($writer:expr, $parser:expr, $evt:expr) => {{
         expect_event!($evt, JsonEvent::ValueString);
         let string = $parser.current_str().map_err(json_parse_error)?;
-        // $writer.string_value(string).await?
         $writer.start_string_value_writer().await?;
         $writer.write_string_value_writer(string.as_bytes()).await?;
         $writer.finish_string_value_writer().await?;

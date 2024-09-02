@@ -1,8 +1,5 @@
 //! Decode Generic Value type
-use crate::{
-    parser::{io::json_parse_error, PushEvent},
-    string_value,
-};
+use crate::parser::{io::json_parse_error, ParseEvent, PushEventNotify};
 use actson::JsonEvent;
 use std::task::Poll;
 use struson::writer::async_stream_writer::AsyncJsonStreamWriter;
@@ -11,69 +8,111 @@ use tokio::io::AsyncWrite;
 #[derive(Debug)]
 pub struct NullableValueState {
     stack: usize,
+    writing_string: Option<usize>,
 }
 
 impl NullableValueState {
     pub fn new() -> Self {
-        Self { stack: 0 }
+        Self {
+            stack: 0,
+            writing_string: None,
+        }
     }
 }
 
-impl PushEvent for NullableValueState {
+impl PushEventNotify for NullableValueState {
     async fn push_event<W: AsyncWrite + Send + Unpin, F: actson::feeder::JsonFeeder>(
         &mut self,
-        event: actson::JsonEvent,
+        event: ParseEvent,
         parser: &actson::JsonParser<F>,
         writer: &mut AsyncJsonStreamWriter<W>,
     ) -> Result<std::task::Poll<()>, std::io::Error> {
         // JsonParser does all the validation.
         // Se we only need to keep track of the return stack to decide when the current object finishes.
         match event {
-            JsonEvent::StartObject => {
+            ParseEvent::FillInput => {
+                // only do this for StringValue, not FieldName.
+                if writer.expects_member_name() {
+                    return Ok(Poll::Pending);
+                }
+
+                let Some(buf) = parser.current_str_buffer() else {
+                    return Ok(Poll::Pending);
+                };
+
+                let received = match self.writing_string.as_mut() {
+                    None => {
+                        writer.start_string_value_writer().await?;
+                        self.writing_string.insert(0)
+                    }
+                    Some(len) => len,
+                };
+
+                if buf.len() > *received {
+                    writer.write_string_value_writer(&buf[*received..]).await?;
+                    *received = buf.len();
+                }
+                return Ok(Poll::Pending);
+            }
+            ParseEvent::Json(JsonEvent::StartObject) => {
                 self.stack += 1;
                 writer.begin_object().await?;
             }
-            JsonEvent::EndObject => {
+            ParseEvent::Json(JsonEvent::EndObject) => {
                 writer.end_object().await?;
                 self.stack -= 1;
             }
-            JsonEvent::StartArray => {
+            ParseEvent::Json(JsonEvent::StartArray) => {
                 self.stack += 1;
                 writer.begin_array().await?;
             }
-            JsonEvent::EndArray => {
+            ParseEvent::Json(JsonEvent::EndArray) => {
                 writer.end_array().await?;
                 self.stack -= 1;
             }
-            JsonEvent::FieldName => {
+            ParseEvent::Json(JsonEvent::FieldName) => {
                 let field_name = parser.current_str().map_err(json_parse_error)?;
                 writer.name(field_name).await?;
             }
-            JsonEvent::ValueString => {
-                let value = parser.current_str().map_err(json_parse_error)?;
-                string_value!(writer, value);
+            ParseEvent::Json(JsonEvent::ValueString) => {
+                let buf = parser.current_str().map_err(json_parse_error)?.as_bytes();
+
+                let received = match self.writing_string.as_mut() {
+                    None => {
+                        writer.start_string_value_writer().await?;
+                        self.writing_string.insert(0)
+                    }
+                    Some(len) => len,
+                };
+
+                if buf.len() > *received {
+                    writer.write_string_value_writer(&buf[*received..]).await?;
+                    *received = buf.len();
+                }
+                writer.finish_string_value_writer().await?;
+                self.writing_string = None;
             }
-            JsonEvent::ValueInt => {
+            ParseEvent::Json(JsonEvent::ValueInt) => {
                 let value: i64 = parser.current_int().map_err(json_parse_error)?;
                 writer.number_value(value).await?;
             }
-            JsonEvent::ValueFloat => {
+            ParseEvent::Json(JsonEvent::ValueFloat) => {
                 let value: f64 = parser.current_float().map_err(json_parse_error)?;
                 writer
                     .fp_number_value(value)
                     .await
                     .map_err(json_parse_error)?;
             }
-            JsonEvent::ValueTrue => {
+            ParseEvent::Json(JsonEvent::ValueTrue) => {
                 writer.bool_value(true).await?;
             }
-            JsonEvent::ValueFalse => {
+            ParseEvent::Json(JsonEvent::ValueFalse) => {
                 writer.bool_value(false).await?;
             }
-            JsonEvent::ValueNull => {
+            ParseEvent::Json(JsonEvent::ValueNull) => {
                 writer.null_value().await?;
             }
-            _ => unreachable!(),
+            ParseEvent::Json(JsonEvent::NeedMoreInput) => unreachable!(),
         }
         if self.stack == 0 {
             Ok(Poll::Ready(()))

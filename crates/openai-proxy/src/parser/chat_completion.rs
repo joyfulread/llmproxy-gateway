@@ -148,7 +148,11 @@ impl PushEventNotify for ChatCompletionField {
                 float!(writer, parser, event, f32);
                 Ok(Poll::Ready(()))
             }
-            ChatCompletionField::LogitBias(inner) => inner.push_event(event, parser, writer).await,
+            ChatCompletionField::LogitBias(inner) => {
+                inner
+                    .push_event(ParseEvent::Json(event), parser, writer)
+                    .await
+            }
             ChatCompletionField::Logprobs => {
                 nullable!(event, {
                     writer.null_value().await?;
@@ -185,7 +189,9 @@ impl PushEventNotify for ChatCompletionField {
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::ResponseFormat(inner) => {
-                inner.push_event(event, parser, writer).await
+                inner
+                    .push_event(ParseEvent::Json(event), parser, writer)
+                    .await
             }
             ChatCompletionField::Seed => {
                 nullable!(event, {
@@ -201,7 +207,11 @@ impl PushEventNotify for ChatCompletionField {
                 string!(writer, parser, event);
                 Ok(Poll::Ready(()))
             }
-            ChatCompletionField::Stop(inner) => inner.push_event(event, parser, writer).await,
+            ChatCompletionField::Stop(inner) => {
+                inner
+                    .push_event(ParseEvent::Json(event), parser, writer)
+                    .await
+            }
             ChatCompletionField::Stream => {
                 nullable!(event, {
                     writer.null_value().await?;
@@ -230,8 +240,16 @@ impl PushEventNotify for ChatCompletionField {
                 float!(writer, parser, event, f32);
                 Ok(Poll::Ready(()))
             }
-            ChatCompletionField::Tools(inner) => inner.push_event(event, parser, writer).await,
-            ChatCompletionField::ToolChoice(inner) => inner.push_event(event, parser, writer).await,
+            ChatCompletionField::Tools(inner) => {
+                inner
+                    .push_event(ParseEvent::Json(event), parser, writer)
+                    .await
+            }
+            ChatCompletionField::ToolChoice(inner) => {
+                inner
+                    .push_event(ParseEvent::Json(event), parser, writer)
+                    .await
+            }
             ChatCompletionField::ParallelToolCalls => {
                 nullable!(event, {
                     writer.null_value().await?;
@@ -247,7 +265,9 @@ impl PushEventNotify for ChatCompletionField {
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::FunctionCall(inner) => {
-                inner.push_event(event, parser, writer).await
+                inner
+                    .push_event(ParseEvent::Json(event), parser, writer)
+                    .await
             }
         }
     }
