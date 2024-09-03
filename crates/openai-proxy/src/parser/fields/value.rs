@@ -1,10 +1,11 @@
 //! Decode Generic Value type
 use crate::parser::{io::json_parse_error, ParseEvent, PushEventNotify};
 use actson::JsonEvent;
+use json_stream_writer::AsyncJsonStreamWriter;
 use std::task::Poll;
-use struson::writer::async_stream_writer::AsyncJsonStreamWriter;
 use tokio::io::AsyncWrite;
 
+// TODO: more testing for this.
 #[derive(Debug)]
 pub struct NullableValueState {
     stack: usize,
@@ -21,11 +22,14 @@ impl NullableValueState {
 }
 
 impl PushEventNotify for NullableValueState {
+    type Ctx = ();
+
     async fn push_event<W: AsyncWrite + Send + Unpin, F: actson::feeder::JsonFeeder>(
         &mut self,
         event: ParseEvent,
         parser: &actson::JsonParser<F>,
         writer: &mut AsyncJsonStreamWriter<W>,
+        _ctx: &mut (),
     ) -> Result<std::task::Poll<()>, std::io::Error> {
         // JsonParser does all the validation.
         // Se we only need to keep track of the return stack to decide when the current object finishes.
