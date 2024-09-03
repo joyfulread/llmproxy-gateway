@@ -1,12 +1,11 @@
 use std::task::Poll;
 
-use actson::JsonEvent;
-use struson::writer::async_stream_writer::AsyncJsonStreamWriter;
+use json_stream_writer::AsyncJsonStreamWriter;
 use tokio::io::AsyncWrite;
 
 use crate::{
     expect_event,
-    parser::{io::json_parse_error, PushEvent},
+    parser::{io::json_parse_error, ParseEvent, PushEventNotify},
 };
 
 /// [`openai::types::ChatCompletionStreamOptions`]
@@ -18,14 +17,17 @@ pub enum StreamOptionsState {
     WantEndObject,
 }
 
-impl PushEvent for StreamOptionsState {
+impl PushEventNotify for StreamOptionsState {
+    type Ctx = ();
+
     async fn push_event<W: AsyncWrite + Send + Unpin, F: actson::feeder::JsonFeeder>(
         &mut self,
-        event: JsonEvent,
+        event: ParseEvent,
         parser: &actson::JsonParser<F>,
         // NOTE: we diliberately write nothing!!
         // We do not write stream options, but write it in the end depending `stream: bool`.
         _writer: &mut AsyncJsonStreamWriter<W>,
+        _ctx: &mut (),
     ) -> Result<Poll<()>, std::io::Error> {
         match self {
             Self::Init => {
@@ -67,10 +69,10 @@ mod test_stream_options {
 
     use super::*;
 
-    pub async fn test_parse_no_write<P>(json_str: &str, mut parser: P) -> Result<(), io::Error>
-    where
-        P: PushEvent,
-    {
+    pub async fn test_parse_no_write(
+        json_str: &str,
+        mut parser: StreamOptionsState,
+    ) -> Result<(), io::Error> {
         // dummy writer, since nothing is written.
         let mut output = Vec::new();
         let mut writer = AsyncJsonStreamWriter::new(&mut output);
@@ -83,7 +85,9 @@ mod test_stream_options {
             match event {
                 actson::JsonEvent::NeedMoreInput => unreachable!(),
                 _ => {
-                    last_push_return = parser.push_event(event, &json_parser, &mut writer).await?;
+                    last_push_return = parser
+                        .push_event(ParseEvent::Json(event), &json_parser, &mut writer, &mut ())
+                        .await?;
                     if matches!(last_push_return, Poll::Ready(())) {
                         if !json_parser.feeder.is_done()
                             || json_parser.next_event().is_ok_and(|s| s.is_some())
