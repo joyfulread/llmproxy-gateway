@@ -1,76 +1,111 @@
 use crate::{
-    expect_event,
-    parser::{io::json_parse_error, PushEvent},
+    expect_event, ignore_fill_input,
+    parser::{io::json_parse_error, ParseEvent, PushEventNotify},
 };
 use actson::JsonEvent;
+use json_stream_writer::AsyncJsonStreamWriter;
 use std::task::Poll;
-use struson::writer::{async_stream_writer::AsyncJsonStreamWriter, JsonStreamWriter};
 use tokio::io::AsyncWrite;
 
-use super::value::NullableValueState;
+use super::{chat_completion::ChatCompletionRequestMessage, value::NullableValueState};
 
-// /// [`openai::types::CreateChatCompletionRequest::messages`]
-// pub struct MessagesState {
-//     count: usize,
-//     state: MessagesStateInner,
-// }
+/// [`openai::types::CreateChatCompletionRequest::messages`]
+pub struct MessagesState {
+    count: usize, // min: 1
+    state: MessagesStateInner,
+}
 
-// pub enum MessagesStateInner {
-//     Init,
-//     InArray, // min: 1
-//     InMessage {
-//         to_remote: NullableValueState,
-//         to_analyze: NullableValueState,
-//     },
-// }
+pub struct MessageContext {
+    on_message: Box<dyn FnMut(ChatCompletionRequestMessage<'_>) -> Result<(), std::io::Error>>,
+}
 
-// impl PushEvent for MessagesState {
-//     async fn push_event<W: AsyncWrite + Send + Unpin, F: actson::feeder::JsonFeeder>(
-//         &mut self,
-//         event: JsonEvent,
-//         parser: &actson::JsonParser<F>,
-//         writer: &mut AsyncJsonStreamWriter<W>,
-//     ) -> Result<Poll<()>, std::io::Error> {
-//         match &mut self.state {
-//             MessagesState::Init => {
-//                 expect_event!(event, JsonEvent::StartArray);
-//                 writer.begin_array()?;
-//                 *self = MessagesState::InArray;
-//                 Ok(Poll::Pending)
-//             }
-//             MessagesState::InArray => match event {
-//                 JsonEvent::EndArray => {
-//                     if *len == 0 {
-//                         Err(json_parse_error("must contain at least one message"))
-//                     } else {
-//                         Ok(Poll::Ready(()))
-//                     }
-//                 }
-//                 JsonEvent::StartObject => {
-//                     let mut storage = Vec::new();
-//                     let storage_writer = JsonStreamWriter::new(&mut storage);
-//                     Ok(Poll::Ready(()))
-//                 }
-//                 _ => Err(json_parse_error("expecting object in messages")),
-//             },
-//             MessagesState::InMessage {
-//                 to_remote,
-//                 to_analyze,
-//             } => {
-//                 if let Poll::Ready(()) = to_remote.push_event(event, parser, writer)? {
-//                     *self = MessagesState::InArray
-//                 }
-//             }
-//         }
-//     }
-// }
+const INIT_BUFFER_SIZE: usize = 8 * 1024;
 
-// // pub enum ChatCompletionRequestMessage {
-// //     System(ChatCompletionRequestSystemMessage),
-// //     User(ChatCompletionRequestUserMessage),
-// //     Assistant(ChatCompletionRequestAssistantMessage),
-// //     Tool(ChatCompletionRequestToolMessage),
-// //     Function(ChatCompletionRequestFunctionMessage),
-// // }
+pub enum MessagesStateInner {
+    Init,
+    InArray(Option<Vec<u8>>), // parser buffer reuse
+    InMessage {
+        to_remote: NullableValueState,
+        to_local: NullableValueState,
+        local: Option<AsyncJsonStreamWriter<Vec<u8>>>,
+    },
+}
 
-// pub enum RequestMessageState {}
+impl PushEventNotify for MessagesState {
+    type Ctx = MessageContext;
+
+    async fn push_event<W: AsyncWrite + Send + Unpin, F: actson::feeder::JsonFeeder>(
+        &mut self,
+        event: ParseEvent,
+        parser: &actson::JsonParser<F>,
+        writer: &mut AsyncJsonStreamWriter<W>,
+        ctx: &mut Self::Ctx,
+    ) -> Result<Poll<()>, std::io::Error> {
+        match &mut self.state {
+            MessagesStateInner::Init => {
+                expect_event!(event, JsonEvent::StartArray);
+                writer.begin_array().await?;
+                self.state =
+                    MessagesStateInner::InArray(Some(Vec::with_capacity(INIT_BUFFER_SIZE)));
+                Ok(Poll::Pending)
+            }
+            MessagesStateInner::InArray(buffer) => {
+                let event = ignore_fill_input!(event);
+                match event {
+                    JsonEvent::EndArray => {
+                        if self.count == 0 {
+                            Err(json_parse_error("must contain at least one message"))
+                        } else {
+                            Ok(Poll::Ready(()))
+                        }
+                    }
+                    JsonEvent::StartObject => {
+                        // A local buffer to store object in the array.
+                        let mut local = AsyncJsonStreamWriter::new(buffer.take().unwrap());
+
+                        // Create two identical Nullable Value State
+                        let mut to_local = NullableValueState::new();
+                        let mut to_remote = NullableValueState::new();
+                        let start = ParseEvent::Json(JsonEvent::StartObject);
+
+                        let _ = to_local
+                            .push_event(start, parser, &mut local, &mut ())
+                            .await?;
+                        let _ = to_remote.push_event(start, parser, writer, &mut ()).await?;
+
+                        self.state = MessagesStateInner::InMessage {
+                            to_remote,
+                            to_local,
+                            local: Some(local),
+                        };
+                        Ok(Poll::Pending)
+                    }
+                    _ => Err(json_parse_error("expecting object in messages")),
+                }
+            }
+            MessagesStateInner::InMessage {
+                to_remote,
+                to_local,
+                local,
+            } => {
+                let push_remote = to_remote.push_event(event, parser, writer, &mut ()).await?;
+                let push_local = to_local
+                    .push_event(event, parser, local.as_mut().unwrap(), &mut ())
+                    .await?;
+                debug_assert_eq!(push_local, push_remote);
+                if let (Poll::Ready(()), Poll::Ready(())) = (push_remote, push_local) {
+                    let mut buffer = local.take().unwrap().into_inner();
+                    let message: ChatCompletionRequestMessage<'_> =
+                        serde_json::from_slice(&buffer).map_err(json_parse_error)?;
+                    (ctx.on_message)(message)?;
+
+                    // clear buffer for message parsing reuse.
+                    self.count += 1;
+                    buffer.clear();
+                    self.state = MessagesStateInner::InArray(Some(buffer));
+                }
+                Ok(Poll::Pending)
+            }
+        }
+    }
+}
