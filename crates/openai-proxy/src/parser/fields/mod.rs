@@ -38,7 +38,7 @@ pub mod test_utils {
         let mut json_parser = JsonParser::new(feeder);
 
         let mut last_push_return = Poll::Pending;
-        while let Some(event) = json_parser.next_event().map_err(|e| json_parse_error(e))? {
+        while let Some(event) = json_parser.next_event().map_err(json_parse_error)? {
             match event {
                 actson::JsonEvent::NeedMoreInput => {
                     json_parser
