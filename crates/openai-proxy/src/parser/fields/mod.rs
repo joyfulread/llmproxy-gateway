@@ -9,8 +9,8 @@ pub mod test_utils {
 
     use crate::parser::{io::json_parse_error, ParseEvent, PushEventNotify};
     use actson::{feeder::JsonFeeder, tokio::AsyncBufReaderJsonFeeder, JsonParser};
+    use json_stream_writer::AsyncJsonStreamWriter;
     use serde::{de::DeserializeOwned, Serialize};
-    use struson::writer::async_stream_writer::AsyncJsonStreamWriter;
     use tokio::io::BufReader;
 
     pub async fn test_json_parse_impl<T, P>(data: &T, parser: P) -> Result<T, io::Error>
@@ -35,6 +35,7 @@ pub mod test_utils {
     pub async fn json_str_parse<P>(json_str: &str, mut parser: P) -> Result<Vec<u8>, io::Error>
     where
         P: PushEventNotify,
+        P::Ctx: Default,
     {
         let mut output = Vec::new();
         let mut writer = AsyncJsonStreamWriter::new(&mut output);
@@ -54,12 +55,22 @@ pub mod test_utils {
                         .await
                         .map_err(json_parse_error)?;
                     last_push_return = parser
-                        .push_event(ParseEvent::FillInput, &json_parser, &mut writer)
+                        .push_event(
+                            ParseEvent::FillInput,
+                            &json_parser,
+                            &mut writer,
+                            &mut Default::default(),
+                        )
                         .await?;
                 }
                 _ => {
                     last_push_return = parser
-                        .push_event(ParseEvent::Json(event), &json_parser, &mut writer)
+                        .push_event(
+                            ParseEvent::Json(event),
+                            &json_parser,
+                            &mut writer,
+                            &mut Default::default(),
+                        )
                         .await?;
                     if matches!(last_push_return, Poll::Ready(())) {
                         if !json_parser.next_event().is_ok_and(|s| s.is_some()) {
