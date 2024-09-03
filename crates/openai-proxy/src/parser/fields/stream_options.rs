@@ -16,6 +16,7 @@ pub enum StreamOptionsState {
     WantField,
     WantBool,
     WantEndObject,
+    Finished,
 }
 
 impl PushEventNotify for StreamOptionsState {
@@ -54,8 +55,10 @@ impl PushEventNotify for StreamOptionsState {
             }
             Self::WantEndObject => {
                 expect_event!(event, JsonEvent::EndObject);
+                *self = Self::Finished;
                 Ok(Poll::Ready(()))
             }
+            Self::Finished => Ok(Poll::Ready(())),
         }
     }
 }
@@ -64,10 +67,7 @@ impl PushEventNotify for StreamOptionsState {
 mod test_stream_options {
     use std::io;
 
-    use actson::{
-        feeder::{JsonFeeder as _, SliceJsonFeeder},
-        JsonParser,
-    };
+    use actson::{feeder::SliceJsonFeeder, JsonParser};
 
     use super::*;
 
@@ -84,25 +84,10 @@ mod test_stream_options {
 
         let mut last_push_return = Poll::Pending;
         while let Some(event) = json_parser.next_event().map_err(json_parse_error)? {
-            match event {
-                actson::JsonEvent::NeedMoreInput => unreachable!(),
-                _ => {
-                    last_push_return = parser
-                        .push_event(ParseEvent::Json(event), &json_parser, &mut writer, &mut ())
-                        .await?;
-                    if matches!(last_push_return, Poll::Ready(())) {
-                        if !json_parser.feeder.is_done()
-                            || json_parser.next_event().is_ok_and(|s| s.is_some())
-                        {
-                            return Err(json_parse_error("invalid json, trailing data"));
-                        }
-                        break;
-                    }
-                }
-            }
+            last_push_return = parser
+                .push_event(ParseEvent::Json(event), &json_parser, &mut writer, &mut ())
+                .await?;
         }
-        drop(writer);
-        drop(output);
         assert_eq!(last_push_return, Poll::Ready(()));
         Ok(())
     }

@@ -39,6 +39,7 @@ pub enum MessagesStateInner {
         to_local: NullableValueState,
         local: Option<Box<AsyncJsonStreamWriter<Vec<u8>>>>,
     },
+    Finished,
 }
 
 impl PushEventNotify for MessagesState {
@@ -68,6 +69,7 @@ impl PushEventNotify for MessagesState {
                             Err(json_parse_error("must contain at least one message"))
                         } else {
                             ctx.messages_count = self.count;
+                            self.state = MessagesStateInner::Finished;
                             Ok(Poll::Ready(()))
                         }
                     }
@@ -118,6 +120,7 @@ impl PushEventNotify for MessagesState {
                 }
                 Ok(Poll::Pending)
             }
+            MessagesStateInner::Finished => Ok(Poll::Ready(())),
         }
     }
 }

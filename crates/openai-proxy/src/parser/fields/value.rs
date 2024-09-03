@@ -5,10 +5,10 @@ use json_stream_writer::AsyncJsonStreamWriter;
 use std::task::Poll;
 use tokio::io::AsyncWrite;
 
-// TODO: more testing for this.
 #[derive(Debug)]
 pub struct NullableValueState {
     stack: usize,
+    done: bool,
     writing_string: Option<usize>,
 }
 
@@ -16,6 +16,7 @@ impl NullableValueState {
     pub fn new() -> Self {
         Self {
             stack: 0,
+            done: false,
             writing_string: None,
         }
     }
@@ -31,6 +32,10 @@ impl PushEventNotify for NullableValueState {
         writer: &mut AsyncJsonStreamWriter<W>,
         _ctx: &mut Self::Ctx,
     ) -> Result<std::task::Poll<()>, std::io::Error> {
+        // `fuse`
+        if self.done {
+            return Ok(Poll::Ready(()));
+        }
         // JsonParser does all the validation.
         // Se we only need to keep track of the return stack to decide when the current object finishes.
         match event {
@@ -120,6 +125,7 @@ impl PushEventNotify for NullableValueState {
             ParseEvent::Json(JsonEvent::NeedMoreInput) => unreachable!(),
         }
         if self.stack == 0 {
+            self.done = true;
             Ok(Poll::Ready(()))
         } else {
             Ok(Poll::Pending)
@@ -131,9 +137,10 @@ impl PushEventNotify for NullableValueState {
 mod test_value {
     use openai::types::{ChatCompletionToolChoiceOption, ChatCompletionToolType, FunctionName};
     use serde::{Deserialize, Serialize};
+    use serde_json::Value;
 
     use crate::parser::fields::{
-        test_utils::{json_str_parse, test_json_str_parse},
+        test_utils::{json_parse, test_json_parse},
         value::NullableValueState,
     };
 
@@ -146,8 +153,8 @@ mod test_value {
                     name: "function-name".into(),
                 },
             });
-        let parsed = test_json_str_parse(
-            r#"{
+        let parsed = test_json_parse(
+            br#"{
                 "type": "function",
                 "function": {
                     "name": "function-name"
@@ -163,7 +170,7 @@ mod test_value {
     #[tokio::test]
     async fn test_parse_empty() {
         assert_eq!(
-            json_str_parse(r#"{}"#, NullableValueState::new())
+            json_parse(br#"{}"#, NullableValueState::new())
                 .await
                 .unwrap(),
             b"{}"
@@ -173,7 +180,7 @@ mod test_value {
     #[tokio::test]
     async fn test_parse_empty_arr() {
         assert_eq!(
-            json_str_parse(r#"[]"#, NullableValueState::new())
+            json_parse(br#"[]"#, NullableValueState::new())
                 .await
                 .unwrap(),
             b"[]"
@@ -189,8 +196,8 @@ mod test_value {
         let original = Test {
             name: "hello\nworld".into(),
         };
-        let output = json_str_parse(
-            &serde_json::to_string(&original).unwrap(),
+        let output = json_parse(
+            &serde_json::to_vec(&original).unwrap(),
             NullableValueState::new(),
         )
         .await
@@ -202,7 +209,7 @@ mod test_value {
     #[tokio::test]
     async fn test_parse_single_null() {
         assert_eq!(
-            json_str_parse("null", NullableValueState::new())
+            json_parse(b"null", NullableValueState::new())
                 .await
                 .unwrap(),
             b"null"
@@ -211,8 +218,8 @@ mod test_value {
 
     #[tokio::test]
     async fn test_parse_invalid() {
-        json_str_parse(
-            r#"{
+        json_parse(
+            br#"{
                 "type": "function",
                 "function": {
                     "name": "function-name"
@@ -226,15 +233,15 @@ mod test_value {
 
     #[tokio::test]
     async fn test_parse_invalid2() {
-        json_str_parse(r#"{}{}"#, NullableValueState::new())
+        json_parse(br#"{}{}"#, NullableValueState::new())
             .await
             .unwrap_err();
     }
 
     #[tokio::test]
     async fn test_parse_invalid3() {
-        json_str_parse(
-            r#"{
+        json_parse(
+            br#"{
                 "type": "func,
                 "function": {
                     "name": "function-name"
@@ -244,5 +251,95 @@ mod test_value {
         )
         .await
         .unwrap_err();
+    }
+
+    #[tokio::test]
+    async fn test_parser_suite_1() {
+        let test_files = std::fs::read_dir("tests/parser_test_1").unwrap();
+        let test_files = test_files.collect::<std::io::Result<Vec<_>>>().unwrap();
+        for test_file in test_files.into_iter().filter_map(|e| {
+            if e.file_type().is_ok_and(|n| n.is_file())
+                && e.file_name().to_str().is_some_and(|n| !n.starts_with('.'))
+            {
+                Some(e.path())
+            } else {
+                None
+            }
+        }) {
+            let file_content = tokio::fs::read(&test_file).await.unwrap();
+            if test_file
+                .file_name()
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .starts_with("fail")
+            {
+                assert!(json_parse(&file_content, NullableValueState::new())
+                    .await
+                    .is_err())
+            } else {
+                assert!(json_parse(&file_content, NullableValueState::new())
+                    .await
+                    .is_ok())
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn test_parser_suite_2() {
+        let test_files = std::fs::read_dir("tests/parser_test_2").unwrap();
+        let test_files = test_files.collect::<std::io::Result<Vec<_>>>().unwrap();
+        for test_file in test_files.into_iter().filter_map(|e| {
+            if e.file_type().is_ok_and(|n| n.is_file())
+                && e.file_name().to_str().is_some_and(|n| !n.starts_with('.'))
+            {
+                Some(e.path())
+            } else {
+                None
+            }
+        }) {
+            let file_content = tokio::fs::read(&test_file).await.unwrap();
+            if test_file
+                .file_name()
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .starts_with("n_")
+            {
+                json_parse(&file_content, NullableValueState::new())
+                    .await
+                    .unwrap_err();
+            } else {
+                json_parse(&file_content, NullableValueState::new())
+                    .await
+                    .unwrap();
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn test_parser_suite_3() {
+        let file_content = tokio::fs::read("tests/sample.json").await.unwrap();
+        let parsed = json_parse(&file_content, NullableValueState::new())
+            .await
+            .unwrap();
+
+        let parsed_value = {
+            let mut deserializer = serde_json::Deserializer::from_slice(&parsed);
+            deserializer.disable_recursion_limit();
+            let deserializer = serde_stacker::Deserializer::new(&mut deserializer);
+            Value::deserialize(deserializer).unwrap()
+        };
+
+        carefully_drop_nested_arrays(parsed_value);
+
+        fn carefully_drop_nested_arrays(value: Value) {
+            let mut stack = vec![value];
+            while let Some(value) = stack.pop() {
+                if let Value::Array(array) = value {
+                    stack.extend(array);
+                }
+            }
+        }
     }
 }

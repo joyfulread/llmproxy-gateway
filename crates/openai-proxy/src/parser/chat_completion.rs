@@ -25,6 +25,8 @@ pub enum ChatCompletionState {
     InsideObject,
     /// encountered a certain field
     InsideField(ChatCompletionField),
+    /// finished
+    Finished,
 }
 
 pub struct ChatCompletionContext {
@@ -68,7 +70,10 @@ impl PushEventNotify for ChatCompletionState {
                         *self = ChatCompletionState::InsideField(field_name);
                         Ok(Poll::Pending)
                     }
-                    JsonEvent::EndObject => Ok(Poll::Ready(())),
+                    JsonEvent::EndObject => {
+                        *self = ChatCompletionState::Finished;
+                        Ok(Poll::Ready(()))
+                    }
                     _ => Err(json_parse_error(format!(
                         "error: expect `{:?}`, got `{:?}`",
                         "JsonEvent::FieldName | JsonEvent::EndObject", event
@@ -89,6 +94,7 @@ impl PushEventNotify for ChatCompletionState {
                     }
                 }
             }
+            ChatCompletionState::Finished => Ok(Poll::Ready(())),
         }
     }
 }

@@ -2006,6 +2006,7 @@ dependencies = [
  "quic-proxy",
  "serde",
  "serde_json",
+ "serde_stacker",
  "serde_yml",
  "tiktoken-rs",
  "tokio-runtime",
@@ -3163,6 +3164,16 @@ checksum = "af99884400da37c88f5e9146b7f1fd0fbcae8f6eec4e9da38b67d05486f814a6"
 dependencies = [
  "itoa",
  "serde",
+]
+
+[[package]]
+name = "serde_stacker"
+version = "0.1.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "babfccff5773ff80657f0ecf553c7c516bdc2eb16389c0918b36b73e7015276e"
+dependencies = [
+ "serde",
+ "stacker",
 ]
 
 [[package]]

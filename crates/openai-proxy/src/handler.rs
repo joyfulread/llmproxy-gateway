@@ -1,6 +1,6 @@
-use std::{error::Error, io, task::Poll};
+use std::{error::Error, io};
 
-use actson::{feeder::JsonFeeder as _, tokio::AsyncBufReaderJsonFeeder, JsonEvent, JsonParser};
+use actson::{tokio::AsyncBufReaderJsonFeeder, JsonEvent, JsonParser};
 use async_ringbuf::AsyncHeapProd;
 use axum::{
     body::Body,
@@ -78,7 +78,6 @@ pub async fn parse_chat_completion(
     request_writer: RequestWriter,
 ) -> Result<(ChatCompletionContext, ShouldSend), io::Error> {
     let mut json_parser = JsonParser::new(AsyncBufReaderJsonFeeder::new(BufReader::new(
-        // TODO: error message here needs to change
         tokio_stream::wrappers::ReceiverStream::new(body)
             .into_async_read()
             .compat(),
@@ -96,7 +95,7 @@ pub async fn parse_chat_completion(
     // parser loop
 
     while let Some(event) = json_parser.next_event().map_err(json_parse_error)? {
-        let push_return = match event {
+        let _ = match event {
             JsonEvent::NeedMoreInput => {
                 json_parser
                     .feeder
@@ -123,18 +122,6 @@ pub async fn parse_chat_completion(
                     .await?
             }
         };
-        if matches!(push_return, Poll::Ready(())) {
-            if !json_parser.next_event().is_ok_and(|s| s.is_some()) {
-                return Err(json_parse_error("invalid json, unfinished events"));
-            }
-            // need to poll once more for feeder to know it's done.
-            // TODO: figure out why.
-            let _ = json_parser.feeder.fill_buf().await;
-            if !json_parser.feeder.is_done() {
-                return Err(json_parse_error("invalid json, trailing data"));
-            }
-            break;
-        }
     }
     parser_context.parsed_bytes = json_parser.parsed_bytes();
     Ok((parser_context, ShouldSend { output_writer }))
