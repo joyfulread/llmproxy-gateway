@@ -17,6 +17,7 @@ pub mod test_utils {
     where
         T: Serialize + DeserializeOwned + Debug,
         P: PushEventNotify,
+        P::Ctx: Default,
     {
         let json_str = serde_json::to_string(data).unwrap();
         test_json_str_parse(&json_str, parser).await
@@ -26,6 +27,7 @@ pub mod test_utils {
     where
         T: DeserializeOwned + Debug,
         P: PushEventNotify,
+        P::Ctx: Default,
     {
         let output = json_str_parse(json_str, parser).await?;
         let decoded: T = serde_json::from_slice(&output).unwrap();

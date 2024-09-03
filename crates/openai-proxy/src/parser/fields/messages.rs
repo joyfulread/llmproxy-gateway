@@ -1,6 +1,8 @@
 use crate::{
     expect_event, ignore_fill_input,
-    parser::{io::json_parse_error, ParseEvent, PushEventNotify},
+    parser::{
+        chat_completion::ChatCompletionContext, io::json_parse_error, ParseEvent, PushEventNotify,
+    },
 };
 use actson::JsonEvent;
 use json_stream_writer::AsyncJsonStreamWriter;
@@ -10,17 +12,24 @@ use tokio::io::AsyncWrite;
 use super::{chat_completion::ChatCompletionRequestMessage, value::NullableValueState};
 
 /// [`openai::types::CreateChatCompletionRequest::messages`]
+#[derive(Debug)]
 pub struct MessagesState {
     count: usize, // min: 1
     state: MessagesStateInner,
 }
 
-pub struct MessageContext {
-    on_message: Box<dyn FnMut(ChatCompletionRequestMessage<'_>) -> Result<(), std::io::Error>>,
+impl MessagesState {
+    pub fn new() -> Self {
+        Self {
+            count: 0,
+            state: MessagesStateInner::Init,
+        }
+    }
 }
 
 const INIT_BUFFER_SIZE: usize = 8 * 1024;
 
+#[derive(Debug)]
 pub enum MessagesStateInner {
     Init,
     InArray(Option<Vec<u8>>), // parser buffer reuse
@@ -32,7 +41,7 @@ pub enum MessagesStateInner {
 }
 
 impl PushEventNotify for MessagesState {
-    type Ctx = MessageContext;
+    type Ctx = ChatCompletionContext;
 
     async fn push_event<W: AsyncWrite + Send + Unpin, F: actson::feeder::JsonFeeder>(
         &mut self,
@@ -43,6 +52,7 @@ impl PushEventNotify for MessagesState {
     ) -> Result<Poll<()>, std::io::Error> {
         match &mut self.state {
             MessagesStateInner::Init => {
+                let event = ignore_fill_input!(event);
                 expect_event!(event, JsonEvent::StartArray);
                 writer.begin_array().await?;
                 self.state =
