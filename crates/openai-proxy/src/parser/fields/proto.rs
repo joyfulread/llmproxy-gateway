@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 use openai::types::{ChatCompletionToolType, ImageDetail};
 use serde::Deserialize;
 

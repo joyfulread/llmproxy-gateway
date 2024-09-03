@@ -1,6 +1,5 @@
 use async_ringbuf::{traits::Split as _, AsyncHeapCons, AsyncHeapProd, AsyncHeapRb};
 use bytes::Bytes;
-use futures::AsyncWriteExt as _;
 use hyper::body::{Body, Frame};
 use std::{
     io,
@@ -32,7 +31,7 @@ pub fn new_body(capacity: usize) -> (RequestWriter, RingBody) {
 impl Default for RingBody {
     fn default() -> Self {
         let (prod, cons) = new_body(1);
-        let _ = prod.into_inner().close();
+        drop(prod);
         cons
     }
 }

@@ -38,6 +38,7 @@ axum = { version = "0.7", default-features = false, features = [
     "http2",
     "json",
     "query",
+    "macros",
 ] }
 axum-extra = { version = "0.9", default-features = false, features = [
     "typed-header",

@@ -96,7 +96,7 @@ impl PushEventNotify for ChatCompletionState {
 /// [`openai::types::CreateChatCompletionRequest`]
 #[derive(Debug)]
 pub enum ChatCompletionField {
-    Messages(MessagesState),
+    Messages(Box<MessagesState>),
     Model,
     FrequencyPenalty,
     LogitBias(NullableValueState),
@@ -265,17 +265,12 @@ impl PushEventNotify for ChatCompletionField {
     }
 }
 
-#[derive(Debug)]
-pub enum ChatCompletionFieldInner {
-    Messages,
-}
-
 impl TryFrom<&str> for ChatCompletionField {
     type Error = std::io::Error;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         let output = match value {
-            "messages" => ChatCompletionField::Messages(MessagesState::new()),
+            "messages" => ChatCompletionField::Messages(Box::new(MessagesState::new())),
             "model" => ChatCompletionField::Model,
             "frequency_penalty" => ChatCompletionField::FrequencyPenalty,
             "logit_bias" => ChatCompletionField::LogitBias(NullableValueState::new()),

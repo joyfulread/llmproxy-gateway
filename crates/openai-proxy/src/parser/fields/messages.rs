@@ -37,7 +37,7 @@ pub enum MessagesStateInner {
     InMessage {
         to_remote: NullableValueState,
         to_local: NullableValueState,
-        local: Option<AsyncJsonStreamWriter<Vec<u8>>>,
+        local: Option<Box<AsyncJsonStreamWriter<Vec<u8>>>>,
     },
 }
 
@@ -88,7 +88,7 @@ impl PushEventNotify for MessagesState {
                         self.state = MessagesStateInner::InMessage {
                             to_remote,
                             to_local,
-                            local: Some(local),
+                            local: Some(Box::new(local)),
                         };
                         Ok(Poll::Pending)
                     }

@@ -10,18 +10,8 @@ pub mod test_utils {
     use crate::parser::{io::json_parse_error, ParseEvent, PushEventNotify};
     use actson::{feeder::JsonFeeder, tokio::AsyncBufReaderJsonFeeder, JsonParser};
     use json_stream_writer::AsyncJsonStreamWriter;
-    use serde::{de::DeserializeOwned, Serialize};
+    use serde::de::DeserializeOwned;
     use tokio::io::BufReader;
-
-    pub async fn test_json_parse_impl<T, P>(data: &T, parser: P) -> Result<T, io::Error>
-    where
-        T: Serialize + DeserializeOwned + Debug,
-        P: PushEventNotify,
-        P::Ctx: Default,
-    {
-        let json_str = serde_json::to_string(data).unwrap();
-        test_json_str_parse(&json_str, parser).await
-    }
 
     pub async fn test_json_str_parse<T, P>(json_str: &str, parser: P) -> Result<T, io::Error>
     where

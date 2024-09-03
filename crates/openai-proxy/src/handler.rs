@@ -11,11 +11,16 @@ use axum_extra::{
     headers::{authorization::Bearer, Authorization},
     TypedHeader,
 };
+use bytes::Bytes;
 use futures::TryStreamExt as _;
 use hyper::StatusCode;
 use json_stream_writer::AsyncJsonStreamWriter;
 use openai::chat::Chat;
-use tokio::io::BufReader;
+use tokio::{
+    io::BufReader,
+    sync::mpsc::{channel, Receiver},
+};
+use tokio_stream::StreamExt;
 use tokio_util::compat::{Compat, FuturesAsyncReadCompatExt};
 
 use crate::{
@@ -69,13 +74,12 @@ impl ShouldSend {
 // 4. add stream options.
 // 5. end_object and finish_document
 pub async fn parse_chat_completion(
-    body: Body,
+    body: Receiver<io::Result<Bytes>>,
     request_writer: RequestWriter,
 ) -> Result<(ChatCompletionContext, ShouldSend), io::Error> {
     let mut json_parser = JsonParser::new(AsyncBufReaderJsonFeeder::new(BufReader::new(
         // TODO: error message here needs to change
-        body.into_data_stream()
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("{e}")))
+        tokio_stream::wrappers::ReceiverStream::new(body)
             .into_async_read()
             .compat(),
     )));
@@ -136,6 +140,7 @@ pub async fn parse_chat_completion(
     Ok((parser_context, ShouldSend { output_writer }))
 }
 
+// #[debug_handler]
 pub async fn handle_chat_completion(
     State(app): State<AppState>,
     TypedHeader(auth): TypedHeader<Authorization<Bearer>>,
@@ -147,15 +152,28 @@ pub async fn handle_chat_completion(
     }
 
     const RING_BUF_SIZE: usize = 16 * 1024;
+    const DEFAULT_CHANNEL_SIZE: usize = 4;
     let (request_writer, request_body) = new_body(RING_BUF_SIZE);
+    let (tx, rx) = channel(DEFAULT_CHANNEL_SIZE);
 
-    // spawn a task to send request.
+    // spawn a task to send request to openai.
     let openai_client = app.openai_client.clone();
     let incoming_response =
         tokio::spawn(async move { Chat::new(&openai_client).create_raw(request_body).await });
 
+    // task that attempt to send body bytes to json parser.
+    tokio::spawn(async move {
+        let mut data_stream = body.into_data_stream();
+        while let Some(bytes) = data_stream.next().await {
+            let bytes = bytes.map_err(|e| io::Error::new(io::ErrorKind::Other, format!("{e}")));
+            if tx.send(bytes).await.is_err() {
+                break;
+            }
+        }
+    });
+
     // meanwhile start to decode incoming response and write request.
-    let (context, should_send) = match parse_chat_completion(body, request_writer).await {
+    let (context, should_send) = match parse_chat_completion(rx, request_writer).await {
         Ok(result) => result,
         Err(e) => match e.kind() {
             io::ErrorKind::InvalidInput => {
@@ -222,11 +240,14 @@ pub async fn handle_chat_completion(
     };
     log::info!("new chat request ChatId={}", chat_id);
 
-    // confirm that now we can .
-    should_send.confirm(stream).await.unwrap();
+    // confirm that now we can.
+    // Note that even if here we encounter error, we should continue to finish usage account.
+    let _ = should_send.confirm(stream).await;
 
-    let (result, usage) =
-        get_chat_complete_response(incoming_response.await.unwrap(), stream).await;
+    let Ok(response) = incoming_response.await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let (result, usage) = get_chat_complete_response(response, stream).await;
 
     app.unfreeze_and_deduct(model, chat_id, usage, prompt_token_estimate as u32)
         .await;

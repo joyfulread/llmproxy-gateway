@@ -6,7 +6,6 @@ pub const INSUFFICIENT_BALANCE_MSG: &str =
     "You exceeded your current quota, please check your plan and billing details.";
 pub const INVALID_API_MSG: &str = "Incorrect API key provided";
 pub const RATE_LIMIT_MSG: &str = "Rate limit reached for requests";
-pub const INVALID_JSON: &str = "We could not parse the JSON body of your request";
 pub static INVALID_MODEL_NAME: LazyLock<String> = LazyLock::new(|| {
     serde_json::to_string(&ApiError {
         message: "The model does not exist or you do not have access to it.".to_string(),
