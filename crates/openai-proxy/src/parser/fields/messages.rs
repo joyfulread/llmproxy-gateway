@@ -75,6 +75,7 @@ impl PushEventNotify for MessagesState {
                     }
                     JsonEvent::StartObject => {
                         // A local buffer to store object in the array.
+                        // Safe unwrap: InArray is always constructed with `Some`.
                         let mut local = AsyncJsonStreamWriter::new(buffer.take().unwrap());
 
                         // Create two identical Nullable Value State
@@ -102,6 +103,7 @@ impl PushEventNotify for MessagesState {
                 to_local,
                 local,
             } => {
+                // Safe unwraps: `local` is always constructed with `Some`.
                 let push_remote = to_remote.push_event(event, parser, writer, &mut ()).await?;
                 let push_local = to_local
                     .push_event(event, parser, local.as_mut().unwrap(), &mut ())
