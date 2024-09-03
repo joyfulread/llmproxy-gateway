@@ -1,45 +1,60 @@
-use std::{error::Error, task::Poll};
+use std::{error::Error as _, task::Poll};
 
 use actson::{feeder::JsonFeeder, JsonEvent, JsonParser};
-use struson::writer::async_stream_writer::AsyncJsonStreamWriter;
+use json_stream_writer::AsyncJsonStreamWriter;
 use tokio::io::AsyncWrite;
 
-use crate::{bool_value, expect_event, float, ignore_fill_input, int, nullable, string};
+use crate::{
+    bool_value, expect_event, float, ignore_fill_input, int, nullable, string,
+    tokenizer::TokenCountInfo,
+};
 
 use super::{
-    fields::{stream_options::StreamOptionsState, value::NullableValueState},
+    fields::{
+        messages::MessagesState, stream_options::StreamOptionsState, value::NullableValueState,
+    },
     io::json_parse_error,
-    ParseEvent, PushEvent, PushEventNotify,
+    ParseEvent, PushEventNotify,
 };
 
 /// [`openai::types::CreateChatCompletionRequest`]
 pub enum ChatCompletionState {
     /// before anything
-    S0ExpectingObject,
+    Init,
     /// inside the first `{` `}` pair
-    S1InsideObjectLayer1,
+    InsideObject,
     /// encountered a certain field
-    S2InsideFieldLayer1(ChatCompletionField),
-    Finished,
+    InsideField(ChatCompletionField),
+}
+
+pub struct ChatCompletionContext {
+    pub model: Option<String>,
+    pub stream: Option<bool>, // some and true
+    pub messages_count: usize,
+    pub token_count_info: Vec<TokenCountInfo>,
+    pub parsed_bytes: usize,
 }
 
 impl PushEventNotify for ChatCompletionState {
+    type Ctx = ChatCompletionContext;
+
     async fn push_event<W: AsyncWrite + Unpin + Send, F: JsonFeeder>(
         &mut self,
         event: ParseEvent,
         parser: &JsonParser<F>,
         writer: &mut AsyncJsonStreamWriter<W>,
+        ctx: &mut Self::Ctx,
     ) -> Result<Poll<()>, std::io::Error> {
         match self {
-            ChatCompletionState::S0ExpectingObject => {
+            ChatCompletionState::Init => {
                 let event = ignore_fill_input!(event);
                 expect_event!(event, JsonEvent::StartObject);
-                *self = ChatCompletionState::S1InsideObjectLayer1;
+                *self = ChatCompletionState::InsideObject;
                 // write
                 writer.begin_object().await?;
                 Ok(Poll::Pending)
             }
-            ChatCompletionState::S1InsideObjectLayer1 => {
+            ChatCompletionState::InsideObject => {
                 let event = ignore_fill_input!(event);
                 match event {
                     JsonEvent::FieldName => {
@@ -50,28 +65,18 @@ impl PushEventNotify for ChatCompletionState {
                         if !matches!(field_name, ChatCompletionField::StreamOptions(_)) {
                             writer.name(field_name_str).await?;
                         }
-                        *self = ChatCompletionState::S2InsideFieldLayer1(field_name);
+                        *self = ChatCompletionState::InsideField(field_name);
                         Ok(Poll::Pending)
                     }
-                    JsonEvent::EndObject => {
-                        *self = ChatCompletionState::Finished;
-                        // TODO: before end_object() and `finish document`
-                        // 1. check required fields.
-                        // 2. compute total credit and data usage.
-                        // 3. credit check.
-                        // 4. add stream options.
-                        // 5. end_object and finish_document
-                        // TODO: Pending or Ready?
-                        Ok(Poll::Pending)
-                    }
+                    JsonEvent::EndObject => Ok(Poll::Ready(())),
                     _ => Err(json_parse_error(format!(
                         "error: expect `{:?}`, got `{:?}`",
                         "JsonEvent::FieldName | JsonEvent::EndObject", event
                     ))),
                 }
             }
-            ChatCompletionState::S2InsideFieldLayer1(inner) => {
-                match inner.push_event(event, parser, writer).await {
+            ChatCompletionState::InsideField(inner) => {
+                match inner.push_event(event, parser, writer, ctx).await {
                     Err(e) => Err(json_parse_error(format!(
                         "json parser error in field `{:?}`: `{:?}`",
                         inner,
@@ -79,12 +84,11 @@ impl PushEventNotify for ChatCompletionState {
                     ))),
                     Ok(Poll::Pending) => Ok(Poll::Pending),
                     Ok(Poll::Ready(())) => {
-                        *self = ChatCompletionState::S1InsideObjectLayer1;
+                        *self = ChatCompletionState::InsideObject;
                         Ok(Poll::Pending)
                     }
                 }
             }
-            ChatCompletionState::Finished => todo!(),
         }
     }
 }
@@ -92,7 +96,7 @@ impl PushEventNotify for ChatCompletionState {
 /// [`openai::types::CreateChatCompletionRequest`]
 #[derive(Debug)]
 pub enum ChatCompletionField {
-    Messages,
+    Messages(MessagesState),
     Model,
     FrequencyPenalty,
     LogitBias(NullableValueState),
@@ -117,28 +121,50 @@ pub enum ChatCompletionField {
 }
 
 impl PushEventNotify for ChatCompletionField {
+    type Ctx = ChatCompletionContext;
     async fn push_event<W: AsyncWrite + Unpin + Send, F: JsonFeeder>(
         &mut self,
         event: ParseEvent,
         parser: &JsonParser<F>,
         writer: &mut AsyncJsonStreamWriter<W>,
+        ctx: &mut Self::Ctx,
     ) -> Result<Poll<()>, std::io::Error> {
-        // Only Messages needs FillInput Event
-        if let ChatCompletionField::Messages = self {
-            // do something here and return
-            return Ok(Poll::Ready(()));
-        }
-
-        // ignore fill_input event for all other fields
-        let event = ignore_fill_input!(event);
         match self {
-            ChatCompletionField::Messages => {
-                // already processed
-                unreachable!()
+            ChatCompletionField::Messages(inner) => {
+                if ctx.messages_count > 0 {
+                    return Err(json_parse_error("duplicate messages field"));
+                }
+                inner.push_event(event, parser, writer, ctx).await
+            }
+            ChatCompletionField::LogitBias(inner) => {
+                inner.push_event(event, parser, writer, &mut ()).await
+            }
+            ChatCompletionField::ResponseFormat(inner) => {
+                inner.push_event(event, parser, writer, &mut ()).await
+            }
+            ChatCompletionField::Stop(inner) => {
+                inner.push_event(event, parser, writer, &mut ()).await
+            }
+            ChatCompletionField::Tools(inner) => {
+                inner.push_event(event, parser, writer, &mut ()).await
+            }
+            ChatCompletionField::ToolChoice(inner) => {
+                inner.push_event(event, parser, writer, &mut ()).await
+            }
+            ChatCompletionField::FunctionCall(inner) => {
+                inner.push_event(event, parser, writer, &mut ()).await
+            }
+            ChatCompletionField::StreamOptions(inner) => {
+                nullable!(event, {
+                    // IMPORTANT: do not write anything about StreamOptions, yet.
+                });
+                inner.push_event(event, parser, writer, &mut ()).await
             }
             ChatCompletionField::Model => {
-                // required
-                string!(writer, parser, event);
+                let model = string!(writer, parser, event);
+                if ctx.model.replace(model.to_string()).is_some() {
+                    return Err(json_parse_error("duplicate model field"));
+                }
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::FrequencyPenalty => {
@@ -147,11 +173,6 @@ impl PushEventNotify for ChatCompletionField {
                 });
                 float!(writer, parser, event, f32);
                 Ok(Poll::Ready(()))
-            }
-            ChatCompletionField::LogitBias(inner) => {
-                inner
-                    .push_event(ParseEvent::Json(event), parser, writer)
-                    .await
             }
             ChatCompletionField::Logprobs => {
                 nullable!(event, {
@@ -188,11 +209,6 @@ impl PushEventNotify for ChatCompletionField {
                 float!(writer, parser, event, f32);
                 Ok(Poll::Ready(()))
             }
-            ChatCompletionField::ResponseFormat(inner) => {
-                inner
-                    .push_event(ParseEvent::Json(event), parser, writer)
-                    .await
-            }
             ChatCompletionField::Seed => {
                 nullable!(event, {
                     writer.null_value().await?;
@@ -207,24 +223,15 @@ impl PushEventNotify for ChatCompletionField {
                 string!(writer, parser, event);
                 Ok(Poll::Ready(()))
             }
-            ChatCompletionField::Stop(inner) => {
-                inner
-                    .push_event(ParseEvent::Json(event), parser, writer)
-                    .await
-            }
             ChatCompletionField::Stream => {
                 nullable!(event, {
                     writer.null_value().await?;
                 });
-                // TODO: add CX to record information
-                bool_value!(writer, parser, event);
+                let stream = bool_value!(writer, parser, event);
+                if ctx.stream.replace(stream).is_some() {
+                    return Err(json_parse_error("duplicate stream field"));
+                }
                 Ok(Poll::Ready(()))
-            }
-            ChatCompletionField::StreamOptions(inner) => {
-                nullable!(event, {
-                    // IMPORTANT: do not write anything about StreamOptions, yet.
-                });
-                inner.push_event(event, parser, writer).await
             }
             ChatCompletionField::Temperature => {
                 nullable!(event, {
@@ -240,16 +247,6 @@ impl PushEventNotify for ChatCompletionField {
                 float!(writer, parser, event, f32);
                 Ok(Poll::Ready(()))
             }
-            ChatCompletionField::Tools(inner) => {
-                inner
-                    .push_event(ParseEvent::Json(event), parser, writer)
-                    .await
-            }
-            ChatCompletionField::ToolChoice(inner) => {
-                inner
-                    .push_event(ParseEvent::Json(event), parser, writer)
-                    .await
-            }
             ChatCompletionField::ParallelToolCalls => {
                 nullable!(event, {
                     writer.null_value().await?;
@@ -263,11 +260,6 @@ impl PushEventNotify for ChatCompletionField {
                 });
                 string!(writer, parser, event);
                 Ok(Poll::Ready(()))
-            }
-            ChatCompletionField::FunctionCall(inner) => {
-                inner
-                    .push_event(ParseEvent::Json(event), parser, writer)
-                    .await
             }
         }
     }
@@ -283,7 +275,7 @@ impl TryFrom<&str> for ChatCompletionField {
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         let output = match value {
-            "messages" => ChatCompletionField::Messages,
+            "messages" => ChatCompletionField::Messages(MessagesState::new()),
             "model" => ChatCompletionField::Model,
             "frequency_penalty" => ChatCompletionField::FrequencyPenalty,
             "logit_bias" => ChatCompletionField::LogitBias(NullableValueState::new()),

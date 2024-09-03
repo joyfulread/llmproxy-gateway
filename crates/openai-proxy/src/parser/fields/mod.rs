@@ -1,5 +1,5 @@
-pub mod chat_completion;
 pub mod messages;
+pub mod proto;
 pub mod stream_options;
 pub mod value;
 

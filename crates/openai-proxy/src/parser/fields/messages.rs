@@ -3,13 +3,14 @@ use crate::{
     parser::{
         chat_completion::ChatCompletionContext, io::json_parse_error, ParseEvent, PushEventNotify,
     },
+    tokenizer::token_count_info,
 };
 use actson::JsonEvent;
 use json_stream_writer::AsyncJsonStreamWriter;
 use std::task::Poll;
 use tokio::io::AsyncWrite;
 
-use super::{chat_completion::ChatCompletionRequestMessage, value::NullableValueState};
+use super::{proto::ChatCompletionRequestMessage, value::NullableValueState};
 
 /// [`openai::types::CreateChatCompletionRequest::messages`]
 #[derive(Debug)]
@@ -66,6 +67,7 @@ impl PushEventNotify for MessagesState {
                         if self.count == 0 {
                             Err(json_parse_error("must contain at least one message"))
                         } else {
+                            ctx.messages_count = self.count;
                             Ok(Poll::Ready(()))
                         }
                     }
@@ -107,7 +109,7 @@ impl PushEventNotify for MessagesState {
                     let mut buffer = local.take().unwrap().into_inner();
                     let message: ChatCompletionRequestMessage<'_> =
                         serde_json::from_slice(&buffer).map_err(json_parse_error)?;
-                    (ctx.on_message)(message)?;
+                    token_count_info(&mut ctx.token_count_info, message)?;
 
                     // clear buffer for message parsing reuse.
                     self.count += 1;

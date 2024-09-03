@@ -10,10 +10,9 @@ use axum::{body::Body, extract::DefaultBodyLimit, routing::post};
 use clap::Parser as _;
 use h2c_client::H2cClient;
 use handler::handle_chat_completion;
-use http_body_util::Full;
-use hyper::body::Bytes;
 use openai::OpenAIConfig;
 use opts::{Config, Opts};
+use parser::io::RingBody;
 use quic_proxy::{
     client::{proxy_client, tls_client_config, ProxyClient, ProxyClientConfig},
     quic::client::{quinn_client, quinn_client_config, ClientAuthConfig},
@@ -31,7 +30,7 @@ pub static API_KEY: LazyLock<String> = LazyLock::new(|| {
     api_key.trim().to_string()
 });
 
-pub type OpenaiClient = openai::OpenaiClient<ProxyClient<Full<Bytes>>>;
+pub type OpenaiClient = openai::client::Client<RingBody, ProxyClient<RingBody>, OpenAIConfig>;
 pub const REQUEST_BODY_LIMIT: usize = 20 * 1024 * 1024; // 20MB
 
 #[derive(Clone)]

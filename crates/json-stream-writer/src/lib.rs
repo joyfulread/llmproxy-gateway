@@ -1,8 +1,8 @@
 //! Async streaming implementation of [`JsonWriter`]
 use itoa::Integer;
 use ryu::Float;
-use std::io::Error as IoError;
 use std::pin::Pin;
+use std::{fmt::Debug, io::Error as IoError};
 use thiserror::Error;
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 
@@ -312,4 +312,10 @@ pub enum JsonNumberError {
     /// An IO error occurred while writing the number
     #[error("IO error: {0}")]
     IoError(#[from] IoError),
+}
+
+impl<W> Debug for AsyncJsonStreamWriter<W> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AsyncJsonStreamWriter")
+    }
 }

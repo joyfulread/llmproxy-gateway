@@ -28,7 +28,7 @@ impl PushEventNotify for StreamOptionsState {
         // NOTE: we diliberately write nothing!!
         // We do not write stream options, but write it in the end depending `stream: bool`.
         _writer: &mut AsyncJsonStreamWriter<W>,
-        _ctx: &mut (),
+        _ctx: &mut Self::Ctx,
     ) -> Result<Poll<()>, std::io::Error> {
         let event = ignore_fill_input!(event);
         match self {

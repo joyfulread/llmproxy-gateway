@@ -1,46 +1,59 @@
-use axum::body::{BodyDataStream, Bytes};
-use hyper::body::Buf as _;
+use async_ringbuf::{traits::Split as _, AsyncHeapCons, AsyncHeapProd, AsyncHeapRb};
+use bytes::Bytes;
+use futures::AsyncWriteExt as _;
+use hyper::body::{Body, Frame};
 use std::{
     io,
     pin::Pin,
     task::{ready, Context, Poll},
 };
-use tokio::io::{AsyncRead, ReadBuf};
 use tokio_stream::Stream as _;
+use tokio_util::{
+    compat::{Compat, FuturesAsyncReadCompatExt, FuturesAsyncWriteCompatExt},
+    io::ReaderStream,
+};
 
-pub struct StreamAsAsyncRead {
-    stream: BodyDataStream,
-    last: Option<Bytes>,
+pub struct RingBody {
+    ring: ReaderStream<Compat<AsyncHeapCons<u8>>>,
 }
 
-impl StreamAsAsyncRead {
-    pub fn new(stream: BodyDataStream) -> Self {
-        Self { stream, last: None }
+pub type RequestWriter = Compat<AsyncHeapProd<u8>>;
+
+pub fn new_body(capacity: usize) -> (Compat<AsyncHeapProd<u8>>, RingBody) {
+    let (prod, cons) = AsyncHeapRb::new(capacity).split();
+    (
+        prod.compat_write(),
+        RingBody {
+            ring: ReaderStream::new(cons.compat()),
+        },
+    )
+}
+
+impl Default for RingBody {
+    fn default() -> Self {
+        let (prod, cons) = new_body(1);
+        prod.into_inner().close();
+        cons
     }
 }
 
-impl AsyncRead for StreamAsAsyncRead {
-    fn poll_read(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-        buf: &mut ReadBuf<'_>,
-    ) -> Poll<io::Result<()>> {
-        let this = &mut *self;
-        let data = match &mut this.last {
-            Some(data) if !data.is_empty() => data,
-            last => {
-                let Some(next_data) = ready!(Pin::new(&mut this.stream).poll_next(cx)) else {
-                    return Poll::Ready(Ok(()));
-                };
-                let next_data = next_data.map_err(|err| io::Error::other(err))?;
-                last.insert(next_data)
-            }
-        };
+impl Body for RingBody {
+    type Data = Bytes;
 
-        let fill_len = std::cmp::min(buf.remaining(), data.len());
-        buf.put_slice(&data[..fill_len]);
-        data.advance(fill_len);
-        Poll::Ready(Ok(()))
+    type Error = io::Error;
+
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Self::Data>, Self::Error>>> {
+        let ring = &mut self.get_mut().ring;
+        let next_data = ready!(Pin::new(ring).poll_next(cx));
+        if let Some(next_data) = next_data {
+            let next_data = next_data?;
+            Poll::Ready(Some(Ok(Frame::data(next_data))))
+        } else {
+            Poll::Ready(None)
+        }
     }
 }
 

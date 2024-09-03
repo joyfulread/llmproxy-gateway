@@ -1,97 +1,92 @@
-use std::pin::Pin;
+use std::{marker::PhantomData, pin::Pin};
 
 use crate::error::{map_deserialization_error, OpenAIError, WrappedError};
 use async_openai::config::Config;
 use eventsource_stream::{Event, Eventsource};
 use futures::{Stream, StreamExt as _};
-use http_body_util::{BodyExt as _, Full};
+use http_body_util::BodyExt as _;
 use hyper::{
-    body::{Bytes, Incoming},
+    body::{Body, Bytes, Incoming},
     header::{self, HeaderValue},
     HeaderMap, Method, Request, Response, StatusCode, Version,
 };
 use mime::APPLICATION_JSON;
 use quic_proxy::HttpClient;
-use serde::{de::DeserializeOwned, Serialize};
+use serde::de::DeserializeOwned;
 use url::Url;
 
 /// Client is a container for config, backoff and http_client
 /// used to make API calls.
-pub struct Client<H: HttpClient<Full<Bytes>>, C: Config> {
+pub struct Client<B, H: HttpClient<B>, C: Config> {
     http_client: H,
     config: C,
+    body: PhantomData<B>,
 }
 
-impl<H: HttpClient<Full<Bytes>>, C: Config> Client<H, C> {
+/// Deserialize incoming response.
+pub async fn deserialize_incoming_response<O>(
+    incoming: Result<Response<Incoming>, OpenAIError>,
+) -> Result<(O, Bytes), OpenAIError>
+where
+    O: DeserializeOwned,
+{
+    let bytes = incoming?
+        .into_body()
+        .collect()
+        .await
+        .map(|c| c.to_bytes())
+        .map_err(OpenAIError::RequestHyper)?;
+
+    let response: O = serde_json::from_slice(bytes.as_ref())
+        .map_err(|e| map_deserialization_error(e, bytes.as_ref()))?;
+    Ok((response, bytes))
+}
+
+/// Streaming SSE from incoming response.
+pub async fn stream_from_incoming_response<O>(
+    incoming: Result<Response<Incoming>, OpenAIError>,
+) -> Pin<Box<dyn Stream<Item = Result<(Option<O>, Event), OpenAIError>> + Send>>
+where
+    O: DeserializeOwned + std::marker::Send + 'static,
+{
+    stream(incoming).await
+}
+
+impl<B, H: HttpClient<B>, C: Config> Client<B, H, C>
+where
+    B: Body + Send + 'static + Unpin + Default,
+{
     pub fn new(http_client: H, config: C) -> Self {
         Self {
             http_client,
             config,
+            body: Default::default(),
         }
     }
 
-    /// Make a POST request to {path} and deserialize the response body
-    pub(crate) async fn post<I, O>(&self, path: &str, request: I) -> Result<(O, Bytes), OpenAIError>
-    where
-        I: Serialize,
-        O: DeserializeOwned,
-    {
-        let request_maker = || request_maker(Method::POST, &request, path, &self.config);
-        self.execute(request_maker).await
-    }
-
-    /// Make HTTP POST request to receive SSE
-    pub(crate) async fn post_stream<I, O>(
+    pub async fn post_request(
         &self,
         path: &str,
-        request: I,
-    ) -> Pin<Box<dyn Stream<Item = Result<(Option<O>, Event), OpenAIError>> + Send>>
+        request: B,
+    ) -> Result<Response<Incoming>, OpenAIError>
     where
-        I: Serialize,
-        O: DeserializeOwned + std::marker::Send + 'static,
+        B: Body,
     {
-        let request_maker = || request_maker(Method::POST, &request, path, &self.config);
-        let incoming = self.execute_raw(request_maker).await;
-        stream(incoming).await
+        self.send_request(Method::POST, path, request).await
     }
 
-    async fn execute<O, M>(&self, request_maker: M) -> Result<(O, Bytes), OpenAIError>
+    pub async fn send_request(
+        &self,
+        method: Method,
+        path: &str,
+        request: B,
+    ) -> Result<Response<Incoming>, OpenAIError>
     where
-        O: DeserializeOwned,
-        M: Fn() -> Result<Request<Full<Bytes>>, OpenAIError>,
-    {
-        let bytes = self
-            .execute_raw(request_maker)
-            .await?
-            .into_body()
-            .collect()
-            .await
-            .map(|c| c.to_bytes())
-            .map_err(OpenAIError::RequestHyper)?;
-
-        let response: O = serde_json::from_slice(bytes.as_ref())
-            .map_err(|e| map_deserialization_error(e, bytes.as_ref()))?;
-
-        Ok((response, bytes))
-    }
-
-    /// Execute a HTTP request and retry on rate limit
-    ///
-    /// request_maker serves one purpose: to be able to create request again
-    /// to retry API call after getting rate limited. request_maker is async because
-    /// reqwest::multipart::Form is created by async calls to read files for uploads.
-    async fn execute_raw<M>(&self, request_maker: M) -> Result<Response<Incoming>, OpenAIError>
-    where
-        M: Fn() -> Result<Request<Full<Bytes>>, OpenAIError>,
+        B: Body,
     {
         let client = &self.http_client;
-
-        let request = request_maker()?;
-        let response = client
-            .request(request)
-            .await
-            .map_err(OpenAIError::Request)?;
-
+        let req = request_maker(method, request, path, &self.config)?;
+        let response = client.request(req).await.map_err(OpenAIError::Request)?;
         let status = response.status();
 
         // Deserialize response body from either error object or actual response object
@@ -182,14 +177,13 @@ where
     Box::pin(tokio_stream::wrappers::UnboundedReceiverStream::new(rx))
 }
 
-fn request_maker<C: Config, I: Serialize>(
+fn request_maker<C: Config, B: Body>(
     method: Method,
-    request: &I,
+    body: B,
     path: &str,
     config: &C,
-) -> Result<Request<Full<Bytes>>, OpenAIError> {
-    let body = serde_json::to_vec(&request).map_err(OpenAIError::JSONSerialize)?;
-    let mut req = Request::new(Full::new(Bytes::from(body)));
+) -> Result<Request<B>, OpenAIError> {
+    let mut req = Request::new(body);
     *req.method_mut() = method;
     *req.version_mut() = Version::HTTP_2;
     let mut url: Url = config

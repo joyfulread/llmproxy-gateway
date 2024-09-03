@@ -1,15 +1,15 @@
-use crate::OpenaiClient;
 use axum::response::{sse::Event, IntoResponse, Response, Sse};
-use hyper::{body::Bytes, StatusCode};
+use hyper::{
+    body::{Bytes, Incoming},
+    StatusCode,
+};
 use openai::{
-    chat::{
-        ChatCompletionResponseStream, CreateChatCompletionRequest, CreateChatCompletionResponse,
-    },
+    chat::{ChatCompletionResponseStream, CreateChatCompletionResponse},
     error::OpenAIError,
     types::*,
 };
 use tokio::sync::{mpsc::unbounded_channel, oneshot};
-use tokio_stream::{wrappers::UnboundedReceiverStream, StreamExt};
+use tokio_stream::{wrappers::UnboundedReceiverStream, StreamExt as _};
 
 pub struct ChatCompletionResult {
     /// Err(bool) is sent if api result is error, otherwise Ok(Usage).
@@ -27,25 +27,19 @@ pub enum ChatCompletionResponse {
     NonStream((CreateChatCompletionResponse, Bytes)),
 }
 
-pub async fn chat_complete(
-    client: &OpenaiClient,
-    mut request: CreateChatCompletionRequest,
+pub async fn get_chat_complete_response(
+    incoming: Result<Response<Incoming>, OpenAIError>,
+    stream: bool,
 ) -> (
     ChatCompletionResult,
     oneshot::Receiver<Result<CompletionUsage, ()>>,
 ) {
-    let result = if request.stream.is_some_and(|stream| stream) {
-        // always add `include_usage`
-        request.stream_options = Some(ChatCompletionStreamOptions {
-            include_usage: true,
-        });
-        openai::chat::Chat::new(client)
-            .create_stream(request)
-            .await
-            .map(ChatCompletionResponse::Stream)
+    let result = if stream {
+        Ok(ChatCompletionResponse::Stream(
+            openai::client::stream_from_incoming_response(incoming).await,
+        ))
     } else {
-        openai::chat::Chat::new(client)
-            .create(request)
+        openai::client::deserialize_incoming_response(incoming)
             .await
             .map(ChatCompletionResponse::NonStream)
     };

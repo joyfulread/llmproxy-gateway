@@ -29,7 +29,7 @@ impl PushEventNotify for NullableValueState {
         event: ParseEvent,
         parser: &actson::JsonParser<F>,
         writer: &mut AsyncJsonStreamWriter<W>,
-        _ctx: &mut (),
+        _ctx: &mut Self::Ctx,
     ) -> Result<std::task::Poll<()>, std::io::Error> {
         // JsonParser does all the validation.
         // Se we only need to keep track of the return stack to decide when the current object finishes.
@@ -58,6 +58,24 @@ impl PushEventNotify for NullableValueState {
                 }
                 return Ok(Poll::Pending);
             }
+            ParseEvent::Json(JsonEvent::ValueString) => {
+                let buf = parser.current_str().map_err(json_parse_error)?.as_bytes();
+
+                let received = match self.writing_string.as_mut() {
+                    None => {
+                        writer.start_string_value_writer().await?;
+                        self.writing_string.insert(0)
+                    }
+                    Some(len) => len,
+                };
+
+                if buf.len() > *received {
+                    writer.write_string_value_writer(&buf[*received..]).await?;
+                    *received = buf.len();
+                }
+                writer.finish_string_value_writer().await?;
+                self.writing_string = None;
+            }
             ParseEvent::Json(JsonEvent::StartObject) => {
                 self.stack += 1;
                 writer.begin_object().await?;
@@ -77,24 +95,6 @@ impl PushEventNotify for NullableValueState {
             ParseEvent::Json(JsonEvent::FieldName) => {
                 let field_name = parser.current_str().map_err(json_parse_error)?;
                 writer.name(field_name).await?;
-            }
-            ParseEvent::Json(JsonEvent::ValueString) => {
-                let buf = parser.current_str().map_err(json_parse_error)?.as_bytes();
-
-                let received = match self.writing_string.as_mut() {
-                    None => {
-                        writer.start_string_value_writer().await?;
-                        self.writing_string.insert(0)
-                    }
-                    Some(len) => len,
-                };
-
-                if buf.len() > *received {
-                    writer.write_string_value_writer(&buf[*received..]).await?;
-                    *received = buf.len();
-                }
-                writer.finish_string_value_writer().await?;
-                self.writing_string = None;
             }
             ParseEvent::Json(JsonEvent::ValueInt) => {
                 let value: i64 = parser.current_int().map_err(json_parse_error)?;
