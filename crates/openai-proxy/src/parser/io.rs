@@ -19,7 +19,7 @@ pub struct RingBody {
 
 pub type RequestWriter = Compat<AsyncHeapProd<u8>>;
 
-pub fn new_body(capacity: usize) -> (Compat<AsyncHeapProd<u8>>, RingBody) {
+pub fn new_body(capacity: usize) -> (RequestWriter, RingBody) {
     let (prod, cons) = AsyncHeapRb::new(capacity).split();
     (
         prod.compat_write(),
@@ -32,7 +32,7 @@ pub fn new_body(capacity: usize) -> (Compat<AsyncHeapProd<u8>>, RingBody) {
 impl Default for RingBody {
     fn default() -> Self {
         let (prod, cons) = new_body(1);
-        prod.into_inner().close();
+        let _ = prod.into_inner().close();
         cons
     }
 }

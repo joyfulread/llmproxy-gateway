@@ -1,3 +1,4 @@
+mod error_responses;
 mod handler;
 mod image;
 mod openai_chat;

@@ -40,6 +40,7 @@ impl PushEventNotify for NullableValueState {
                     return Ok(Poll::Pending);
                 }
 
+                // optimization for writing large string value.
                 let Some(buf) = parser.current_str_buffer() else {
                     return Ok(Poll::Pending);
                 };
