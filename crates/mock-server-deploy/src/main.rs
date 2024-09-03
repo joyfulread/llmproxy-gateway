@@ -97,6 +97,7 @@ async fn check_api_key(TypedHeader(token): TypedHeader<Authorization<Bearer>>) -
 pub struct CreditCheck {
     pub model_id: String,
     pub input_token_estimate: usize,
+    pub data_usage: usize,
 }
 /// POST
 async fn check_and_freeze_quota(

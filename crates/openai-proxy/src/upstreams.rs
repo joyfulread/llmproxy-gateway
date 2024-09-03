@@ -58,16 +58,19 @@ impl AppState {
         model_id: &str,
         bearer: &str,
         input_token_estimate: i32,
+        data_usage: usize,
     ) -> CheckQuota {
         #[derive(Serialize)]
         struct CreditCheck<'a> {
             model_id: &'a str,
             input_token_estimate: i32,
+            data_usage: usize,
         }
 
         let Ok(json_value) = serde_json::to_string(&CreditCheck {
             model_id,
             input_token_estimate,
+            data_usage,
         }) else {
             return CheckQuota::InternalError;
         };

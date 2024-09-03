@@ -7,6 +7,12 @@ const MAGIC_SIZE: u32 = 768;
 const LOW_RES_SQUARE: u32 = 512;
 const TILE_SIZE: u32 = 512;
 
+/// These are models that support.
+pub const MODEL_TO_IMAGE_PRICING_PARAM: &[(&str, PricingParams)] = &[
+    ("gpt-4o-mini", GPT_4O_MINI_PRICING_PARAMS),
+    ("gpt-4o", GPT_4O_PRICING_PARAMS),
+];
+
 pub struct PricingParams {
     base_tokens: u32,
     tile_tokens: u32,

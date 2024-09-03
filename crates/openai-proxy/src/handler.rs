@@ -217,8 +217,9 @@ pub async fn handle_chat_completion(
         }
     };
 
+    let data_usage = context.parsed_bytes;
     let chat_id = match app
-        .check_and_freeze_quota(&model, bearer, prompt_token_estimate)
+        .check_and_freeze_quota(&model, bearer, prompt_token_estimate, data_usage)
         .await
     {
         CheckQuota::Ok(chat_id) => chat_id,

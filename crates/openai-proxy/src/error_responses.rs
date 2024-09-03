@@ -1,3 +1,4 @@
+//! Error responses
 use std::sync::LazyLock;
 
 use openai::error::ApiError;

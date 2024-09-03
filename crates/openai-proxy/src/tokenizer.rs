@@ -3,7 +3,7 @@ use std::{io, sync::LazyLock};
 use tiktoken_rs::{cl100k_base, o200k_base, tokenizer::Tokenizer, CoreBPE};
 
 use crate::{
-    image::{ImagePricingInfo, PricingParams, GPT_4O_MINI_PRICING_PARAMS, GPT_4O_PRICING_PARAMS},
+    image::{ImagePricingInfo, PricingParams, MODEL_TO_IMAGE_PRICING_PARAM},
     parser::{fields::proto::*, io::json_parse_error},
 };
 
@@ -13,12 +13,6 @@ static TOKENIZERS: LazyLock<[(Tokenizer, CoreBPE); 2]> = LazyLock::new(|| {
         (Tokenizer::Cl100kBase, cl100k_base().unwrap()),
     ]
 });
-
-// These are models that support
-const MODEL_TO_IMAGE_PRICING_PARAM: &[(&str, PricingParams)] = &[
-    ("gpt-4o-mini", GPT_4O_MINI_PRICING_PARAMS),
-    ("gpt-4o", GPT_4O_PRICING_PARAMS),
-];
 
 pub fn get_token_counter(model: &str) -> Result<TokenCounter, &'static str> {
     let Some(tokenizer) = tiktoken_rs::tokenizer::get_tokenizer(model) else {
