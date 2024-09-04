@@ -233,6 +233,8 @@ async fn handle_conn_h2c<I: hyper::rt::Read + hyper::rt::Write + Unpin + Send + 
         .keep_alive_timeout(config.h2_keep_alive_timeout)
         .keep_alive_interval(config.h2_keep_alive_interval)
         .max_concurrent_streams(config.max_h2_streams)
+        .max_frame_size(64 * 1024) // 64KB, TODO: make this configurable.
+        .max_send_buf_size(64 * 1024) // 64KB, TODO: make this configurable.
         .timer(TokioTimer::new())
         .serve_connection(stream, hyper_service)
         .await

@@ -135,7 +135,7 @@ pub struct DeductQuota {
 }
 /// POST
 async fn deduct_and_unfreeze_quota(Json(deduct_quota): Json<DeductQuota>) -> Response {
-    println!("received deduct quota: {deduct_quota:?}");
+    log::info!("received deduct quota: {deduct_quota:?}");
     // Possible responses
     // 1. StatusCode::OK.into_response()
     // 2. StatusCode::INTERNAL_SERVER_ERROR.into_response() if other internal error

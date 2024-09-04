@@ -136,7 +136,6 @@ pub fn token_count_info(
                             ChatCompletionRequestUserMessageContentPart::Text(text) => {
                                 token_count_info.push(TokenCountInfo::Text(text.text.to_string()));
                             }
-                            // https://platform.openai.com/docs/guides/vision, 85 token for low, 170 for high.
                             ChatCompletionRequestUserMessageContentPart::ImageUrl(url) => {
                                 // TODO: support non data url.
                                 let data_url = DataUrl::process(&url.image_url.url)
@@ -146,7 +145,7 @@ pub fn token_count_info(
                                         data_url,
                                         &url.image_url.detail,
                                     )
-                                    .expect("TODO: deal with this"),
+                                    .map_err(json_parse_error)?,
                                 ));
                             }
                         };
