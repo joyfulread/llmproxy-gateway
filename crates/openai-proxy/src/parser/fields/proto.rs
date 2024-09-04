@@ -167,9 +167,7 @@ pub struct ChatCompletionRequestToolMessage<'a> {
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 pub enum ChatCompletionRequestToolMessageContent<'a> {
-    /// The text contents of the tool message.
     Text(&'a str),
-    /// An array of content parts with a defined type. For tool messages, only type `text` is supported.
     Array(Vec<ChatCompletionRequestToolMessageContentPart<'a>>),
 }
 
@@ -189,8 +187,6 @@ ChatCompletionRequestFunctionMessage
 /// [`openai::types::ChatCompletionRequestFunctionMessage`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestFunctionMessage<'a> {
-    /// The return value from the function call, to return to the model.
     pub content: Option<&'a str>,
-    /// The name of the function to call.
     pub name: &'a str,
 }

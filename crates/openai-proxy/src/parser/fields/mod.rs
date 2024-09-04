@@ -67,9 +67,7 @@ pub mod test_utils {
             }
         }
         writer.finish_document().await?;
-        if !matches!(last_push_return, Poll::Ready(())) {
-            println!("{}", String::from_utf8_lossy(json));
-        }
+        assert_eq!(last_push_return, Poll::Ready(()));
         Ok(output)
     }
 }

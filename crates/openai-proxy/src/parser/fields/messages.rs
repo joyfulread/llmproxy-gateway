@@ -68,6 +68,7 @@ impl PushEventNotify for MessagesState {
                         if self.count == 0 {
                             Err(json_parse_error("must contain at least one message"))
                         } else {
+                            writer.end_array().await?;
                             ctx.messages_count = self.count;
                             self.state = MessagesStateInner::Finished;
                             Ok(Poll::Ready(()))
@@ -110,7 +111,8 @@ impl PushEventNotify for MessagesState {
                     .await?;
                 debug_assert_eq!(push_local, push_remote);
                 if let (Poll::Ready(()), Poll::Ready(())) = (push_remote, push_local) {
-                    let mut buffer = local.take().unwrap().into_inner();
+                    let local_writer = local.take().unwrap();
+                    let mut buffer = local_writer.finish_document().await?;
                     let message: ChatCompletionRequestMessage<'_> =
                         serde_json::from_slice(&buffer).map_err(json_parse_error)?;
                     token_count_info(&mut ctx.token_count_info, message)?;
@@ -124,5 +126,163 @@ impl PushEventNotify for MessagesState {
             }
             MessagesStateInner::Finished => Ok(Poll::Ready(())),
         }
+    }
+}
+
+#[cfg(test)]
+#[allow(deprecated)]
+mod test_messages {
+    use openai::types::*;
+
+    use crate::parser::fields::{messages::MessagesState, test_utils::test_json_parse};
+
+    #[tokio::test]
+    async fn test_zero_message_error() {
+        let messages: Result<Vec<ChatCompletionRequestMessage>, _> =
+            test_json_parse(b"[]", MessagesState::new()).await;
+        messages
+            .unwrap_err()
+            .to_string()
+            .contains("must contain at least one message");
+    }
+
+    async fn test_with_data(data: Vec<ChatCompletionRequestMessage>) {
+        let json = serde_json::to_vec(&data).unwrap();
+        let messages: Result<Vec<ChatCompletionRequestMessage>, _> =
+            test_json_parse(&json, MessagesState::new()).await;
+        assert_eq!(messages.unwrap(), data);
+    }
+
+    #[tokio::test]
+    async fn test_simple_one_message() {
+        let test_struct = vec![ChatCompletionRequestMessage::User(
+            ChatCompletionRequestUserMessage {
+                content: ChatCompletionRequestUserMessageContent::Array(vec![
+                    ChatCompletionRequestUserMessageContentPart::Text(
+                        ChatCompletionRequestMessageContentPartText {
+                            text: "hellohellohellohellohellohellohellohellohello".into(),
+                        },
+                    ),
+                    ChatCompletionRequestUserMessageContentPart::ImageUrl(
+                        ChatCompletionRequestMessageContentPartImage {
+                            image_url: ImageUrl {
+                                url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAIAA\
+AC0Ujn1AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAA\
+DsMAAA7DAcdvqGQAAAEDSURBVEhLtZJBEoMwDAP7lr6nn+0LqUGChsVOwoG\
+dvTSSNRz6Wh7jxvT7+wn9Y4LZae0e+rXLeBqjh45rBtOYgy4V9KYxlOpqRj\
+mNiY4+uJBP41gOI5BM40w620AknTVwGgfSWQMK0tnOaRpV6ewCatLZxn8aJ\
+emsAGXp7JhGLBX1wYlUtE4jkIpnwKGM9xeepG7mwblMpl2/CUbCJ7+6CnQz\
+Aw5lvD/8DxGIpbMClKWzdjpASTq7gJp0tnGaDlCVzhpQkM52OB3gQDrbQCS\
+dNSTTAc7kMAL5dIDjjj64UE4HmEh1NaM3HWAIulQwmA4wd+i4ZjwdYDR00G\
+qWsyPrizLD76QCPOHqP2cAAAAAElFTkSuQmCC"
+                                    .into(),
+                                detail: Some(ImageDetail::High),
+                            },
+                        },
+                    ),
+                ]),
+                name: None,
+            },
+        )];
+        test_with_data(test_struct).await
+    }
+
+    #[tokio::test]
+    async fn test_system_message() {
+        let test_struct = vec![ChatCompletionRequestMessage::System(
+            ChatCompletionRequestSystemMessage {
+                content: ChatCompletionRequestSystemMessageContent::Text(
+                    "System message content".into(),
+                ),
+                name: Some("system".into()),
+            },
+        )];
+        test_with_data(test_struct).await
+    }
+
+    #[tokio::test]
+    async fn test_assistant_message_with_text() {
+        let test_struct = vec![ChatCompletionRequestMessage::Assistant(
+            ChatCompletionRequestAssistantMessage {
+                content: Some(ChatCompletionRequestAssistantMessageContent::Array(vec![
+                    ChatCompletionRequestAssistantMessageContentPart::Text(
+                        ChatCompletionRequestMessageContentPartText {
+                            text: "Assistant message content".into(),
+                        },
+                    ),
+                ])),
+                refusal: None,
+                name: Some("assistant".into()),
+                tool_calls: None,
+                function_call: None,
+            },
+        )];
+        test_with_data(test_struct).await
+    }
+
+    #[tokio::test]
+    async fn test_tool_message() {
+        let test_struct = vec![ChatCompletionRequestMessage::Tool(
+            ChatCompletionRequestToolMessage {
+                content: ChatCompletionRequestToolMessageContent::Array(vec![
+                    ChatCompletionRequestToolMessageContentPart::Text(
+                        ChatCompletionRequestMessageContentPartText {
+                            text: "Tool message content".into(),
+                        },
+                    ),
+                ]),
+                tool_call_id: "tool_123".into(),
+            },
+        )];
+        test_with_data(test_struct).await
+    }
+
+    #[tokio::test]
+    async fn test_function_message() {
+        let test_struct = vec![ChatCompletionRequestMessage::Function(
+            ChatCompletionRequestFunctionMessage {
+                content: Some("Function return value".into()),
+                name: "example_function".into(),
+            },
+        )];
+        test_with_data(test_struct).await
+    }
+
+    #[tokio::test]
+    async fn test_multiple_messages() {
+        let test_struct = vec![
+            ChatCompletionRequestMessage::User(ChatCompletionRequestUserMessage {
+                content: ChatCompletionRequestUserMessageContent::Array(vec![
+                    ChatCompletionRequestUserMessageContentPart::Text(
+                        ChatCompletionRequestMessageContentPartText {
+                            text: "User message".into(),
+                        },
+                    ),
+                ]),
+                name: Some("user1".into()),
+            }),
+            ChatCompletionRequestMessage::System(ChatCompletionRequestSystemMessage {
+                content: ChatCompletionRequestSystemMessageContent::Text("System message".into()),
+                name: None,
+            }),
+            ChatCompletionRequestMessage::Assistant(ChatCompletionRequestAssistantMessage {
+                content: Some(ChatCompletionRequestAssistantMessageContent::Array(vec![
+                    ChatCompletionRequestAssistantMessageContentPart::Text(
+                        ChatCompletionRequestMessageContentPartText {
+                            text: "Assistant reply".into(),
+                        },
+                    ),
+                ])),
+                refusal: None,
+                name: None,
+                tool_calls: None,
+                function_call: None,
+            }),
+            ChatCompletionRequestMessage::Tool(ChatCompletionRequestToolMessage {
+                content: ChatCompletionRequestToolMessageContent::Text("Tool message".into()),
+                tool_call_id: "tool_124".into(),
+            }),
+        ];
+        test_with_data(test_struct).await
     }
 }
