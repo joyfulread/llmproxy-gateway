@@ -121,7 +121,7 @@ fn bridge_request(
     JoinHandle<Result<Response<Incoming>, OpenAIError>>,
 ) {
     const RING_BUF_SIZE: usize = 8 * 1024;
-    const DEFAULT_CHANNEL_SIZE: usize = 4;
+    const DEFAULT_CHANNEL_SIZE: usize = 32;
     let (outbound_writer, request_body) = new_body(RING_BUF_SIZE);
     let (tx, rx) = channel(DEFAULT_CHANNEL_SIZE);
 

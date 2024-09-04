@@ -12,6 +12,6 @@ WORKDIR /root
 COPY ${BINARY_DIR}/openai-proxy /bin/
 RUN chmod +x /bin/openai-proxy
 
-ENV RUST_LOG=info
+ENV RUST_LOG=debug
 
 ENTRYPOINT [ "/bin/openai-proxy", "-c", "/openai-proxy.conf" ]
