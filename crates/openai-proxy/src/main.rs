@@ -31,7 +31,7 @@ use tower_http::limit::RequestBodyLimitLayer;
 
 pub type OpenaiClient = openai::client::Client<RingBody, ProxyClient<RingBody>, OpenAIConfig>;
 pub const REQUEST_BODY_LIMIT: usize = 20 * 1024 * 1024; // 20MB
-pub const REQUEST_MAX_FRAME_SIZE: u32 = 16 * 1024; // 16KB
+pub const REQUEST_MAX_FRAME_SIZE: u32 = 64 * 1024; // 64KB
 pub const REQUEST_MAX_SEND_BUF_SIZE: usize = 128 * 1024; // 128KB
 pub const IMAGE_URL_TIMEOUT: Duration = Duration::from_secs(5);
 pub const IMAGE_MAX_FRAME_SIZE: Option<u32> = Some(16 * 1024);

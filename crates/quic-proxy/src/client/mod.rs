@@ -87,6 +87,7 @@ impl Default for H2Config {
 pub fn tls_client_config() -> Arc<rustls::ClientConfig> {
     let mut config = rustls_platform_verifier::tls_config();
     config.alpn_protocols = vec![ALPN_H2.into(), ALPN_H1.into()];
+    config.enable_early_data = true;
     Arc::new(config)
 }
 
@@ -118,6 +119,10 @@ where
         .http2_keep_alive_while_idle(true)
         .http2_keep_alive_interval(DEFAULT_H2_KEEP_ALIVE_INTERVAL)
         .http2_keep_alive_timeout(DEFAULT_H2_KEEP_ALIVE_TIMEOUT)
+        .http2_adaptive_window(true)
+        .http2_initial_connection_window_size(DEFAULT_H2_INIT_CONNECTION_WINDOW)
+        .http2_initial_stream_window_size(DEFAULT_H2_INIT_STREAM_WINDOW)
+        .http2_max_frame_size(DEFAULT_H2_MAX_FRAME_SIZE)
         .pool_timer(TokioTimer::new())
         .build(ProxyConnector {
             tcp_connect_timeout: config.connection_config.tcp_connect_timeout,
