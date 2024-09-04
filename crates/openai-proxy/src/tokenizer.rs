@@ -70,7 +70,7 @@ pub enum TokenCountInfo {
 impl TokenCounter {
     pub async fn count_token(
         &self,
-        token_count_info: Vec<TokenCountInfo>,
+        token_count_info: &[TokenCountInfo],
     ) -> Result<i32, &'static str> {
         // CPU intensive.
         tokio::task::block_in_place(|| {
@@ -78,7 +78,7 @@ impl TokenCounter {
             for info in token_count_info {
                 match info {
                     TokenCountInfo::Text(text) => {
-                        token_count += self.core.encode_with_special_tokens(&text).len() as i32
+                        token_count += self.core.encode_with_special_tokens(text).len() as i32
                     }
                     TokenCountInfo::Role(role) => {
                         token_count += self.core.encode_with_special_tokens(role).len() as i32

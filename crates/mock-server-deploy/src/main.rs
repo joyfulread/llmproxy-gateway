@@ -128,6 +128,7 @@ pub struct CompletionUsage {
 #[derive(Deserialize, Debug)]
 pub struct DeductQuota {
     pub model_id: String,
+    pub data_usage: usize,
     pub freeze_id: u64,
     // if None, then we don't have usage info, force deduct frozen credit!
     pub usage: Option<CompletionUsage>,

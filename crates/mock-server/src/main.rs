@@ -97,16 +97,6 @@ fn main() -> std::io::Result<()> {
         .route("/refresh", post(refresh))
         .route("/query_test", get(query_jwt_test))
         .nest(
-            "/user",
-            Router::new()
-                .route("/check_api_key", get(check_api_key))
-                .route("/check_and_freeze_quota", post(check_and_freeze_quota))
-                .route(
-                    "/deduct_and_unfreeze_quota",
-                    post(deduct_and_unfreeze_quota),
-                ),
-        )
-        .nest(
             "/wildcard",
             Router::new()
                 .route("/prioritized", get(wildcard_prioritized))
@@ -224,53 +214,6 @@ static AUTH_SIGNIN: LazyLock<url::Url> =
 static AUTH_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
     LazyLock::new(|| auth::load_encoding_key("./keys/eddsa_mock-auth_private.pem").unwrap());
 const SIGNIN_CHALLENGE_VALID_FOR: u64 = 10;
-
-/// GET 200 or 401
-async fn check_api_key() -> Response {
-    // !!check bearer token
-    StatusCode::OK.into_response()
-}
-
-#[derive(Deserialize, Debug)]
-pub struct CreditCheck {
-    pub model_id: String,
-    pub input_token_estimate: usize,
-    pub data_usage: usize,
-}
-/// POST
-async fn check_and_freeze_quota(Json(credit_check): Json<CreditCheck>) -> Response {
-    // !!check bearer token first
-    println!("received credit check: {credit_check:?}");
-    // Possible responses
-    // 1. StatusCode::OK.into_response()
-    // 2. StatusCode::UNAUTHORIZED.into_response();
-    // 3. (StatusCode::TOO_MANY_REQUESTS, "insufficient_quota").into_response();
-    // 4. (StatusCode::TOO_MANY_REQUESTS, "rate_limit_exceeded").into_response();
-    // 5. StatusCode::INTERNAL_SERVER_ERROR.into_response() if other internal error
-    (StatusCode::OK, 0u64.to_be_bytes()).into_response()
-}
-
-#[derive(Deserialize, Debug)]
-pub struct CompletionUsage {
-    pub prompt_tokens: u32,
-    pub completion_tokens: u32,
-    pub total_tokens: u32,
-}
-#[derive(Deserialize, Debug)]
-pub struct DeductQuota {
-    pub model_id: String,
-    pub chat_id: u64,
-    // if None, then we don't have usage info, force deduct frozen credit!
-    pub usage: Option<CompletionUsage>,
-}
-/// POST
-async fn deduct_and_unfreeze_quota(Json(deduct_quota): Json<DeductQuota>) -> Response {
-    println!("received deduct quota: {deduct_quota:?}");
-    // Possible responses
-    // 1. StatusCode::OK.into_response()
-    // 2. StatusCode::INTERNAL_SERVER_ERROR.into_response() if other internal error
-    StatusCode::OK.into_response()
-}
 
 fn redirect_to_auth(user_id: u64, state: Arc<AppState>, url: &url::Url) -> Response {
     // generate sign in challenge token valid

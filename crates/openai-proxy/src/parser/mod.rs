@@ -10,7 +10,6 @@ pub mod chat_completion;
 pub mod fields;
 pub mod io;
 pub mod macros;
-mod test;
 
 #[derive(Clone, Copy, Debug)]
 pub enum ParseEvent {
@@ -113,7 +112,6 @@ mod test_chat_completion {
 
     async fn test_with_data(data: &CreateChatCompletionRequest) -> CreateChatCompletionRequest {
         let json = serde_json::to_vec(&data).unwrap();
-        // this test function adds an extra trailing `}`
         let mut output = Vec::new();
         let (context, should_send) = parse_chat_completion(json.as_slice(), &mut output)
             .await
