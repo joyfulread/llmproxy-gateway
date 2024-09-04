@@ -49,6 +49,7 @@ pub async fn handle_chat_completion(
     if !app.check_api_key(bearer).await {
         return StatusCode::UNAUTHORIZED.into_response();
     }
+    log::debug!("received new chat completion request");
 
     // Bridging:
     // body -- (inbound reader) -> parser -- (outbound_writer) -> openai_response
@@ -117,7 +118,7 @@ fn bridge_request(
     RequestWriter,
     JoinHandle<Result<Response<Incoming>, OpenAIError>>,
 ) {
-    const RING_BUF_SIZE: usize = 16 * 1024;
+    const RING_BUF_SIZE: usize = 8 * 1024;
     const DEFAULT_CHANNEL_SIZE: usize = 4;
     let (outbound_writer, request_body) = new_body(RING_BUF_SIZE);
     let (tx, rx) = channel(DEFAULT_CHANNEL_SIZE);
