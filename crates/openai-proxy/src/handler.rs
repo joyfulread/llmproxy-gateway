@@ -1,7 +1,5 @@
 use std::{error::Error, io};
 
-use actson::{tokio::AsyncBufReaderJsonFeeder, JsonEvent, JsonParser};
-use async_ringbuf::AsyncHeapProd;
 use axum::{
     body::Body,
     extract::State,
@@ -11,25 +9,19 @@ use axum_extra::{
     headers::{authorization::Bearer, Authorization},
     TypedHeader,
 };
-use bytes::Bytes;
 use futures::TryStreamExt as _;
 use hyper::StatusCode;
-use json_stream_writer::AsyncJsonStreamWriter;
 use openai::chat::Chat;
-use tokio::{
-    io::BufReader,
-    sync::mpsc::{channel, Receiver},
-};
+use tokio::sync::mpsc::channel;
 use tokio_stream::StreamExt;
-use tokio_util::compat::{Compat, FuturesAsyncReadCompatExt};
+use tokio_util::compat::FuturesAsyncReadCompatExt;
 
 use crate::{
     error_responses::*,
     openai_chat::get_chat_complete_response,
     parser::{
-        chat_completion::{ChatCompletionContext, ChatCompletionState},
-        io::{json_parse_error, new_body, RequestWriter},
-        ParseEvent, PushEventNotify as _,
+        io::new_body,
+        parse_chat_completion,
     },
     tokenizer::get_token_counter,
     AppState,
@@ -45,89 +37,6 @@ pub enum CheckQuota {
     InternalError,
 }
 
-pub struct ShouldSend {
-    output_writer: AsyncJsonStreamWriter<Compat<AsyncHeapProd<u8>>>,
-}
-
-impl ShouldSend {
-    /// Calling confirm finishes request.
-    /// Otherwise, cancel request. TODO: test this.
-    pub async fn confirm(mut self, stream: bool) -> io::Result<()> {
-        if stream {
-            // write stream options to obtain usage.
-            self.output_writer.name("stream_options").await?;
-            self.output_writer.begin_object().await?;
-            self.output_writer.name("include_usage").await?;
-            self.output_writer.bool_value(true).await?;
-            self.output_writer.end_object().await?;
-        }
-        self.output_writer.end_object().await?;
-        self.output_writer.finish_document().await?;
-        Ok(())
-    }
-}
-
-// TODO: before end_object() and `finish document`
-// 1. check required fields.
-// 2. compute total credit and data usage.
-// 3. credit check.
-// 4. add stream options.
-// 5. end_object and finish_document
-pub async fn parse_chat_completion(
-    body: Receiver<io::Result<Bytes>>,
-    request_writer: RequestWriter,
-) -> Result<(ChatCompletionContext, ShouldSend), io::Error> {
-    let mut json_parser = JsonParser::new(AsyncBufReaderJsonFeeder::new(BufReader::new(
-        tokio_stream::wrappers::ReceiverStream::new(body)
-            .into_async_read()
-            .compat(),
-    )));
-    let mut parser_state = ChatCompletionState::Init;
-    let mut parser_context = ChatCompletionContext {
-        model: None,
-        stream: None,
-        messages_count: 0,
-        parsed_bytes: 0,
-        token_count_info: Vec::new(),
-    };
-    let mut output_writer = AsyncJsonStreamWriter::new(request_writer);
-
-    // parser loop
-
-    while let Some(event) = json_parser.next_event().map_err(json_parse_error)? {
-        let _ = match event {
-            JsonEvent::NeedMoreInput => {
-                json_parser
-                    .feeder
-                    .fill_buf()
-                    .await
-                    .map_err(json_parse_error)?;
-                parser_state
-                    .push_event(
-                        ParseEvent::FillInput,
-                        &json_parser,
-                        &mut output_writer,
-                        &mut parser_context,
-                    )
-                    .await?
-            }
-            event => {
-                parser_state
-                    .push_event(
-                        ParseEvent::Json(event),
-                        &json_parser,
-                        &mut output_writer,
-                        &mut parser_context,
-                    )
-                    .await?
-            }
-        };
-    }
-    parser_context.parsed_bytes = json_parser.parsed_bytes();
-    Ok((parser_context, ShouldSend { output_writer }))
-}
-
-// #[debug_handler]
 pub async fn handle_chat_completion(
     State(app): State<AppState>,
     TypedHeader(auth): TypedHeader<Authorization<Bearer>>,
@@ -158,9 +67,12 @@ pub async fn handle_chat_completion(
             }
         }
     });
+    let body_reader = tokio_stream::wrappers::ReceiverStream::new(rx)
+        .into_async_read()
+        .compat();
 
     // meanwhile start to decode incoming response and write request.
-    let (context, should_send) = match parse_chat_completion(rx, request_writer).await {
+    let (context, should_send) = match parse_chat_completion(body_reader, request_writer).await {
         Ok(result) => result,
         Err(e) => match e.kind() {
             io::ErrorKind::InvalidInput => {
@@ -181,7 +93,7 @@ pub async fn handle_chat_completion(
             }
         },
     };
-    let stream = context.stream.is_some_and(|o| o);
+    let stream = matches!(context.stream, Some(true));
 
     // validate parsed context and check balance
     let Some(model) = context.model else {

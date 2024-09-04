@@ -54,11 +54,6 @@ impl<W: AsyncWrite + Unpin> AsyncJsonStreamWriter<W> {
         }
     }
 
-    /// Unwrap the inner writer.
-    pub fn into_inner(self) -> W {
-        self.writer
-    }
-
     pub fn expects_member_name(&self) -> bool {
         self.expects_member_name
     }
@@ -256,7 +251,7 @@ impl<W: AsyncWrite + Unpin + Send> AsyncJsonStreamWriter<W> {
             .map_err(JsonNumberError::IoError)
     }
 
-    pub async fn finish_document(mut self) -> Result<(), IoError> {
+    pub async fn finish_document(mut self) -> Result<W, IoError> {
         if self.is_string_value_writer_active {
             panic!("Incorrect writer usage: Cannot finish document when string value writer is still active");
         }
@@ -270,7 +265,8 @@ impl<W: AsyncWrite + Unpin + Send> AsyncJsonStreamWriter<W> {
         } else {
             panic!("Incorrect writer usage: Cannot finish document when top-level value is not finished");
         }
-        self.flush().await
+        self.flush().await?;
+        Ok(self.writer)
     }
 
     pub async fn start_string_value_writer(&mut self) -> Result<(), IoError> {

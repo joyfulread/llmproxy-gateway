@@ -5,7 +5,7 @@ pub mod value;
 
 #[cfg(test)]
 pub mod test_utils {
-    use std::{fmt::Debug, io, task::Poll};
+    use std::{fmt::Debug, future::Future, io, task::Poll};
 
     use crate::parser::{io::json_parse_error, ParseEvent, PushEventNotify};
     use actson::{tokio::AsyncBufReaderJsonFeeder, JsonParser};
@@ -24,13 +24,29 @@ pub mod test_utils {
         Ok(decoded)
     }
 
-    pub async fn json_parse<P>(json: &[u8], mut parser: P) -> Result<Vec<u8>, io::Error>
+    pub async fn json_parse<P>(json: &[u8], parser: P) -> Result<Vec<u8>, io::Error>
     where
         P: PushEventNotify,
         P::Ctx: Default,
     {
-        let mut output = Vec::new();
-        let mut writer = AsyncJsonStreamWriter::new(&mut output);
+        json_parse_inner(json, parser, |writer| async {
+            writer.finish_document().await
+        })
+        .await
+    }
+
+    pub async fn json_parse_inner<P, CB, Fut>(
+        json: &[u8],
+        mut parser: P,
+        post_parse: CB,
+    ) -> Result<Vec<u8>, io::Error>
+    where
+        P: PushEventNotify,
+        P::Ctx: Default,
+        CB: Fn(AsyncJsonStreamWriter<Vec<u8>>) -> Fut,
+        Fut: Future<Output = std::io::Result<Vec<u8>>>,
+    {
+        let mut writer = AsyncJsonStreamWriter::new(Vec::new());
 
         // we use a very small buf size for test
         let feeder = AsyncBufReaderJsonFeeder::new(BufReader::with_capacity(8, json));
@@ -66,8 +82,7 @@ pub mod test_utils {
                 }
             }
         }
-        writer.finish_document().await?;
         assert_eq!(last_push_return, Poll::Ready(()));
-        Ok(output)
+        post_parse(writer).await
     }
 }

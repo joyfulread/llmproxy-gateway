@@ -1,12 +1,12 @@
 use async_ringbuf::{traits::Split as _, AsyncHeapCons, AsyncHeapProd, AsyncHeapRb};
 use bytes::Bytes;
+use futures::Stream;
 use hyper::body::{Body, Frame};
 use std::{
     io,
     pin::Pin,
     task::{ready, Context, Poll},
 };
-use tokio_stream::Stream as _;
 use tokio_util::{
     compat::{Compat, FuturesAsyncReadCompatExt, FuturesAsyncWriteCompatExt},
     io::ReaderStream,

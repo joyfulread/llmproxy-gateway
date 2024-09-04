@@ -1,4 +1,4 @@
-use std::{error::Error as _, task::Poll};
+use std::{error::Error, task::Poll};
 
 use actson::{feeder::JsonFeeder, JsonEvent, JsonParser};
 use json_stream_writer::AsyncJsonStreamWriter;
@@ -29,6 +29,7 @@ pub enum ChatCompletionState {
     Finished,
 }
 
+#[derive(Default)]
 pub struct ChatCompletionContext {
     pub model: Option<String>,
     pub stream: Option<bool>, // some and true
@@ -167,6 +168,8 @@ impl PushEventNotify for ChatCompletionField {
                 inner.push_event(event, parser, writer, &mut ()).await
             }
             ChatCompletionField::Model => {
+                let event = ignore_fill_input!(event);
+                let event = ParseEvent::Json(event);
                 let model = string!(writer, parser, event);
                 if ctx.model.replace(model.to_string()).is_some() {
                     return Err(json_parse_error("duplicate model field"));
@@ -174,6 +177,8 @@ impl PushEventNotify for ChatCompletionField {
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::FrequencyPenalty => {
+                let event = ignore_fill_input!(event);
+                let event = ParseEvent::Json(event);
                 nullable!(event, {
                     writer.null_value().await?;
                 });
@@ -181,6 +186,8 @@ impl PushEventNotify for ChatCompletionField {
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::Logprobs => {
+                let event = ignore_fill_input!(event);
+                let event = ParseEvent::Json(event);
                 nullable!(event, {
                     writer.null_value().await?;
                 });
@@ -188,6 +195,8 @@ impl PushEventNotify for ChatCompletionField {
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::TopLogprobs => {
+                let event = ignore_fill_input!(event);
+                let event = ParseEvent::Json(event);
                 nullable!(event, {
                     writer.null_value().await?;
                 });
@@ -195,6 +204,8 @@ impl PushEventNotify for ChatCompletionField {
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::MaxTokens => {
+                let event = ignore_fill_input!(event);
+                let event = ParseEvent::Json(event);
                 nullable!(event, {
                     writer.null_value().await?;
                 });
@@ -202,6 +213,8 @@ impl PushEventNotify for ChatCompletionField {
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::N => {
+                let event = ignore_fill_input!(event);
+                let event = ParseEvent::Json(event);
                 nullable!(event, {
                     writer.null_value().await?;
                 });
@@ -209,6 +222,8 @@ impl PushEventNotify for ChatCompletionField {
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::PresencePenalty => {
+                let event = ignore_fill_input!(event);
+                let event = ParseEvent::Json(event);
                 nullable!(event, {
                     writer.null_value().await?;
                 });
@@ -216,6 +231,8 @@ impl PushEventNotify for ChatCompletionField {
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::Seed => {
+                let event = ignore_fill_input!(event);
+                let event = ParseEvent::Json(event);
                 nullable!(event, {
                     writer.null_value().await?;
                 });
@@ -223,6 +240,8 @@ impl PushEventNotify for ChatCompletionField {
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::ServiceTier => {
+                let event = ignore_fill_input!(event);
+                let event = ParseEvent::Json(event);
                 nullable!(event, {
                     writer.null_value().await?;
                 });
@@ -230,6 +249,8 @@ impl PushEventNotify for ChatCompletionField {
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::Stream => {
+                let event = ignore_fill_input!(event);
+                let event = ParseEvent::Json(event);
                 nullable!(event, {
                     writer.null_value().await?;
                 });
@@ -240,6 +261,8 @@ impl PushEventNotify for ChatCompletionField {
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::Temperature => {
+                let event = ignore_fill_input!(event);
+                let event = ParseEvent::Json(event);
                 nullable!(event, {
                     writer.null_value().await?;
                 });
@@ -247,6 +270,8 @@ impl PushEventNotify for ChatCompletionField {
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::TopP => {
+                let event = ignore_fill_input!(event);
+                let event = ParseEvent::Json(event);
                 nullable!(event, {
                     writer.null_value().await?;
                 });
@@ -254,6 +279,8 @@ impl PushEventNotify for ChatCompletionField {
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::ParallelToolCalls => {
+                let event = ignore_fill_input!(event);
+                let event = ParseEvent::Json(event);
                 nullable!(event, {
                     writer.null_value().await?;
                 });
@@ -261,6 +288,8 @@ impl PushEventNotify for ChatCompletionField {
                 Ok(Poll::Ready(()))
             }
             ChatCompletionField::User => {
+                let event = ignore_fill_input!(event);
+                let event = ParseEvent::Json(event);
                 nullable!(event, {
                     writer.null_value().await?;
                 });
