@@ -19,4 +19,3 @@ mime.workspace = true
 url.workspace = true
 thiserror = "1"
 async-openai = { package = "async-openai-types", version = "0.24.0" }
-backoff = { version = "0.4.0", features = ["tokio"] }

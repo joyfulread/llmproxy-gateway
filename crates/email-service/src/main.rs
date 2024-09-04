@@ -19,7 +19,8 @@ use exchange_oauth::{access_token_provider, mailer_from_access_token};
 use h2c_server::{run_server_h2c, ServerConfig};
 use hyper::StatusCode;
 use lettre::{
-    message::header::ContentType, AsyncSmtpTransport, AsyncTransport as _, Message, Tokio1Executor,
+    message::header::ContentType, transport::smtp::AsyncSmtpTransportBuilder, AsyncSmtpTransport,
+    AsyncTransport as _, Message, Tokio1Executor,
 };
 use opts::{Config, ExchangeOAuth, Opts};
 
@@ -27,6 +28,19 @@ pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let opts = Opts::parse();
     let conf_file = std::fs::read(opts.config_file).unwrap();
     serde_yml::from_slice(&conf_file).unwrap()
+});
+pub static MAILER_PROTO: LazyLock<AsyncSmtpTransportBuilder> = LazyLock::new(|| {
+    let outgoing_server_host = CONF
+        .outgoing_server
+        .host()
+        .expect("missing outgoing server host");
+    let outgoing_server_port = CONF
+        .outgoing_server
+        .port_u16()
+        .expect("missing outgoing server port");
+    TokioMailer::starttls_relay(outgoing_server_host)
+        .unwrap()
+        .port(outgoing_server_port)
 });
 pub static EXCHANGE_SECRET: LazyLock<ExchangeOAuth> = LazyLock::new(|| {
     let cred_file = std::fs::read(&CONF.credentials).unwrap();
@@ -43,16 +57,6 @@ fn main() -> io::Result<()> {
     // init runtime
     let rt = tokio::init_runtime(CONF.workers).expect("failed to start runtime");
 
-    let outgoing_server_host = CONF
-        .outgoing_server
-        .host()
-        .expect("missing outgoing server host");
-
-    let outgoing_server_port = CONF
-        .outgoing_server
-        .port_u16()
-        .expect("missing outgoing server port");
-
     rt.block_on(async {
         // access token
         log::info!("obtaining exchange access token");
@@ -62,8 +66,6 @@ fn main() -> io::Result<()> {
         let mailer = Arc::new(Mutex::new(mailer_from_access_token(
             EXCHANGE_SECRET.user.clone(),
             access_token.borrow_and_update().clone(),
-            outgoing_server_host,
-            outgoing_server_port,
         )));
 
         // update mailer client when access token gets refreshed.
@@ -78,8 +80,6 @@ fn main() -> io::Result<()> {
                     let mailer = mailer_from_access_token(
                         EXCHANGE_SECRET.user.clone(),
                         access_token.borrow_and_update().clone(),
-                        outgoing_server_host,
-                        outgoing_server_port,
                     );
                     *mailer_rx.lock().unwrap() = mailer;
                 }

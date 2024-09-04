@@ -16,6 +16,7 @@ members = [
     "crates/keystore",
     "crates/tokio-runtime",
     "crates/static-web-server",
+    "crates/json-stream-writer",
 ]
 resolver = "2"
 
@@ -24,6 +25,7 @@ auth = { path = "crates/auth" }
 email-service = { path = "crates/email-service" }
 h2c-server = { path = "crates/h2c-server" }
 h2c-client = { path = "crates/h2c-client" }
+json-stream-writer = { path = "crates/json-stream-writer" }
 keystore = { path = "crates/keystore" }
 llmproxy-gateway = { path = "crates/llmproxy-gateway" }
 net-parse = { path = "crates/net-parse" }
@@ -73,7 +75,7 @@ quinn = "0.11.3"
 rand = "0.8"
 redis = { version = "0.26.1", features = ["tokio-comp"] }
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+serde_json = { version = "1.0", features = ["unbounded_depth"] }
 serde_yml = "0.0.11"
 tower = { version = "0.4", default-features = false }
 tokio-crate = { package = "tokio", version = "1", features = ["full"] }

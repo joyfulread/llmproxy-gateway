@@ -153,7 +153,10 @@ fn spawn_health_check(
             match connect_result {
                 Ok(Ok(s)) => {
                     drop(s);
-                    log::debug!("Health check: success");
+                    log::debug!(
+                        "health check succeed, connection path stats: {:?}",
+                        conn.stats().path
+                    );
                     continue; // loop on, healthy
                 }
                 Ok(Err(err)) => {

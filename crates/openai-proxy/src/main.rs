@@ -1,7 +1,9 @@
+mod error_responses;
 mod handler;
 mod image;
 mod openai_chat;
 mod opts;
+mod parser;
 mod tokenizer;
 mod upstreams;
 
@@ -9,15 +11,15 @@ use axum::{body::Body, extract::DefaultBodyLimit, routing::post};
 use clap::Parser as _;
 use h2c_client::H2cClient;
 use handler::handle_chat_completion;
-use http_body_util::Full;
-use hyper::body::Bytes;
 use openai::OpenAIConfig;
 use opts::{Config, Opts};
+use parser::io::RingBody;
 use quic_proxy::{
     client::{proxy_client, tls_client_config, ProxyClient, ProxyClientConfig},
     quic::client::{quinn_client, quinn_client_config, ClientAuthConfig},
 };
 use std::sync::{Arc, LazyLock};
+use tower_http::limit::RequestBodyLimitLayer;
 
 pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let opts = Opts::parse();
@@ -29,7 +31,8 @@ pub static API_KEY: LazyLock<String> = LazyLock::new(|| {
     api_key.trim().to_string()
 });
 
-pub type OpenaiClient = openai::OpenaiClient<ProxyClient<Full<Bytes>>>;
+pub type OpenaiClient = openai::client::Client<RingBody, ProxyClient<RingBody>, OpenAIConfig>;
+pub const REQUEST_BODY_LIMIT: usize = 20 * 1024 * 1024; // 20MB
 
 #[derive(Clone)]
 pub struct AppState {
@@ -83,7 +86,8 @@ fn main() -> std::io::Result<()> {
 
             let app = axum::Router::new()
                 .route("/chat/completions", post(handle_chat_completion))
-                .layer(DefaultBodyLimit::max(20 * 1024 * 1024))
+                .layer(DefaultBodyLimit::disable())
+                .layer(RequestBodyLimitLayer::new(REQUEST_BODY_LIMIT))
                 .with_state(state);
 
             if let Err(e) = h2c_server::run_server_h2c(&app, &CONF.bind, Default::default()).await {

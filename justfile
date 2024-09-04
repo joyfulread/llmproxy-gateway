@@ -21,3 +21,6 @@ compose COMMAND:
 
 compose-up:
     ssh root@$SERVER_IP "docker compose -f /root/dockerfiles/compose.yaml up -d"
+
+test-proxy:
+    cargo test -p openai-proxy -- --nocapture

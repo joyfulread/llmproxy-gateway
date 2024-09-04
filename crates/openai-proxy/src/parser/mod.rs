@@ -1,0 +1,401 @@
+use std::task::Poll;
+
+use actson::{feeder::JsonFeeder, tokio::AsyncBufReaderJsonFeeder, JsonEvent, JsonParser};
+use chat_completion::{ChatCompletionContext, ChatCompletionState};
+use io::json_parse_error;
+use json_stream_writer::AsyncJsonStreamWriter;
+use tokio::io::{AsyncRead, AsyncWrite, BufReader};
+
+pub mod chat_completion;
+pub mod fields;
+pub mod io;
+pub mod macros;
+
+#[derive(Clone, Copy, Debug)]
+pub enum ParseEvent {
+    /// Sent after parser has been pushed new buffer.
+    FillInput,
+    Json(JsonEvent),
+}
+
+pub trait PushEventNotify {
+    type Ctx;
+
+    /// If ready is returned, return to json upper layer.
+    async fn push_event<W: AsyncWrite + Unpin + Send, F: JsonFeeder>(
+        &mut self,
+        event: ParseEvent,
+        parser: &JsonParser<F>,
+        writer: &mut AsyncJsonStreamWriter<W>,
+        cx: &mut Self::Ctx,
+    ) -> Result<Poll<()>, std::io::Error>;
+}
+
+pub struct ShouldSend<W> {
+    output_writer: AsyncJsonStreamWriter<W>,
+}
+
+impl<W> ShouldSend<W>
+where
+    W: AsyncWrite + Unpin + Send,
+{
+    /// Calling confirm finishes request.
+    /// Otherwise, cancel request. TODO: test this.
+    pub async fn confirm(mut self, stream: bool) -> std::io::Result<()> {
+        if stream {
+            // write stream options to obtain usage.
+            self.output_writer.name("stream_options").await?;
+            self.output_writer.begin_object().await?;
+            self.output_writer.name("include_usage").await?;
+            self.output_writer.bool_value(true).await?;
+            self.output_writer.end_object().await?;
+        }
+        self.output_writer.end_object().await?;
+        self.output_writer.finish_document().await?;
+        Ok(())
+    }
+}
+
+pub async fn parse_chat_completion<R, W>(
+    reader: R,
+    writer: W,
+) -> Result<(ChatCompletionContext, ShouldSend<W>), std::io::Error>
+where
+    R: AsyncRead + Unpin,
+    W: AsyncWrite + Unpin + Send,
+{
+    let mut json_parser = JsonParser::new(AsyncBufReaderJsonFeeder::new(BufReader::new(reader)));
+    let mut parser_state = ChatCompletionState::Init;
+    let mut parser_context = Default::default();
+    let mut output_writer = AsyncJsonStreamWriter::new(writer);
+
+    while let Some(event) = json_parser.next_event().map_err(json_parse_error)? {
+        let _ = match event {
+            JsonEvent::NeedMoreInput => {
+                json_parser
+                    .feeder
+                    .fill_buf()
+                    .await
+                    .map_err(json_parse_error)?;
+                parser_state
+                    .push_event(
+                        ParseEvent::FillInput,
+                        &json_parser,
+                        &mut output_writer,
+                        &mut parser_context,
+                    )
+                    .await?
+            }
+            event => {
+                parser_state
+                    .push_event(
+                        ParseEvent::Json(event),
+                        &json_parser,
+                        &mut output_writer,
+                        &mut parser_context,
+                    )
+                    .await?
+            }
+        };
+    }
+    parser_context.parsed_bytes = json_parser.parsed_bytes();
+    Ok((parser_context, ShouldSend { output_writer }))
+}
+
+#[cfg(test)]
+#[allow(deprecated)]
+mod test_chat_completion {
+    use openai::types::*;
+    use std::collections::HashMap;
+
+    use crate::parser::parse_chat_completion;
+
+    async fn test_with_data(data: &CreateChatCompletionRequest) -> CreateChatCompletionRequest {
+        let json = serde_json::to_vec(&data).unwrap();
+        let mut output = Vec::new();
+        let (context, should_send) = parse_chat_completion(json.as_slice(), &mut output)
+            .await
+            .unwrap();
+        should_send
+            .confirm(context.stream.is_some_and(|o| o))
+            .await
+            .unwrap();
+        let messages: Result<CreateChatCompletionRequest, _> = serde_json::from_slice(&output);
+        messages.unwrap()
+    }
+
+    #[tokio::test]
+    async fn test_simple_request() {
+        let test_struct = CreateChatCompletionRequest {
+            messages: vec![ChatCompletionRequestMessage::User(
+                ChatCompletionRequestUserMessage {
+                    content: ChatCompletionRequestUserMessageContent::Array(vec![
+                        ChatCompletionRequestUserMessageContentPart::Text(
+                            ChatCompletionRequestMessageContentPartText {
+                                text: "Hello".into(),
+                            },
+                        ),
+                    ]),
+                    name: Some("user1".into()),
+                },
+            )],
+            model: "gpt-3.5-turbo".into(),
+            ..Default::default()
+        };
+        let output = test_with_data(&test_struct).await;
+        assert_eq!(test_struct, output);
+    }
+
+    #[tokio::test]
+    async fn test_request_with_max_tokens_and_temperature() {
+        let test_struct = CreateChatCompletionRequest {
+            messages: vec![ChatCompletionRequestMessage::User(
+                ChatCompletionRequestUserMessage {
+                    content: ChatCompletionRequestUserMessageContent::Text(
+                        "Describe the weather.".into(),
+                    ),
+                    name: None,
+                },
+            )],
+            model: "gpt-3.5-turbo".into(),
+            max_tokens: Some(150),
+            temperature: Some(0.7),
+            ..Default::default()
+        };
+        let output = test_with_data(&test_struct).await;
+        assert_eq!(test_struct, output);
+    }
+
+    #[tokio::test]
+    async fn test_request_with_multiple_messages_and_tools() {
+        let test_struct = CreateChatCompletionRequest {
+            messages: vec![
+                ChatCompletionRequestMessage::User(ChatCompletionRequestUserMessage {
+                    content: ChatCompletionRequestUserMessageContent::Array(vec![
+                        ChatCompletionRequestUserMessageContentPart::Text(
+                            ChatCompletionRequestMessageContentPartText {
+                                text: "Hello".into(),
+                            },
+                        ),
+                    ]),
+                    name: Some("user1".into()),
+                }),
+                ChatCompletionRequestMessage::System(ChatCompletionRequestSystemMessage {
+                    content: ChatCompletionRequestSystemMessageContent::Text(
+                        "System message".into(),
+                    ),
+                    name: None,
+                }),
+                ChatCompletionRequestMessage::Assistant(ChatCompletionRequestAssistantMessage {
+                    content: Some(ChatCompletionRequestAssistantMessageContent::Array(vec![
+                        ChatCompletionRequestAssistantMessageContentPart::Text(
+                            ChatCompletionRequestMessageContentPartText {
+                                text: "Assistant reply".into(),
+                            },
+                        ),
+                    ])),
+                    refusal: None,
+                    name: None,
+                    tool_calls: None,
+                    function_call: None,
+                }),
+            ],
+            model: "gpt-4".into(),
+            tools: Some(vec![ChatCompletionTool {
+                r#type: ChatCompletionToolType::Function,
+                function: FunctionObject {
+                    name: "example_function".into(),
+                    description: Some("This is an example function.".into()),
+                    parameters: None,
+                    strict: Some(true),
+                },
+            }]),
+            ..Default::default()
+        };
+        let output = test_with_data(&test_struct).await;
+        assert_eq!(test_struct, output);
+    }
+
+    #[tokio::test]
+    async fn test_request_with_stop_sequences() {
+        let test_struct = CreateChatCompletionRequest {
+            messages: vec![ChatCompletionRequestMessage::User(
+                ChatCompletionRequestUserMessage {
+                    content: ChatCompletionRequestUserMessageContent::Text(
+                        "What's the time?".into(),
+                    ),
+                    name: None,
+                },
+            )],
+            model: "gpt-3.5-turbo".into(),
+            stop: Some(Stop::StringArray(vec!["time".into()])),
+            ..Default::default()
+        };
+        let output = test_with_data(&test_struct).await;
+        assert_eq!(test_struct, output);
+    }
+
+    #[tokio::test]
+    async fn test_request_with_frequency_penalty_and_presence_penalty() {
+        let test_struct = CreateChatCompletionRequest {
+            messages: vec![ChatCompletionRequestMessage::User(
+                ChatCompletionRequestUserMessage {
+                    content: ChatCompletionRequestUserMessageContent::Text(
+                        "Tell me a joke.".into(),
+                    ),
+                    name: None,
+                },
+            )],
+            model: "gpt-3.5-turbo".into(),
+            frequency_penalty: Some(0.5),
+            presence_penalty: Some(0.3),
+            ..Default::default()
+        };
+        let output = test_with_data(&test_struct).await;
+        assert_eq!(test_struct, output);
+    }
+
+    #[tokio::test]
+    async fn test_request_with_top_p_sampling() {
+        let test_struct = CreateChatCompletionRequest {
+            messages: vec![ChatCompletionRequestMessage::User(
+                ChatCompletionRequestUserMessage {
+                    content: ChatCompletionRequestUserMessageContent::Text(
+                        "What's the capital of France?".into(),
+                    ),
+                    name: None,
+                },
+            )],
+            model: "gpt-4".into(),
+            top_p: Some(0.9),
+            ..Default::default()
+        };
+        let output = test_with_data(&test_struct).await;
+        assert_eq!(test_struct, output);
+    }
+
+    #[tokio::test]
+    async fn test_request_with_logit_bias() {
+        let mut logit_bias = HashMap::new();
+        logit_bias.insert("50256".into(), serde_json::json!(-100));
+
+        let test_struct = CreateChatCompletionRequest {
+            messages: vec![ChatCompletionRequestMessage::User(
+                ChatCompletionRequestUserMessage {
+                    content: ChatCompletionRequestUserMessageContent::Text(
+                        "How to be happy?".into(),
+                    ),
+                    name: None,
+                },
+            )],
+            model: "gpt-4".into(),
+            logit_bias: Some(logit_bias),
+            ..Default::default()
+        };
+        let output = test_with_data(&test_struct).await;
+        assert_eq!(test_struct, output);
+    }
+
+    #[tokio::test]
+    async fn test_request_with_stream() {
+        let mut test_struct = CreateChatCompletionRequest {
+            messages: vec![ChatCompletionRequestMessage::User(
+                ChatCompletionRequestUserMessage {
+                    content: ChatCompletionRequestUserMessageContent::Text(
+                        "Stream this response.".into(),
+                    ),
+                    name: None,
+                },
+            )],
+            model: "gpt-3.5-turbo".into(),
+            stream: Some(true),
+            stream_options: None,
+            ..Default::default()
+        };
+        let output = test_with_data(&test_struct).await;
+        test_struct.stream_options = Some(ChatCompletionStreamOptions {
+            include_usage: true,
+        });
+        assert_eq!(test_struct, output);
+    }
+
+    #[tokio::test]
+    async fn test_request_with_no_stream() {
+        let mut test_struct = CreateChatCompletionRequest {
+            messages: vec![ChatCompletionRequestMessage::User(
+                ChatCompletionRequestUserMessage {
+                    content: ChatCompletionRequestUserMessageContent::Text(
+                        "Stream this response.".into(),
+                    ),
+                    name: None,
+                },
+            )],
+            model: "gpt-3.5-turbo".into(),
+            stream: None,
+            stream_options: Some(ChatCompletionStreamOptions {
+                include_usage: true,
+            }),
+            ..Default::default()
+        };
+        let output = test_with_data(&test_struct).await;
+        test_struct.stream_options = None;
+        assert_eq!(test_struct, output);
+    }
+
+    #[tokio::test]
+    async fn test_request_with_seed() {
+        let test_struct = CreateChatCompletionRequest {
+            messages: vec![ChatCompletionRequestMessage::User(
+                ChatCompletionRequestUserMessage {
+                    content: ChatCompletionRequestUserMessageContent::Text(
+                        "Generate deterministic response.".into(),
+                    ),
+                    name: None,
+                },
+            )],
+            model: "gpt-3.5-turbo".into(),
+            seed: Some(42),
+            ..Default::default()
+        };
+        let output = test_with_data(&test_struct).await;
+        assert_eq!(test_struct, output);
+    }
+
+    #[tokio::test]
+    async fn test_request_with_service_tier() {
+        let test_struct = CreateChatCompletionRequest {
+            messages: vec![ChatCompletionRequestMessage::User(
+                ChatCompletionRequestUserMessage {
+                    content: ChatCompletionRequestUserMessageContent::Text(
+                        "Service tier test.".into(),
+                    ),
+                    name: None,
+                },
+            )],
+            model: "gpt-3.5-turbo".into(),
+            service_tier: Some(ServiceTier::Default),
+            ..Default::default()
+        };
+        let output = test_with_data(&test_struct).await;
+        assert_eq!(test_struct, output);
+    }
+
+    #[tokio::test]
+    async fn test_request_with_parallel_tool_calls() {
+        let test_struct = CreateChatCompletionRequest {
+            messages: vec![ChatCompletionRequestMessage::User(
+                ChatCompletionRequestUserMessage {
+                    content: ChatCompletionRequestUserMessageContent::Text(
+                        "Test parallel tool calls.".into(),
+                    ),
+                    name: None,
+                },
+            )],
+            model: "gpt-4".into(),
+            parallel_tool_calls: Some(true),
+            ..Default::default()
+        };
+        let output = test_with_data(&test_struct).await;
+        assert_eq!(test_struct, output);
+    }
+}

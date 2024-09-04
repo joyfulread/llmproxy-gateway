@@ -1,4 +1,4 @@
-use crate::{opts::ExchangeOAuth, TokioMailer, DEFAULT_MIN_IDLE, DEFAULT_TIMEOUT};
+use crate::{opts::ExchangeOAuth, TokioMailer, DEFAULT_MIN_IDLE, DEFAULT_TIMEOUT, MAILER_PROTO};
 use lettre::transport::smtp::{
     authentication::{Credentials, Mechanism},
     PoolConfig,
@@ -68,17 +68,11 @@ pub async fn access_token_provider(
     Ok(rx)
 }
 
-pub fn mailer_from_access_token(
-    user: String,
-    access_token: String,
-    outgoing_server_host: &str,
-    outgoing_server_port: u16,
-) -> TokioMailer {
-    TokioMailer::starttls_relay(outgoing_server_host)
-        .unwrap()
+pub fn mailer_from_access_token(user: String, access_token: String) -> TokioMailer {
+    MAILER_PROTO
+        .clone()
         .authentication(vec![Mechanism::Xoauth2])
         .credentials(Credentials::new(user, access_token))
-        .port(outgoing_server_port)
         .pool_config(PoolConfig::default().min_idle(DEFAULT_MIN_IDLE))
         .timeout(Some(DEFAULT_TIMEOUT))
         .build()

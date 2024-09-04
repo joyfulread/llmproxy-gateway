@@ -239,7 +239,10 @@ async fn resolve_addr(
     options: NsResolveOptions,
 ) -> Result<watch::Receiver<SocketAddr>, Error> {
     let mut bytes = [0u8; HOST_NAME_MAX];
-    let host_len = r.read_u8().await.unwrap() as usize;
+    let Ok(host_len) = r.read_u8().await else {
+        return Err(Error::ConnectionError);
+    };
+    let host_len = host_len as usize;
     if host_len > HOST_NAME_MAX {
         return Err(Error::HostNameTooLong);
     }

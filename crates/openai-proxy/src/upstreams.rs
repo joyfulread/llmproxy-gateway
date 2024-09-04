@@ -20,7 +20,6 @@ use crate::{
 static CHECK_API_KEY_URI: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal/user/check_api_key"));
 static CHECK_AND_FREEZE_QUOTA_URI: LazyLock<Uri> =
-    // TODO: this has to be atomic. Over-time freeze quota should be deducted.
     LazyLock::new(|| Uri::from_static("http://internal/user/check_and_freeze_quota"));
 static DEDUCT_AND_UNFREEZE_URI: LazyLock<Uri> =
     // TODO: this has to be atomic, return 200 even if balance not enough
@@ -58,16 +57,19 @@ impl AppState {
         model_id: &str,
         bearer: &str,
         input_token_estimate: i32,
+        data_usage: usize,
     ) -> CheckQuota {
         #[derive(Serialize)]
         struct CreditCheck<'a> {
             model_id: &'a str,
             input_token_estimate: i32,
+            data_usage: usize,
         }
 
         let Ok(json_value) = serde_json::to_string(&CreditCheck {
             model_id,
             input_token_estimate,
+            data_usage,
         }) else {
             return CheckQuota::InternalError;
         };
@@ -124,13 +126,15 @@ impl AppState {
         &self,
         model_id: String,
         freeze_id: FreezeId,
+        data_usage: usize,
         usage: oneshot::Receiver<Result<CompletionUsage, ()>>,
-        prompt_token_estimate: u32,
+        prompt_token_estimate: i32,
     ) {
         #[derive(Serialize)]
         struct DeductQuota<'a> {
             model_id: &'a str,
             freeze_id: FreezeId,
+            data_usage: usize,
             usage: &'a CompletionUsage,
         }
         /// When on rare occasions, we failed to obtain usage from openai,
@@ -148,11 +152,11 @@ impl AppState {
                 Ok(Ok(usage)) => usage,
                 Ok(Err(_)) => {
                     log::warn!("error from openai before getting usage, using estimation");
-                    max_usage_estimation(prompt_token_estimate)
+                    max_usage_estimation(prompt_token_estimate as u32)
                 }
                 Err(_) => {
                     log::warn!("connection finished before getting usage, using estimation");
-                    max_usage_estimation(prompt_token_estimate)
+                    max_usage_estimation(prompt_token_estimate as u32)
                 }
             };
             log::info!("usage for freeze id {}: {:?}", freeze_id, usage);
@@ -162,6 +166,7 @@ impl AppState {
             loop {
                 let Ok(json_value) = serde_json::to_string(&DeductQuota {
                     model_id: &model_id,
+                    data_usage,
                     freeze_id,
                     usage: &usage,
                 }) else {
