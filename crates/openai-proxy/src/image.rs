@@ -29,6 +29,7 @@ pub const GPT_4O_MINI_PRICING_PARAMS: PricingParams = PricingParams {
 };
 
 /// Used to compute image token cost.
+#[derive(Debug)]
 pub struct ImagePricingInfo {
     is_low_detail: bool,
     tiles_width: u32,
@@ -41,7 +42,22 @@ impl ImagePricingInfo {
         detail: &Option<ImageDetail>,
     ) -> Result<Self, &'static str> {
         let (original_width, original_height) = image_size_from_data_url(data_url)?;
+        Self::from_original_size(original_width, original_height, detail)
+    }
 
+    pub fn from_image_header(
+        bytes: &[u8],
+        detail: &Option<ImageDetail>,
+    ) -> Result<Self, &'static str> {
+        let (original_width, original_height) = image_size_from_blob(bytes)?;
+        Self::from_original_size(original_width, original_height, detail)
+    }
+
+    fn from_original_size(
+        original_width: NonZeroU32,
+        original_height: NonZeroU32,
+        detail: &Option<ImageDetail>,
+    ) -> Result<Self, &'static str> {
         let is_low_detail = is_low_detail(original_width, original_height, detail);
 
         let (tiles_width, tiles_height) =
@@ -73,7 +89,11 @@ fn image_size_from_data_url(data: DataUrl<'_>) -> Result<(NonZeroU32, NonZeroU32
     if !matches!(mime_type.subtype.as_str(), "jpeg" | "png" | "gif" | "webp") {
         return Err("invalid mime type, only support `jpeg`, `png`, `gif`, and `webp`");
     };
-    let Ok(image_size) = imagesize::blob_size(&bytes) else {
+    image_size_from_blob(&bytes)
+}
+
+fn image_size_from_blob(bytes: &[u8]) -> Result<(NonZeroU32, NonZeroU32), &'static str> {
+    let Ok(image_size) = imagesize::blob_size(bytes) else {
         return Err("corrupt image data");
     };
     let Ok(width) = NonZeroU32::try_from(image_size.width as u32) else {

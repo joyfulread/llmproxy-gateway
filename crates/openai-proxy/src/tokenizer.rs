@@ -1,10 +1,13 @@
 use data_url::DataUrl;
-use std::{io, sync::LazyLock};
+use reqwest::Url;
+use std::{io, str::FromStr, sync::LazyLock};
 use tiktoken_rs::{cl100k_base, o200k_base, tokenizer::Tokenizer, CoreBPE};
 
 use crate::{
     image::{ImagePricingInfo, PricingParams, MODEL_TO_IMAGE_PRICING_PARAM},
     parser::{fields::proto::*, io::json_parse_error},
+    remote_image_size::remote_image_size,
+    BLOCKING_CLIENT,
 };
 
 static TOKENIZERS: LazyLock<[(Tokenizer, CoreBPE); 2]> = LazyLock::new(|| {
@@ -137,16 +140,26 @@ pub fn token_count_info(
                                 token_count_info.push(TokenCountInfo::Text(text.text.to_string()));
                             }
                             ChatCompletionRequestUserMessageContentPart::ImageUrl(url) => {
-                                // TODO: support non data url.
-                                let data_url = DataUrl::process(&url.image_url.url)
-                                    .map_err(json_parse_error)?;
-                                token_count_info.push(TokenCountInfo::Image(
-                                    ImagePricingInfo::from_data_utl(
-                                        data_url,
-                                        &url.image_url.detail,
-                                    )
-                                    .map_err(json_parse_error)?,
-                                ));
+                                if let Ok(data_url) = DataUrl::process(&url.image_url.url) {
+                                    token_count_info.push(TokenCountInfo::Image(
+                                        ImagePricingInfo::from_data_utl(
+                                            data_url,
+                                            &url.image_url.detail,
+                                        )
+                                        .map_err(json_parse_error)?,
+                                    ));
+                                } else if let Ok(uri) = Url::from_str(&url.image_url.url) {
+                                    token_count_info.push(TokenCountInfo::Image(
+                                        remote_image_size(
+                                            &BLOCKING_CLIENT,
+                                            uri,
+                                            &url.image_url.detail,
+                                        )
+                                        .map_err(json_parse_error)?,
+                                    ));
+                                } else {
+                                    return Err(json_parse_error("invalid image url"));
+                                }
                             }
                         };
                     }

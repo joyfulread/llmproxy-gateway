@@ -26,6 +26,12 @@ json-stream-writer.workspace = true
 actson = { git = "https://github.com/Congyuwang/actson-rs", features = [
     "tokio",
 ], rev = "f339248eba8c1238507567cca0e79fa0b890afb9" }
+reqwest = { version = "0.12", default-features = false, features = [
+    "http2",
+    "json",
+    "default-tls",
+    "blocking",
+] }
 tiktoken-rs = { version = "0.5.9", default-features = false }
 data-url = "0.3.1"
 imagesize = "0.13.0"
