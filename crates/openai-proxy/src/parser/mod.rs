@@ -167,6 +167,23 @@ mod test_chat_completion {
     }
 
     #[tokio::test]
+    async fn test_request_with_max_tokens_and_temperature_int() {
+        let json = r#"{"messages":[{"role":"user","content":"Describe the weather."}],"model":"gpt-3.5-turbo","max_tokens":150,"service_tier":null,"temperature":1}"#;
+        let mut output = Vec::new();
+        let (context, should_send) = parse_chat_completion(json.as_bytes(), &mut output)
+            .await
+            .unwrap();
+        should_send
+            .confirm(context.stream.is_some_and(|o| o))
+            .await
+            .unwrap();
+        let output: CreateChatCompletionRequest = serde_json::from_slice(&output).unwrap();
+        let expected: CreateChatCompletionRequest =
+            serde_json::from_slice(json.as_bytes()).unwrap();
+        assert_eq!(expected, output);
+    }
+
+    #[tokio::test]
     async fn test_request_with_multiple_messages_and_tools() {
         let test_struct = CreateChatCompletionRequest {
             messages: vec![
