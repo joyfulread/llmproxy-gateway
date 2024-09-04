@@ -1,4 +1,4 @@
-use std::task::Poll;
+use std::{fmt::Display, task::Poll};
 
 use actson::{feeder::JsonFeeder, JsonEvent, JsonParser};
 use json_stream_writer::AsyncJsonStreamWriter;
@@ -86,12 +86,12 @@ impl PushEventNotify for ChatCompletionState {
                     Err(e) => {
                         if let Some(source) = e.into_inner() {
                             Err(json_parse_error(format!(
-                                "json parser error in field `{:?}`: `{}`",
+                                "json parser error in field `{}`: `{}`",
                                 inner, source
                             )))
                         } else {
                             Err(json_parse_error(format!(
-                                "json parser error in field `{:?}`",
+                                "json parser error in field `{}`",
                                 inner,
                             )))
                         }
@@ -323,5 +323,35 @@ impl TryFrom<&str> for ChatCompletionField {
             }
         };
         Ok(output)
+    }
+}
+
+impl Display for ChatCompletionField {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let name = match self {
+            ChatCompletionField::Messages(_) => "messages",
+            ChatCompletionField::Model => "model",
+            ChatCompletionField::FrequencyPenalty => "frequency_penalty",
+            ChatCompletionField::LogitBias(_) => "logit_bias",
+            ChatCompletionField::Logprobs => "logprobs",
+            ChatCompletionField::TopLogprobs => "top_logprobs",
+            ChatCompletionField::MaxTokens => "max_tokens",
+            ChatCompletionField::N => "n",
+            ChatCompletionField::PresencePenalty => "presence_penalty",
+            ChatCompletionField::ResponseFormat(_) => "response_format",
+            ChatCompletionField::Seed => "seed",
+            ChatCompletionField::ServiceTier => "service_tier",
+            ChatCompletionField::Stop(_) => "stop",
+            ChatCompletionField::Stream => "stream",
+            ChatCompletionField::StreamOptions(_) => "stream_options",
+            ChatCompletionField::Temperature => "temperature",
+            ChatCompletionField::TopP => "top_p",
+            ChatCompletionField::Tools(_) => "tools",
+            ChatCompletionField::ToolChoice(_) => "tool_choice",
+            ChatCompletionField::ParallelToolCalls => "parallel_tool_calls",
+            ChatCompletionField::User => "user",
+            ChatCompletionField::FunctionCall(_) => "function_call",
+        };
+        f.write_str(name)
     }
 }

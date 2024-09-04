@@ -113,6 +113,7 @@ impl PushEventNotify for MessagesState {
                 if let (Poll::Ready(()), Poll::Ready(())) = (push_remote, push_local) {
                     let local_writer = local.take().unwrap();
                     let mut buffer = local_writer.finish_document().await?;
+                    log::trace!("message: {}", String::from_utf8_lossy(&buffer));
                     let message: ChatCompletionRequestMessage<'_> =
                         serde_json::from_slice(&buffer).map_err(json_parse_error)?;
                     token_count_info(&mut ctx.token_count_info, message)?;
@@ -151,6 +152,17 @@ mod test_messages {
         let messages: Result<Vec<ChatCompletionRequestMessage>, _> =
             test_json_parse(&json, MessagesState::new()).await;
         assert_eq!(messages.unwrap(), data);
+    }
+
+    #[tokio::test]
+    async fn test_simple_one_text_message() {
+        let test_struct = vec![ChatCompletionRequestMessage::User(
+            ChatCompletionRequestUserMessage {
+                content: ChatCompletionRequestUserMessageContent::Text("hello".to_string()),
+                name: None,
+            },
+        )];
+        test_with_data(test_struct).await
     }
 
     #[tokio::test]
