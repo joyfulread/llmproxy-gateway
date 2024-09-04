@@ -33,8 +33,8 @@ pub static API_KEY: LazyLock<String> = LazyLock::new(|| {
 
 pub type OpenaiClient = openai::client::Client<RingBody, ProxyClient<RingBody>, OpenAIConfig>;
 pub const REQUEST_BODY_LIMIT: usize = 20 * 1024 * 1024; // 20MB
-pub const REQUEST_MAX_FRAME_SIZE: u32 = 128 * 1024; // 128KB
-pub const REQUEST_MAX_SEND_BUF_SIZE: usize = 128 * 1024; // 128KB
+pub const REQUEST_MAX_FRAME_SIZE: u32 = 256 * 1024; // 256KB
+pub const REQUEST_MAX_SEND_BUF_SIZE: usize = 256 * 1024; // 256KB
 
 #[derive(Clone)]
 pub struct AppState {
