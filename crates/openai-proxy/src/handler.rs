@@ -81,6 +81,7 @@ pub async fn handle_chat_completion(
         },
     };
     let stream = matches!(context.stream, Some(true));
+    log::debug!("finished request parsing");
 
     // Ask upstream service whether the user has enough credit.
     let validated = match validate_premission(&app, bearer, context).await {
@@ -92,6 +93,7 @@ pub async fn handle_chat_completion(
     // Even if here we encounter error, we should continue to finish usage account.
     let _ = should_send.confirm(stream).await;
 
+    log::debug!("awaiting reponse");
     let Ok(response) = openai_response.await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
