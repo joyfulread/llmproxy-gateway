@@ -48,6 +48,21 @@ jobs:
       - name: Build
         run: cargo build --release --all-targets
 
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: binaries-linux-x86_64
+          path: |
+            target/release/llmproxy-gateway
+            target/release/auth-server
+            target/release/quic-proxy-server
+            target/release/openai-proxy
+            target/release/auth-service
+            target/release/email-service
+            target/release/mock-server
+            target/release/mock-server-deploy
+            target/release/static-web-server
+
       - name: Run gateway tests
         run: |
           cargo test --release -p llmproxy-gateway --lib
@@ -69,18 +84,3 @@ jobs:
       - name: Other tests
         run: |
           cargo test --release -p openai-proxy
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: binaries-linux-x86_64
-          path: |
-            target/release/llmproxy-gateway
-            target/release/auth-server
-            target/release/quic-proxy-server
-            target/release/openai-proxy
-            target/release/auth-service
-            target/release/email-service
-            target/release/mock-server
-            target/release/mock-server-deploy
-            target/release/static-web-server

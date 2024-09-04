@@ -19,14 +19,18 @@ use tower::{Service, ServiceExt as _};
 pub struct ServerConfig {
     pub max_h2_streams: Option<u32>,
     pub graceful_shutdown: Option<Duration>,
-    h2_keep_alive_timeout: Duration,
-    h2_keep_alive_interval: Option<Duration>,
+    pub h2_keep_alive_timeout: Duration,
+    pub h2_keep_alive_interval: Option<Duration>,
+    pub max_frame_size: Option<u32>,
+    pub max_send_buf_size: usize,
 }
 
 const DEFAULT_GRACEFUL_SHUTDOWN: Option<Duration> = Some(Duration::from_secs(15));
 const DEFAULT_MAX_H2_STREAMS: Option<u32> = Some(128);
 const DEFAULT_H2_KEEP_ALIVE_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_H2_KEEP_ALIVE_INTERVAL: Option<Duration> = Some(Duration::from_secs(60));
+const DEFAULT_MAX_FRAME_SIZE: Option<u32> = None;
+const DEFAULT_MAX_SEND_BUF_SIZE: usize = 400 * 1024;
 
 impl Default for ServerConfig {
     fn default() -> Self {
@@ -35,6 +39,8 @@ impl Default for ServerConfig {
             graceful_shutdown: DEFAULT_GRACEFUL_SHUTDOWN,
             h2_keep_alive_timeout: DEFAULT_H2_KEEP_ALIVE_TIMEOUT,
             h2_keep_alive_interval: DEFAULT_H2_KEEP_ALIVE_INTERVAL,
+            max_frame_size: DEFAULT_MAX_FRAME_SIZE,
+            max_send_buf_size: DEFAULT_MAX_SEND_BUF_SIZE,
         }
     }
 }
@@ -44,6 +50,8 @@ struct H2Config {
     h2_keep_alive_timeout: Duration,
     h2_keep_alive_interval: Option<Duration>,
     max_h2_streams: Option<u32>,
+    max_frame_size: Option<u32>,
+    max_send_buf_size: usize,
 }
 
 pub fn bind_unix_socket(addr: &unix::net::SocketAddr) -> io::Result<UnixListener> {
@@ -78,6 +86,8 @@ pub async fn run_server_h2c(
         h2_keep_alive_timeout: config.h2_keep_alive_timeout,
         h2_keep_alive_interval: config.h2_keep_alive_interval,
         max_h2_streams: config.max_h2_streams,
+        max_frame_size: config.max_frame_size,
+        max_send_buf_size: config.max_send_buf_size,
     };
 
     // shutdown signal
@@ -233,6 +243,8 @@ async fn handle_conn_h2c<I: hyper::rt::Read + hyper::rt::Write + Unpin + Send + 
         .keep_alive_timeout(config.h2_keep_alive_timeout)
         .keep_alive_interval(config.h2_keep_alive_interval)
         .max_concurrent_streams(config.max_h2_streams)
+        .max_frame_size(config.max_frame_size)
+        .max_send_buf_size(config.max_send_buf_size)
         .timer(TokioTimer::new())
         .serve_connection(stream, hyper_service)
         .await

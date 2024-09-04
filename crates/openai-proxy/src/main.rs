@@ -4,6 +4,7 @@ mod image;
 mod openai_chat;
 mod opts;
 mod parser;
+mod remote_image_size;
 mod tokenizer;
 mod upstreams;
 
@@ -18,8 +19,22 @@ use quic_proxy::{
     client::{proxy_client, tls_client_config, ProxyClient, ProxyClientConfig},
     quic::client::{quinn_client, quinn_client_config, ClientAuthConfig},
 };
-use std::sync::{Arc, LazyLock};
+use reqwest::{
+    blocking::{Client, ClientBuilder},
+    redirect::Policy,
+};
+use std::{
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
 use tower_http::limit::RequestBodyLimitLayer;
+
+pub type OpenaiClient = openai::client::Client<RingBody, ProxyClient<RingBody>, OpenAIConfig>;
+pub const REQUEST_BODY_LIMIT: usize = 20 * 1024 * 1024; // 20MB
+pub const REQUEST_MAX_FRAME_SIZE: u32 = 64 * 1024; // 64KB
+pub const REQUEST_MAX_SEND_BUF_SIZE: usize = 128 * 1024; // 128KB
+pub const IMAGE_URL_TIMEOUT: Duration = Duration::from_secs(5);
+pub const IMAGE_MAX_FRAME_SIZE: Option<u32> = Some(16 * 1024);
 
 pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let opts = Opts::parse();
@@ -30,9 +45,14 @@ pub static API_KEY: LazyLock<String> = LazyLock::new(|| {
     let api_key = std::fs::read_to_string(&CONF.api_key_file).unwrap();
     api_key.trim().to_string()
 });
-
-pub type OpenaiClient = openai::client::Client<RingBody, ProxyClient<RingBody>, OpenAIConfig>;
-pub const REQUEST_BODY_LIMIT: usize = 20 * 1024 * 1024; // 20MB
+pub static BLOCKING_CLIENT: LazyLock<Client> = LazyLock::new(|| {
+    ClientBuilder::new()
+        .timeout(IMAGE_URL_TIMEOUT)
+        .http2_max_frame_size(IMAGE_MAX_FRAME_SIZE)
+        .redirect(Policy::limited(5))
+        .build()
+        .expect("failed to build reqwest Client")
+});
 
 #[derive(Clone)]
 pub struct AppState {
@@ -90,7 +110,12 @@ fn main() -> std::io::Result<()> {
                 .layer(RequestBodyLimitLayer::new(REQUEST_BODY_LIMIT))
                 .with_state(state);
 
-            if let Err(e) = h2c_server::run_server_h2c(&app, &CONF.bind, Default::default()).await {
+            let server_config = h2c_server::ServerConfig {
+                max_frame_size: Some(REQUEST_MAX_FRAME_SIZE),
+                max_send_buf_size: REQUEST_MAX_SEND_BUF_SIZE,
+                ..Default::default()
+            };
+            if let Err(e) = h2c_server::run_server_h2c(&app, &CONF.bind, server_config).await {
                 log::error!("server error {e}");
             }
         }
