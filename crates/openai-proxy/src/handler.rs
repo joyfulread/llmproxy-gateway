@@ -1,4 +1,4 @@
-use std::{error::Error, io, sync::Arc};
+use std::{io, sync::Arc};
 
 use axum::{
     body::Body,
@@ -61,14 +61,15 @@ pub async fn handle_chat_completion(
         Ok(result) => result,
         Err(e) => match e.kind() {
             io::ErrorKind::InvalidInput => {
-                if let Some(source) = e.source() {
+                let error_kind = e.kind();
+                if let Some(source) = e.into_inner() {
                     let rsp = (
                         StatusCode::BAD_REQUEST,
                         invalid_json_error(&source.to_string()),
                     );
                     return rsp.into_response();
                 } else {
-                    log::warn!("error while processing input json: {e}");
+                    log::warn!("error while processing input json: {error_kind}");
                     return StatusCode::INTERNAL_SERVER_ERROR.into_response();
                 }
             }

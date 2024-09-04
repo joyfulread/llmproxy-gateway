@@ -15,7 +15,7 @@ use quic_proxy::HttpClient;
 use serde::de::DeserializeOwned;
 use url::Url;
 
-/// Client is a container for config, backoff and http_client
+/// Client is a container for config, and http_client
 /// used to make API calls.
 pub struct Client<B, H: HttpClient<B>, C: Config> {
     http_client: H,

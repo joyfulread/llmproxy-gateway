@@ -132,14 +132,31 @@ mod test_chat_completion {
                     content: ChatCompletionRequestUserMessageContent::Array(vec![
                         ChatCompletionRequestUserMessageContentPart::Text(
                             ChatCompletionRequestMessageContentPartText {
-                                text: "Hello".into(),
+                                text: "hellohellohellohellohellohellohellohellohello".into(),
+                            },
+                        ),
+                        ChatCompletionRequestUserMessageContentPart::ImageUrl(
+                            ChatCompletionRequestMessageContentPartImage {
+                                image_url: ImageUrl {
+                                    url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAIAA\
+    AC0Ujn1AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAA\
+    DsMAAA7DAcdvqGQAAAEDSURBVEhLtZJBEoMwDAP7lr6nn+0LqUGChsVOwoG\
+    dvTSSNRz6Wh7jxvT7+wn9Y4LZae0e+rXLeBqjh45rBtOYgy4V9KYxlOpqRj\
+    mNiY4+uJBP41gOI5BM40w620AknTVwGgfSWQMK0tnOaRpV6ewCatLZxn8aJ\
+    emsAGXp7JhGLBX1wYlUtE4jkIpnwKGM9xeepG7mwblMpl2/CUbCJ7+6CnQz\
+    Aw5lvD/8DxGIpbMClKWzdjpASTq7gJp0tnGaDlCVzhpQkM52OB3gQDrbQCS\
+    dNSTTAc7kMAL5dIDjjj64UE4HmEh1NaM3HWAIulQwmA4wd+i4ZjwdYDR00G\
+    qWsyPrizLD76QCPOHqP2cAAAAAElFTkSuQmCC"
+                                        .into(),
+                                    detail: Some(ImageDetail::High),
+                                },
                             },
                         ),
                     ]),
-                    name: Some("user1".into()),
+                    name: None,
                 },
             )],
-            model: "gpt-3.5-turbo".into(),
+            model: "gpt-4o".into(),
             ..Default::default()
         };
         let output = test_with_data(&test_struct).await;
@@ -164,6 +181,23 @@ mod test_chat_completion {
         };
         let output = test_with_data(&test_struct).await;
         assert_eq!(test_struct, output);
+    }
+
+    #[tokio::test]
+    async fn test_request_with_max_tokens_and_temperature_int() {
+        let json = r#"{"messages":[{"role":"user","content":"Describe the weather."}],"model":"gpt-3.5-turbo","max_tokens":150,"service_tier":null,"temperature":1}"#;
+        let mut output = Vec::new();
+        let (context, should_send) = parse_chat_completion(json.as_bytes(), &mut output)
+            .await
+            .unwrap();
+        should_send
+            .confirm(context.stream.is_some_and(|o| o))
+            .await
+            .unwrap();
+        let output: CreateChatCompletionRequest = serde_json::from_slice(&output).unwrap();
+        let expected: CreateChatCompletionRequest =
+            serde_json::from_slice(json.as_bytes()).unwrap();
+        assert_eq!(expected, output);
     }
 
     #[tokio::test]

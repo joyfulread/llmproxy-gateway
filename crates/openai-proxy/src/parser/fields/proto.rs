@@ -1,4 +1,6 @@
 #![allow(dead_code)]
+use std::borrow::Cow;
+
 use openai::types::{ChatCompletionToolType, ImageDetail};
 use serde::Deserialize;
 
@@ -9,9 +11,13 @@ use serde::Deserialize;
 pub enum ChatCompletionRequestMessage<'a> {
     #[serde(borrow)]
     System(ChatCompletionRequestSystemMessage<'a>),
+    #[serde(borrow)]
     User(ChatCompletionRequestUserMessage<'a>),
+    #[serde(borrow)]
     Assistant(ChatCompletionRequestAssistantMessage<'a>),
+    #[serde(borrow)]
     Tool(ChatCompletionRequestToolMessage<'a>),
+    #[serde(borrow)]
     Function(ChatCompletionRequestFunctionMessage<'a>),
 }
 
@@ -22,16 +28,20 @@ ChatCompletionRequestSystemMessage
 /// [`openai::types::ChatCompletionRequestSystemMessage`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestSystemMessage<'a> {
+    #[serde(borrow)]
     pub content: ChatCompletionRequestSystemMessageContent<'a>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<&'a str>,
+    #[serde(borrow)]
+    pub name: Option<Cow<'a, str>>,
 }
 
 /// [`openai::types::ChatCompletionRequestSystemMessageContent`]
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 pub enum ChatCompletionRequestSystemMessageContent<'a> {
-    Text(&'a str),
+    #[serde(borrow)]
+    Text(Cow<'a, str>),
+    #[serde(borrow)]
     Array(Vec<ChatCompletionRequestSystemMessageContentPart<'a>>),
 }
 
@@ -47,7 +57,7 @@ pub enum ChatCompletionRequestSystemMessageContentPart<'a> {
 /// [`openai::types::ChatCompletionRequestMessageContentPartText`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestMessageContentPartText<'a> {
-    pub text: &'a str,
+    pub text: Cow<'a, str>,
 }
 
 /*
@@ -57,16 +67,20 @@ ChatCompletionRequestUserMessage
 /// [`openai::types::ChatCompletionRequestUserMessage`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestUserMessage<'a> {
+    #[serde(borrow)]
     pub content: ChatCompletionRequestUserMessageContent<'a>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<&'a str>,
+    #[serde(borrow)]
+    pub name: Option<Cow<'a, str>>,
 }
 
 /// [`openai::types::ChatCompletionRequestUserMessageContent`]
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 pub enum ChatCompletionRequestUserMessageContent<'a> {
-    Text(&'a str),
+    #[serde(borrow)]
+    Text(Cow<'a, str>),
+    #[serde(borrow)]
     Array(Vec<ChatCompletionRequestUserMessageContentPart<'a>>),
 }
 
@@ -77,6 +91,7 @@ pub enum ChatCompletionRequestUserMessageContent<'a> {
 pub enum ChatCompletionRequestUserMessageContentPart<'a> {
     #[serde(borrow)]
     Text(ChatCompletionRequestMessageContentPartText<'a>),
+    #[serde(borrow)]
     ImageUrl(ChatCompletionRequestMessageContentPartImage<'a>),
 }
 
@@ -90,7 +105,8 @@ pub struct ChatCompletionRequestMessageContentPartImage<'a> {
 /// [`openai::types::ImageUrl`]
 #[derive(Debug, Deserialize)]
 pub struct ImageUrl<'a> {
-    pub url: &'a str,
+    #[serde(borrow)]
+    pub url: Cow<'a, str>,
     pub detail: Option<ImageDetail>,
 }
 
@@ -101,14 +117,19 @@ ChatCompletionRequestAssistantMessage
 /// [`openai::types::ChatCompletionRequestAssistantMessage`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestAssistantMessage<'a> {
+    #[serde(borrow)]
     pub content: Option<ChatCompletionRequestAssistantMessageContent<'a>>,
-    pub refusal: Option<&'a str>,
+    #[serde(borrow)]
+    pub refusal: Option<Cow<'a, str>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<&'a str>,
+    #[serde(borrow)]
+    pub name: Option<Cow<'a, str>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(borrow)]
     pub tool_calls: Option<Vec<ChatCompletionMessageToolCall<'a>>>,
     #[deprecated]
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(borrow)]
     pub function_call: Option<FunctionCall<'a>>,
 }
 
@@ -116,7 +137,9 @@ pub struct ChatCompletionRequestAssistantMessage<'a> {
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 pub enum ChatCompletionRequestAssistantMessageContent<'a> {
-    Text(&'a str),
+    #[serde(borrow)]
+    Text(Cow<'a, str>),
+    #[serde(borrow)]
     Array(Vec<ChatCompletionRequestAssistantMessageContentPart<'a>>),
 }
 
@@ -127,28 +150,30 @@ pub enum ChatCompletionRequestAssistantMessageContent<'a> {
 pub enum ChatCompletionRequestAssistantMessageContentPart<'a> {
     #[serde(borrow)]
     Text(ChatCompletionRequestMessageContentPartText<'a>),
+    #[serde(borrow)]
     Refusal(ChatCompletionRequestMessageContentPartRefusal<'a>),
 }
 
 /// [`openai::types::ChatCompletionRequestMessageContentPartRefusal`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestMessageContentPartRefusal<'a> {
-    pub refusal: &'a str,
+    pub refusal: Cow<'a, str>,
 }
 
 /// [`openai::types::ChatCompletionMessageToolCall`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionMessageToolCall<'a> {
-    pub id: &'a str,
+    pub id: Cow<'a, str>,
     pub r#type: ChatCompletionToolType,
+    #[serde(borrow)]
     pub function: FunctionCall<'a>,
 }
 
 /// [`openai::types::FunctionCall`]
 #[derive(Debug, Deserialize)]
 pub struct FunctionCall<'a> {
-    pub name: &'a str,
-    pub arguments: &'a str,
+    pub name: Cow<'a, str>,
+    pub arguments: Cow<'a, str>,
 }
 
 /*
@@ -159,15 +184,18 @@ ChatCompletionRequestToolMessage
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestToolMessage<'a> {
     /// The contents of the tool message.
+    #[serde(borrow)]
     pub content: ChatCompletionRequestToolMessageContent<'a>,
-    pub tool_call_id: &'a str,
+    pub tool_call_id: Cow<'a, str>,
 }
 
 /// [`openai::types::ChatCompletionRequestToolMessageContent`]
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 pub enum ChatCompletionRequestToolMessageContent<'a> {
-    Text(&'a str),
+    #[serde(borrow)]
+    Text(Cow<'a, str>),
+    #[serde(borrow)]
     Array(Vec<ChatCompletionRequestToolMessageContentPart<'a>>),
 }
 
@@ -187,6 +215,7 @@ ChatCompletionRequestFunctionMessage
 /// [`openai::types::ChatCompletionRequestFunctionMessage`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestFunctionMessage<'a> {
-    pub content: Option<&'a str>,
-    pub name: &'a str,
+    #[serde(borrow)]
+    pub content: Option<Cow<'a, str>>,
+    pub name: Cow<'a, str>,
 }

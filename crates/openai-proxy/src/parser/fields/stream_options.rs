@@ -5,7 +5,7 @@ use json_stream_writer::AsyncJsonStreamWriter;
 use tokio::io::AsyncWrite;
 
 use crate::{
-    expect_event, ignore_fill_input,
+    expect_event, ignore_fill_input, nullable,
     parser::{io::json_parse_error, ParseEvent, PushEventNotify},
 };
 
@@ -32,6 +32,9 @@ impl PushEventNotify for StreamOptionsState {
         _ctx: &mut Self::Ctx,
     ) -> Result<Poll<()>, std::io::Error> {
         let event = ignore_fill_input!(event);
+        nullable!(event, {
+            // IMPORTANT: do not write anything about StreamOptions, yet.
+        });
         match self {
             Self::Init => {
                 expect_event!(event, JsonEvent::StartObject);
