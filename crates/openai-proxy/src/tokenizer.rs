@@ -139,7 +139,7 @@ pub fn token_count_info(
                             // https://platform.openai.com/docs/guides/vision, 85 token for low, 170 for high.
                             ChatCompletionRequestUserMessageContentPart::ImageUrl(url) => {
                                 // TODO: support non data url.
-                                let data_url = DataUrl::process(url.image_url.url)
+                                let data_url = DataUrl::process(&url.image_url.url)
                                     .map_err(json_parse_error)?;
                                 token_count_info.push(TokenCountInfo::Image(
                                     ImagePricingInfo::from_data_utl(

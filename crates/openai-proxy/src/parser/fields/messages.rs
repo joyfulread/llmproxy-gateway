@@ -1,7 +1,8 @@
 use crate::{
     expect_event, ignore_fill_input,
     parser::{
-        chat_completion::ChatCompletionContext, io::json_parse_error, ParseEvent, PushEventNotify,
+        chat_completion::ChatCompletionContext, fields::proto::ChatCompletionRequestMessage,
+        io::json_parse_error, ParseEvent, PushEventNotify,
     },
     tokenizer::token_count_info,
 };
@@ -10,7 +11,7 @@ use json_stream_writer::AsyncJsonStreamWriter;
 use std::task::Poll;
 use tokio::io::AsyncWrite;
 
-use super::{proto::ChatCompletionRequestMessage, value::NullableValueState};
+use super::value::NullableValueState;
 
 /// [`openai::types::CreateChatCompletionRequest::messages`]
 #[derive(Debug)]
@@ -114,7 +115,7 @@ impl PushEventNotify for MessagesState {
                     let local_writer = local.take().unwrap();
                     let mut buffer = local_writer.finish_document().await?;
                     log::debug!("message: {}", String::from_utf8_lossy(&buffer));
-                    let message: ChatCompletionRequestMessage<'_> =
+                    let message: ChatCompletionRequestMessage =
                         serde_json::from_slice(&buffer).map_err(json_parse_error)?;
                     token_count_info(&mut ctx.token_count_info, message)?;
 
@@ -145,6 +146,14 @@ mod test_messages {
             .unwrap_err()
             .to_string()
             .contains("must contain at least one message");
+    }
+
+    #[tokio::test]
+    async fn test_real_message() {
+        let data = tokio::fs::read("tests/test_chat.json").await.unwrap();
+        let messages: Result<crate::parser::fields::proto::ChatCompletionRequestMessage<'_>, _> =
+            serde_json::from_slice(&data);
+        messages.unwrap();
     }
 
     async fn test_with_data(data: Vec<ChatCompletionRequestMessage>) {
