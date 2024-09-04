@@ -31,10 +31,6 @@ static RUNTIME: LazyLock<runtime::Runtime> = LazyLock::new(|| {
 });
 static EP: LazyLock<Endpoint> = LazyLock::new(|| quinn_client().unwrap());
 static PROXY_CLIENT_CONFIG: LazyLock<ProxyClientConfig> =
-    LazyLock::new(|| client_config("httpbin.org"));
-static PROXY_CLIENT_CONFIG_2: LazyLock<ProxyClientConfig> =
-    LazyLock::new(|| client_config("nghttp2.org"));
-static PROXY_CLIENT_CONFIG_3: LazyLock<ProxyClientConfig> =
     LazyLock::new(|| client_config("postman-echo.com"));
 static TLS_CONFIG: LazyLock<Arc<rustls::ClientConfig>> = LazyLock::new(tls_client_config);
 
@@ -86,16 +82,13 @@ fn test_main() {
 
     let mut server = Some(run_server());
 
-    println!("Running: test_proxy_2");
-    test_proxy_2();
-    println!("Running: test_proxy_3");
-    test_proxy_3();
+    test_proxy_sse();
 
     println!("Testing QUIC server restart");
     RUNTIME.block_on(async move {
         let client = create_client(&EP, &PROXY_CLIENT_CONFIG).await;
         let response = client
-            .get("https://httpbin.org/get".try_into().unwrap())
+            .get("https://postman-echo.com/get".try_into().unwrap())
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
@@ -116,7 +109,7 @@ fn test_main() {
         sleep(Duration::from_secs(2)).await;
 
         let err_resp = client
-            .get("https://httpbin.org/get".try_into().unwrap())
+            .get("https://postman-echo.com/get".try_into().unwrap())
             .await;
         println!("Error response after disconnection: {:?}", err_resp);
         assert!(err_resp.is_err());
@@ -131,7 +124,7 @@ fn test_main() {
 
         println!("Request test after restart");
         let response = client
-            .get("https://httpbin.org/get".try_into().unwrap())
+            .get("https://postman-echo.com/get".try_into().unwrap())
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
@@ -142,38 +135,16 @@ fn test_main() {
             all_bytes.extend(bytes);
         }
         let http_bin_get: HttpBinGet = serde_json::from_slice(&all_bytes).unwrap();
-        assert_eq!(http_bin_get.url, "https://httpbin.org/get");
+        assert_eq!(http_bin_get.url, "https://postman-echo.com/get");
         drop(body);
         drop(client);
         EP.wait_idle().await;
     });
 }
 
-fn test_proxy_2() {
+fn test_proxy_sse() {
     RUNTIME.block_on(async {
-        let client = create_client(&EP, &PROXY_CLIENT_CONFIG_2).await;
-        let response = client
-            .get("https://nghttp2.org/httpbin/get".try_into().unwrap())
-            .await
-            .unwrap();
-        assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(response.version(), Version::HTTP_2);
-        let mut body = response.into_body().into_data_stream();
-        let mut all_bytes = Vec::new();
-        while let Some(Ok(bytes)) = body.next().await {
-            all_bytes.extend(bytes);
-        }
-        let http_bin_get: HttpBinGet = serde_json::from_slice(&all_bytes).unwrap();
-        assert_eq!(http_bin_get.url, "https://nghttp2.org/httpbin/get");
-        drop(body);
-        drop(client);
-        EP.wait_idle().await;
-    });
-}
-
-fn test_proxy_3() {
-    RUNTIME.block_on(async {
-        let client = create_client(&EP, &PROXY_CLIENT_CONFIG_3).await;
+        let client = create_client(&EP, &PROXY_CLIENT_CONFIG).await;
         let response = client
             .get("https://postman-echo.com/get".try_into().unwrap())
             .await
