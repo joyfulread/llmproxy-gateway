@@ -43,21 +43,12 @@ macro_rules! int {
 #[macro_export]
 macro_rules! float {
     ($writer:expr, $parser:expr, $evt:expr, $f_type:ty) => {{
-        match $evt {
-            JsonEvent::ValueFloat | JsonEvent::ValueInt => {
-                let number = $parser.current_float().map_err(json_parse_error)? as $f_type;
-                $writer
-                    .fp_number_value(number)
-                    .await
-                    .map_err(json_parse_error)?;
-            }
-            _ => {
-                return Err(json_parse_error(format!(
-                    "error: expect float, got `{:?}`",
-                    $evt
-                )));
-            }
-        }
+        expect_event!($evt, JsonEvent::ValueFloat | JsonEvent::ValueInt);
+        let number = $parser.current_float().map_err(json_parse_error)? as $f_type;
+        $writer
+            .fp_number_value(number)
+            .await
+            .map_err(json_parse_error)?;
     }};
 }
 
