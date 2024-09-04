@@ -1,4 +1,4 @@
-use std::{error::Error, task::Poll};
+use std::task::Poll;
 
 use actson::{feeder::JsonFeeder, JsonEvent, JsonParser};
 use json_stream_writer::AsyncJsonStreamWriter;
@@ -83,11 +83,19 @@ impl PushEventNotify for ChatCompletionState {
             }
             ChatCompletionState::InsideField(inner) => {
                 match inner.push_event(event, parser, writer, ctx).await {
-                    Err(e) => Err(json_parse_error(format!(
-                        "json parser error in field `{:?}`: `{:?}`",
-                        inner,
-                        e.source()
-                    ))),
+                    Err(e) => {
+                        if let Some(source) = e.into_inner() {
+                            Err(json_parse_error(format!(
+                                "json parser error in field `{:?}`: `{}`",
+                                inner, source
+                            )))
+                        } else {
+                            Err(json_parse_error(format!(
+                                "json parser error in field `{:?}`",
+                                inner,
+                            )))
+                        }
+                    }
                     Ok(Poll::Pending) => Ok(Poll::Pending),
                     Ok(Poll::Ready(())) => {
                         *self = ChatCompletionState::InsideObject;
