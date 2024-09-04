@@ -35,14 +35,10 @@ fn get_limited(client: &Client, url: Url) -> Option<Vec<u8>> {
         let Ok(read) = response.read(&mut buf) else {
             return None;
         };
-        if read == 0 {
+        if read == 0 || body.len() + read > IMAGE_SIZE_LIMIT {
             break;
         }
-        if body.len() + read <= IMAGE_SIZE_LIMIT {
-            body.extend_from_slice(&buf[..read]);
-        } else {
-            break;
-        }
+        body.extend_from_slice(&buf[..read]);
     }
     if !body.is_empty() {
         Some(body)
