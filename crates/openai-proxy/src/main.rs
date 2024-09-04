@@ -33,6 +33,8 @@ pub static API_KEY: LazyLock<String> = LazyLock::new(|| {
 
 pub type OpenaiClient = openai::client::Client<RingBody, ProxyClient<RingBody>, OpenAIConfig>;
 pub const REQUEST_BODY_LIMIT: usize = 20 * 1024 * 1024; // 20MB
+pub const REQUEST_MAX_FRAME_SIZE: u32 = 128 * 1024; // 128KB
+pub const REQUEST_MAX_SEND_BUF_SIZE: usize = 128 * 1024; // 128KB
 
 #[derive(Clone)]
 pub struct AppState {
@@ -90,7 +92,12 @@ fn main() -> std::io::Result<()> {
                 .layer(RequestBodyLimitLayer::new(REQUEST_BODY_LIMIT))
                 .with_state(state);
 
-            if let Err(e) = h2c_server::run_server_h2c(&app, &CONF.bind, Default::default()).await {
+            let server_config = h2c_server::ServerConfig {
+                max_frame_size: Some(REQUEST_MAX_FRAME_SIZE),
+                max_send_buf_size: REQUEST_MAX_SEND_BUF_SIZE,
+                ..Default::default()
+            };
+            if let Err(e) = h2c_server::run_server_h2c(&app, &CONF.bind, server_config).await {
                 log::error!("server error {e}");
             }
         }
