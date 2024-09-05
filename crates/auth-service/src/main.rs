@@ -1,11 +1,12 @@
 pub mod captcha;
-pub mod credentials;
 pub mod is_valid;
 pub mod opts;
+pub mod redirect;
 pub mod signin;
 pub mod signup;
 
-use axum::{body::Body, routing::post};
+use axum::{body::Body, extract::DefaultBodyLimit, routing::post};
+use captcha::CAPTCHA_MAX_LEN;
 use clap::Parser as _;
 use h2c_client::{client_h2c, ClientConfig, H2cClient};
 use h2c_server::{run_server_h2c, ServerConfig};
@@ -18,6 +19,7 @@ use std::{
     io,
     sync::{Arc, LazyLock, Mutex},
 };
+use tower_http::limit::RequestBodyLimitLayer;
 
 pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let opts = Opts::parse();
@@ -30,6 +32,7 @@ static CAPTCHA_SECRET: LazyLock<String> = LazyLock::new(|| {
 });
 static AUTH_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
     LazyLock::new(|| auth::load_encoding_key(&CONF.auth_private_key).unwrap());
+const BODY_LIMIT: usize = CAPTCHA_MAX_LEN + 512;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -74,10 +77,11 @@ fn main() -> io::Result<()> {
         };
 
         let app = axum::Router::new()
-            .route("/credentials", post(credentials::credentials)) // this is internal
             .route("/signin/email", post(signin_email_password))
             .route("/signup/email", post(email_signup))
             .route("/signup/verify_email", post(email_signup_verify))
+            .layer(DefaultBodyLimit::disable())
+            .layer(RequestBodyLimitLayer::new(BODY_LIMIT))
             .with_state(app_state);
 
         run_server_h2c(&app, &CONF.bind, ServerConfig::default()).await

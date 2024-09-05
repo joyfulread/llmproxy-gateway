@@ -1,6 +1,5 @@
 use clap::Parser;
-use hyper::Uri;
-use net_parse::{deserialize_uri, Host, SocketAddr};
+use net_parse::{Host, SocketAddr};
 use serde::Deserialize;
 use std::path::PathBuf;
 
@@ -23,11 +22,6 @@ pub struct Config {
     pub refresh_private_key: PathBuf,
     /// The domain of this server, for cookies.
     pub cookie_domain: Host,
-    /// Upstream api for checking credentials (addr).
-    pub credentials_api_addr: SocketAddr,
-    /// Upstream api for checking credentials (path).
-    #[serde(deserialize_with = "deserialize_uri")]
-    pub credentials_api_path: Uri,
     /// redis for k-v store.
     pub redis: String,
     /// The duration in seconds for which an access token is valid.
@@ -56,5 +50,5 @@ fn default_max_refresh_token_per_user() -> u32 {
 }
 
 fn default_workers() -> usize {
-    2
+    1
 }

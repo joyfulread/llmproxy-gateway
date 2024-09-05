@@ -71,5 +71,5 @@ fn default_signin_challenge_valid_for() -> u64 {
 }
 
 fn default_workers() -> usize {
-    2
+    1
 }

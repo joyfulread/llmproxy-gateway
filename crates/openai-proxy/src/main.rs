@@ -16,7 +16,10 @@ use openai::OpenAIConfig;
 use opts::{Config, Opts};
 use parser::io::RingBody;
 use quic_proxy::{
-    client::{proxy_client, tls_client_config, ProxyClient, ProxyClientConfig},
+    client::{
+        config::{ProxyClientConfig, ProxyConfig},
+        proxy_client, ProxyClient,
+    },
     quic::client::{quinn_client, quinn_client_config, ClientAuthConfig},
 };
 use reqwest::{
@@ -66,13 +69,14 @@ fn main() -> std::io::Result<()> {
     let rt = tokio::init_runtime(CONF.workers).expect("failed to build runtime");
 
     let proxy_client_config = ProxyClientConfig {
-        proxy_server_addr: CONF.proxy_server_addr,
-        proxy_server_name: CONF.proxy_server_name.clone(),
-        target_host: CONF.target_host.clone(),
-        target_port: CONF.target_port,
+        proxy_config: ProxyConfig {
+            proxy_server_addr: CONF.proxy_server_addr,
+            proxy_server_name: CONF.proxy_server_name.clone(),
+            target_host: CONF.target_host.clone(),
+            target_port: CONF.target_port,
+        },
         connection_config: Default::default(),
     };
-    let tls_client_config = tls_client_config();
     let quic_config = quinn_client_config(ClientAuthConfig {
         key: CONF.key.clone(),
         cert: CONF.cert.clone(),
@@ -81,14 +85,9 @@ fn main() -> std::io::Result<()> {
     rt.block_on(async move {
         let endpoint = quinn_client()?;
         {
-            let http_client = proxy_client(
-                &endpoint,
-                quic_config,
-                proxy_client_config,
-                tls_client_config,
-            )
-            .await
-            .expect("failed to init QUIC client");
+            let http_client = proxy_client(&endpoint, quic_config, proxy_client_config)
+                .await
+                .expect("failed to init QUIC client");
 
             let mut openai_config = OpenAIConfig::default().with_api_key(API_KEY.as_str());
             if let Some(openai_base) = &CONF.openai_base {

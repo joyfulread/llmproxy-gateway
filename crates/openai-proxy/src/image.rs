@@ -1,4 +1,5 @@
 use data_url::DataUrl;
+use imagesize::ImageType;
 use openai::types::ImageDetail;
 use std::num::NonZeroU32;
 
@@ -93,6 +94,15 @@ fn image_size_from_data_url(data: DataUrl<'_>) -> Result<(NonZeroU32, NonZeroU32
 }
 
 fn image_size_from_blob(bytes: &[u8]) -> Result<(NonZeroU32, NonZeroU32), &'static str> {
+    let Ok(image_type) = imagesize::image_type(bytes) else {
+        return Err("corrupt image data");
+    };
+    if !matches!(
+        image_type,
+        ImageType::Jpeg | ImageType::Png | ImageType::Gif | ImageType::Webp,
+    ) {
+        return Err("unsupported image type, only support `jpeg`, `png`, `gif`, and `webp`");
+    }
     let Ok(image_size) = imagesize::blob_size(bytes) else {
         return Err("corrupt image data");
     };

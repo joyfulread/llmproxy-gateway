@@ -9,7 +9,6 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use base64::{prelude::BASE64_STANDARD, Engine as _};
 use futures::StreamExt as _;
 use h2c_server::{run_server_h2c, ServerConfig};
 use net_parse::SocketAddr;
@@ -72,7 +71,6 @@ fn main() -> std::io::Result<()> {
         .route("/db/email", post(db_email))
         .route("/db/signup", post(db_signup))
         .route("/db/signin", post(db_signin))
-        .route("/credentials", post(credentials))
         .route("/query", get(query))
         .route("/drain", post(drain))
         .route("/one_byte", post(one_byte))
@@ -360,27 +358,6 @@ async fn signin(
     };
 
     redirect_to_auth(user_id, state, &AUTH_SIGNIN)
-}
-
-/// internal api service
-async fn credentials(
-    State(state): State<Arc<AppState>>,
-    Json(challenge): Json<auth::SigninChallengeToken>,
-) -> impl IntoResponse {
-    let Ok(code_bytes) = BASE64_STANDARD.decode(&challenge.ext.code) else {
-        return StatusCode::UNAUTHORIZED;
-    };
-    let Ok(code_bytes): Result<RandBytes, _> = code_bytes.try_into() else {
-        return StatusCode::UNAUTHORIZED;
-    };
-    let Some(user_id) = state.mock_login_vaults.lock().unwrap().remove(&code_bytes) else {
-        return StatusCode::UNAUTHORIZED;
-    };
-    if user_id == challenge.sub {
-        StatusCode::OK
-    } else {
-        StatusCode::UNAUTHORIZED
-    }
 }
 
 fn is_valid_email(email: &str) -> bool {

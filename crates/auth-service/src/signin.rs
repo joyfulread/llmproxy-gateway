@@ -1,10 +1,7 @@
 use std::str::FromStr as _;
 
 use crate::{
-    captcha::read_token_from_body,
-    credentials::{post_email_password_to_db, AccountInfo},
-    is_valid::is_valid_pswd,
-    AppState, CONF,
+    captcha::read_token_from_body, is_valid::is_valid_pswd, redirect::AccountInfo, AppState, CONF,
 };
 use axum::{
     extract::{self, State},
@@ -34,6 +31,18 @@ pub async fn signin_email_password(
     let Some(captcha_token) = read_token_from_body(body).await else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
+
+    // check password format.
+    if let Err(e) = is_valid_pswd(account.password(), &CONF.password_config) {
+        return (StatusCode::UNPROCESSABLE_ENTITY, e.to_string()).into_response();
+    }
+
+    // check email format.
+    if Address::from_str(account.username()).is_err() {
+        return (StatusCode::UNPROCESSABLE_ENTITY, "invalid email address").into_response();
+    };
+
+    // check captcha.
     if !state
         .verify_captcha_token(
             &captcha_token,
@@ -46,24 +55,14 @@ pub async fn signin_email_password(
         return StatusCode::UNAUTHORIZED.into_response();
     }
 
-    // check password.
-    if let Err(e) = is_valid_pswd(account.password(), &CONF.password_config) {
-        return (StatusCode::UNPROCESSABLE_ENTITY, e.to_string()).into_response();
-    }
-
-    // check email
-    if Address::from_str(account.username()).is_err() {
-        return (StatusCode::UNPROCESSABLE_ENTITY, "invalid email address").into_response();
-    };
-
-    post_email_password_to_db(
-        &state,
-        &AccountInfo {
-            email: account.username(),
-            password: account.password(),
-        },
-        &CONF.db_query_email_password,
-        &CONF.auth_signin,
-    )
-    .await
+    state
+        .post_email_password_to_db(
+            &AccountInfo {
+                email: account.username(),
+                password: account.password(),
+            },
+            &CONF.db_query_email_password,
+            &CONF.auth_signin,
+        )
+        .await
 }

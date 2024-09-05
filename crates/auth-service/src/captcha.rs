@@ -6,6 +6,8 @@ use http_body_util::BodyExt as _;
 use hyper::body::Buf as _;
 use serde::{Deserialize, Serialize};
 
+pub const CAPTCHA_MAX_LEN: usize = 2048;
+
 #[derive(Serialize)]
 struct Verify<'a> {
     secret: &'a str,
@@ -84,16 +86,16 @@ impl AppState {
 
 pub async fn read_token_from_body(body: Body) -> Option<String> {
     let Ok(captcha_token_bytes) = body.collect().await else {
-        log::info!("failed to receive all captcha_token_bytes");
+        log::warn!("failed to receive all captcha_token_bytes");
         return None;
     };
     let mut captcha_token_reader = captcha_token_bytes.aggregate().reader();
-    let mut captcha_token = String::with_capacity(2048); // max length
+    let mut captcha_token = String::with_capacity(CAPTCHA_MAX_LEN); // preallocate to max length
     if captcha_token_reader
         .read_to_string(&mut captcha_token)
         .is_err()
     {
-        log::info!("failed to read captcha_token into string");
+        log::warn!("failed to read captcha_token into string");
         return None;
     }
     Some(captcha_token)

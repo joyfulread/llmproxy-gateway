@@ -247,17 +247,14 @@ dependencies = [
  "clap",
  "cookie",
  "env_logger",
- "h2c-client",
  "h2c-server",
  "hyper 1.4.1",
  "keystore",
  "log",
- "mime",
  "net-parse",
  "rand",
  "reqwest 0.12.7",
  "serde",
- "serde_json",
  "serde_yml",
  "tokio-runtime",
 ]
@@ -269,7 +266,6 @@ dependencies = [
  "auth",
  "axum",
  "axum-extra",
- "base64 0.22.1",
  "clap",
  "email-service",
  "env_logger",
@@ -287,6 +283,7 @@ dependencies = [
  "serde_json",
  "serde_yml",
  "tokio-runtime",
+ "tower-http",
  "url",
 ]
 
@@ -1968,7 +1965,6 @@ version = "0.1.0"
 dependencies = [
  "auth",
  "axum",
- "base64 0.22.1",
  "env_logger",
  "futures",
  "h2c-server",

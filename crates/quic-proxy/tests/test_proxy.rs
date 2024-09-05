@@ -3,16 +3,16 @@ use futures::StreamExt;
 use http_body_util::{BodyExt, Full};
 use hyper::{body::Bytes, StatusCode, Version};
 use quic_proxy::{
-    client::{proxy_client, tls_client_config, ProxyClient, ProxyClientConfig},
+    client::{
+        config::{ProxyClientConfig, ProxyConfig},
+        proxy_client, ProxyClient,
+    },
     quic::client::{quinn_client, quinn_client_config, ClientAuthConfig},
     HttpClient as _,
 };
-use quinn::{rustls, Endpoint};
+use quinn::Endpoint;
 use serde::Deserialize;
-use std::{
-    sync::{Arc, LazyLock},
-    time::Duration,
-};
+use std::{sync::LazyLock, time::Duration};
 use subprocess::{Exec, Popen};
 use tokio::{runtime, time::sleep};
 
@@ -32,20 +32,21 @@ static RUNTIME: LazyLock<runtime::Runtime> = LazyLock::new(|| {
 static EP: LazyLock<Endpoint> = LazyLock::new(|| quinn_client().unwrap());
 static PROXY_CLIENT_CONFIG: LazyLock<ProxyClientConfig> =
     LazyLock::new(|| client_config("postman-echo.com"));
-static TLS_CONFIG: LazyLock<Arc<rustls::ClientConfig>> = LazyLock::new(tls_client_config);
 
 fn client_config(host: &str) -> ProxyClientConfig {
     ProxyClientConfig {
-        proxy_server_addr: "127.0.0.1:8090".parse().unwrap(),
-        proxy_server_name: "proxy-1.example.com".try_into().unwrap(),
-        target_host: host.try_into().unwrap(),
-        target_port: 443,
+        proxy_config: ProxyConfig {
+            proxy_server_addr: "127.0.0.1:8090".parse().unwrap(),
+            proxy_server_name: "proxy-1.example.com".try_into().unwrap(),
+            target_host: host.try_into().unwrap(),
+            target_port: 443,
+        },
         connection_config: Default::default(),
     }
 }
 
 async fn create_client(ep: &Endpoint, pcc: &ProxyClientConfig) -> ProxyClient<Full<Bytes>> {
-    proxy_client(ep, QUIC_CONFIG.clone(), pcc.clone(), TLS_CONFIG.clone())
+    proxy_client(ep, QUIC_CONFIG.clone(), pcc.clone())
         .await
         .unwrap()
 }

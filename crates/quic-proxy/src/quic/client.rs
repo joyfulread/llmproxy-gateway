@@ -10,6 +10,10 @@ pub struct ClientAuthConfig {
     pub cert: PathBuf,
 }
 
+pub fn quinn_client() -> io::Result<Endpoint> {
+    quinn::Endpoint::client((Ipv6Addr::UNSPECIFIED, 0).into())
+}
+
 /// Best save this for reuse (Blocking).
 pub fn quinn_client_config(config: ClientAuthConfig) -> io::Result<quinn::ClientConfig> {
     let key = fs::read(config.key)?;
@@ -17,7 +21,7 @@ pub fn quinn_client_config(config: ClientAuthConfig) -> io::Result<quinn::Client
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "no private key found"))?;
     let cert_chain = fs::read(config.cert)?;
     let cert_chain = rustls_pemfile::certs(&mut &*cert_chain).collect::<Result<_, _>>()?;
-    let mut client_crypto = rustls::ClientConfig::builder()
+    let client_crypto = rustls::ClientConfig::builder()
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(Verifier::new()))
         .with_client_auth_cert(cert_chain, key)
@@ -27,7 +31,6 @@ pub fn quinn_client_config(config: ClientAuthConfig) -> io::Result<quinn::Client
                 format!("failed to build client crypto: {}", e),
             )
         })?;
-    client_crypto.enable_early_data = true;
     let mut client_config = quinn::ClientConfig::new(Arc::new(
         QuicClientConfig::try_from(client_crypto).map_err(|e| {
             io::Error::new(
@@ -38,8 +41,4 @@ pub fn quinn_client_config(config: ClientAuthConfig) -> io::Result<quinn::Client
     ));
     client_config.transport_config(DEFAULT_TRANSPORT_CONFIG.clone());
     Ok(client_config)
-}
-
-pub fn quinn_client() -> io::Result<Endpoint> {
-    quinn::Endpoint::client((Ipv6Addr::UNSPECIFIED, 0).into())
 }

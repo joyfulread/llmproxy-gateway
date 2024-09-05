@@ -1,14 +1,42 @@
-use crate::{opts::ExchangeOAuth, TokioMailer, DEFAULT_MIN_IDLE, DEFAULT_TIMEOUT, MAILER_PROTO};
+use crate::{
+    opts::ExchangeOAuth, TokioMailer, DEFAULT_MIN_IDLE, DEFAULT_TIMEOUT, EXCHANGE_SECRET,
+    MAILER_PROTO,
+};
 use lettre::transport::smtp::{
     authentication::{Credentials, Mechanism},
     PoolConfig,
 };
-use std::{io, time::Duration};
-use tokio::{sync::watch, time::sleep};
+use std::{
+    io,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+use tokio::{
+    sync::watch::{self, Receiver},
+    time::sleep,
+};
 
 const LOGIN_URL: &str = "https://login.microsoftonline.com/";
 const RETRY_ACCESS_TOKEN: u64 = 5;
 const SMTP_SCOPE: &str = "https://outlook.office365.com/.default";
+
+/// Update mailer upon new access_token
+pub fn spawn_mailer_update(mailer: &Arc<Mutex<TokioMailer>>, mut access_token: Receiver<String>) {
+    let mailer = mailer.clone();
+    tokio::spawn(async move {
+        loop {
+            if access_token.changed().await.is_err() {
+                break;
+            }
+            log::info!("succesfully updated access token");
+            let new_mailer = mailer_from_access_token(
+                EXCHANGE_SECRET.user.clone(),
+                access_token.borrow_and_update().clone(),
+            );
+            *mailer.lock().unwrap() = new_mailer;
+        }
+    });
+}
 
 /// Updates access_token and provider mailer.
 pub async fn access_token_provider(
