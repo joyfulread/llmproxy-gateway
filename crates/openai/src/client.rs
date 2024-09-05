@@ -8,7 +8,7 @@ use http_body_util::BodyExt as _;
 use hyper::{
     body::{Body, Bytes, Incoming},
     header::{self, HeaderValue},
-    HeaderMap, Method, Request, Response, StatusCode, Version,
+    HeaderMap, Method, Request, Response, Version,
 };
 use mime::APPLICATION_JSON;
 use quic_proxy::HttpClient;
@@ -101,24 +101,11 @@ where
             let wrapped_error: WrappedError = serde_json::from_slice(bytes.as_ref())
                 .map_err(|e| map_deserialization_error(e, bytes.as_ref()))?;
 
-            if status == StatusCode::TOO_MANY_REQUESTS
-                        // API returns 429 also when:
-                        // "You exceeded your current quota, please check your plan and billing details."
-                        && wrapped_error.error.r#type != Some("insufficient_quota".to_string())
-            {
-                log::warn!("Rate limited: {}", wrapped_error.error.message);
-                return Err(OpenAIError::ApiError {
-                    code: status,
-                    response: bytes,
-                    error: wrapped_error.error,
-                });
-            } else {
-                return Err(OpenAIError::ApiError {
-                    code: status,
-                    response: bytes,
-                    error: wrapped_error.error,
-                });
-            }
+            return Err(OpenAIError::ApiError {
+                code: status,
+                response: bytes,
+                error: wrapped_error.error,
+            });
         }
 
         Ok(response)

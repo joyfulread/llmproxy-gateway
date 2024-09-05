@@ -66,7 +66,13 @@ impl IntoResponse for ChatCompletionResult {
                         response,
                         error,
                     } => {
-                        log::error!("openai error {}", error);
+                        if code == StatusCode::TOO_MANY_REQUESTS
+                                    // API returns 429 also when:
+                                    // "You exceeded your current quota, please check your plan and billing details."
+                                    && error.r#type != Some("insufficient_quota".to_string())
+                        {
+                            log::error!("Rate limited: {}", error.message);
+                        }
                         return (code, response).into_response();
                     }
                     e => {

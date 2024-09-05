@@ -151,11 +151,15 @@ impl AppState {
             let usage = match usage.await {
                 Ok(Ok(usage)) => usage,
                 Ok(Err(_)) => {
-                    log::warn!("error from openai before getting usage, using estimation");
-                    max_usage_estimation(prompt_token_estimate as u32)
+                    log::warn!("error from openai or internal error, not deducting");
+                    CompletionUsage {
+                        prompt_tokens: 0,
+                        completion_tokens: 0,
+                        total_tokens: 0,
+                    }
                 }
                 Err(_) => {
-                    log::warn!("connection finished before getting usage, using estimation");
+                    log::warn!("not getting usage, using estimation");
                     max_usage_estimation(prompt_token_estimate as u32)
                 }
             };
