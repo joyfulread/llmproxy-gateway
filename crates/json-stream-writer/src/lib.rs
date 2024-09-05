@@ -6,26 +6,10 @@ use std::{fmt::Debug, io::Error as IoError};
 use thiserror::Error;
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 
-pub(crate) const WRITER_BUF_SIZE: usize = 1024;
-
-/// A JSON writer implementation which writes data to a [`Write`]
-///
-/// This writer internally buffers data so it is normally not necessary to wrap the provided
-/// writer in a [`std::io::BufWriter`].
-///
-/// The data written to the underlying writer will be valid UTF-8 data if the JSON document
-/// is finished properly by calling [`JsonWriter::finish_document`]. No leading byte order mark (BOM)
-/// is written.
-///
-/// If the underlying writer returns an error of kind [`ErrorKind::Interrupted`], this
-/// JSON writer will keep retrying to write the data.
+/// A JSON writer implementation which writes data to a [`AsyncWrite`]
 pub struct AsyncJsonStreamWriter<W> {
     // When adding more fields to this struct, adjust the Debug implementation below, if necessary
     writer: W,
-    buf: [u8; WRITER_BUF_SIZE],
-    /// Index (starting at 0) within [`buf`](Self::buf) where to write next,
-    /// respectively how many bytes have already been written to the buffer
-    buf_write_pos: usize,
     /// Whether the current array or object is empty, or at top-level whether
     /// at least one value has been written already
     is_empty: bool,
@@ -45,8 +29,6 @@ impl<W: AsyncWrite + Unpin> AsyncJsonStreamWriter<W> {
     pub fn new(writer: W) -> Self {
         Self {
             writer,
-            buf: [0_u8; WRITER_BUF_SIZE],
-            buf_write_pos: 0,
             is_empty: true,
             expects_member_name: false,
             stack: Vec::with_capacity(16),
@@ -62,30 +44,10 @@ impl<W: AsyncWrite + Unpin> AsyncJsonStreamWriter<W> {
 // Implementation with low level byte writing methods
 impl<W: AsyncWrite + Unpin> AsyncJsonStreamWriter<W> {
     async fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), IoError> {
-        let mut pos = 0;
-        while pos < bytes.len() {
-            let copied_count = (self.buf.len() - self.buf_write_pos).min(bytes.len() - pos);
-            self.buf[self.buf_write_pos..(self.buf_write_pos + copied_count)]
-                .copy_from_slice(&bytes[pos..(pos + copied_count)]);
-            self.buf_write_pos += copied_count;
-            pos += copied_count;
-
-            if self.buf_write_pos >= self.buf.len() {
-                // write_all retries on `ErrorKind::Interrupted`, as desired
-                Pin::new(&mut self.writer).write_all(&self.buf).await?;
-                self.buf_write_pos = 0;
-            }
-        }
-
-        Ok(())
+        Pin::new(&mut self.writer).write_all(bytes).await
     }
 
     async fn flush(&mut self) -> Result<(), IoError> {
-        // write_all retries on `ErrorKind::Interrupted`, as desired
-        self.writer
-            .write_all(&self.buf[0..self.buf_write_pos])
-            .await?;
-        self.buf_write_pos = 0;
         self.writer.flush().await
     }
 }

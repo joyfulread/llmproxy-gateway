@@ -15,14 +15,6 @@ pub mod server;
 pub const SUCCESS: i32 = 0;
 pub const HOST_NAME_MAX: usize = 253;
 
-#[repr(u8)]
-pub enum ConnectCode {
-    Connect = CONNECT,
-    Ping = PING,
-}
-pub const CONNECT: u8 = 0;
-pub const PING: u8 = 1;
-
 pub trait HttpClient<B>: Send + Sync + 'static {
     fn request(
         &self,

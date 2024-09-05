@@ -1,4 +1,4 @@
-use crate::CONF;
+use crate::{ACCESS_PRIVATE_KEY, CONF, REFRESH_PRIVATE_KEY};
 use auth::RandBytes;
 use cookie::time;
 use rand::rngs::StdRng;
@@ -9,21 +9,17 @@ pub static DELETE_COOKIE_REFRESH_TOKEN: LazyLock<String> =
 static REFRESH_TOKEN_VALID_FOR: LazyLock<time::Duration> =
     LazyLock::new(|| time::Duration::seconds(CONF.refresh_token_valid_for_secs as i64));
 
-pub fn new_access_token(
-    access_private_key: &auth::EncodingKey,
-    sub: u64,
-) -> Result<String, String> {
+pub fn new_access_token(sub: u64) -> Result<String, String> {
     let claims = auth::AccessToken::new(sub, CONF.access_token_valid_for_secs);
-    auth::encode_claims(&claims, access_private_key).map_err(|e| e.to_string())
+    auth::encode_claims(&claims, &ACCESS_PRIVATE_KEY).map_err(|e| e.to_string())
 }
 
 pub fn new_refresh_token(
-    refresh_private_key: &auth::EncodingKey,
     sub: u64,
     rng: &mut StdRng,
 ) -> Result<(String, auth::RefreshToken, RandBytes), String> {
     let (claims, jti_bytes) = auth::RefreshToken::new(sub, CONF.refresh_token_valid_for_secs, rng);
-    let jwt = auth::encode_claims(&claims, refresh_private_key).map_err(|e| e.to_string())?;
+    let jwt = auth::encode_claims(&claims, &REFRESH_PRIVATE_KEY).map_err(|e| e.to_string())?;
     Ok((jwt, claims, jti_bytes))
 }
 

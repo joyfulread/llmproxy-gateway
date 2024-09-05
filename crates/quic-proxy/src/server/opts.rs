@@ -37,10 +37,10 @@ pub struct ProxyServerConfig {
     /// grace period before server shutdown
     #[serde(default = "default_grace_period")]
     pub grace_period: Option<Duration>,
-    /// timeout for establishing QUIC connection
+    /// timeout for receiving and resolving proxy host name.
     #[serde(default = "default_quic_connect_timeout")]
     pub quic_connect_timeout: Duration,
-    /// timeout for establishing TCP connection
+    /// timeout for making a new tcp connection to target server.
     #[serde(default = "default_tcp_connect_timeout")]
     pub tcp_connect_timeout: Duration,
     /// dns resolve configs

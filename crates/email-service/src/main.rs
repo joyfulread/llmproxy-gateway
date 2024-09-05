@@ -15,7 +15,7 @@ use axum::{
 };
 use clap::Parser as _;
 use email_service::Mail;
-use exchange_oauth::{access_token_provider, mailer_from_access_token};
+use exchange_oauth::{access_token_provider, mailer_from_access_token, spawn_mailer_update};
 use h2c_server::{run_server_h2c, ServerConfig};
 use hyper::StatusCode;
 use lettre::{
@@ -69,22 +69,7 @@ fn main() -> io::Result<()> {
         )));
 
         // update mailer client when access token gets refreshed.
-        {
-            let mailer_rx = mailer.clone();
-            tokio::spawn(async move {
-                loop {
-                    if access_token.changed().await.is_err() {
-                        break;
-                    }
-                    log::info!("succesfully updated access token");
-                    let mailer = mailer_from_access_token(
-                        EXCHANGE_SECRET.user.clone(),
-                        access_token.borrow_and_update().clone(),
-                    );
-                    *mailer_rx.lock().unwrap() = mailer;
-                }
-            });
-        }
+        spawn_mailer_update(&mailer, access_token);
 
         let app = axum::Router::new()
             .route("/send_email", post(send_email))
@@ -94,6 +79,7 @@ fn main() -> io::Result<()> {
     })
 }
 
+/// The only handler.
 async fn send_email(
     State(mailer): State<Arc<Mutex<TokioMailer>>>,
     Json(mail): Json<Mail>,

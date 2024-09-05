@@ -1,16 +1,16 @@
+mod dns;
 pub mod opts;
 
-use crate::{error::Error, quic::stream::QuicStream, CONNECT, HOST_NAME_MAX, PING, SUCCESS};
-use net_parse::Host;
+use crate::{quic::stream::QuicStream, SUCCESS};
+use dns::resolve_addr;
 use opts::NsResolveOptions;
-use quinn::{Connection, Endpoint, Incoming, RecvStream};
-use std::{net::SocketAddr, time::Duration};
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    net::{lookup_host, TcpStream},
-    sync::watch,
-    time::{sleep, timeout},
+use quinn::{
+    rustls::{self, pki_types::ServerName},
+    Connection, Endpoint, Incoming,
 };
+use std::{io, net::SocketAddr, sync::Arc, time::Duration};
+use tokio::{io::AsyncWriteExt, net::TcpStream, sync::watch, time::timeout};
+use tokio_rustls::TlsConnector;
 
 /// Run the server loop, handle shutdown.
 pub async fn run_proxy_server(
@@ -54,6 +54,7 @@ pub async fn run_proxy_server(
     Ok(())
 }
 
+/// loop per endpoint for new connections.
 async fn proxy_server_loop(
     endpoint: Endpoint,
     quic_connect_timeout: Duration,
@@ -62,6 +63,8 @@ async fn proxy_server_loop(
     shutdown_tx: &tokio::sync::watch::Sender<()>,
     ns_options: NsResolveOptions,
 ) {
+    // tls config
+    let tls_config = tls_config();
     loop {
         let Some(incoming) = (tokio::select! {
             biased;
@@ -71,57 +74,84 @@ async fn proxy_server_loop(
             break;
         };
 
-        let shutdown_tx = shutdown_tx.clone();
+        let tls_config = tls_config.clone();
         let close_rx = close_rx.clone();
-        tokio::spawn(async move {
-            let (conn, mut addr) = match timeout(
-                quic_connect_timeout,
-                server_conn_handshake(incoming, ns_options),
-            )
-            .await
-            {
-                Ok(Some(conn)) => conn,
-                Ok(None) => return,
-                Err(_) => {
-                    log::warn!("connection timeout");
-                    return;
-                }
-            };
-            let mut latest_addr = *addr.borrow_and_update();
-            log::info!("Connection addr resolves to {latest_addr}");
-            loop {
-                let (s, r) = tokio::select! {
-                    biased;
-                    stream = conn.accept_bi() => match stream {
-                        Ok(sr) => sr,
-                        Err(e) => {
-                            log::info!("bidi stream closed: {e}");
-                            break;
-                        },
-                    },
-                    addr_changed = addr.changed() => {
-                        if addr_changed.is_err() {
-                            // this should never happen, since proxy_server_loop
-                            // initiates watch channel close by dropping `addr` receiver.
-                            break;
-                        }
-                        latest_addr = *addr.borrow_and_update();
-                        continue;
-                    },
-                    _ = shutdown_tx.closed() => break,
-                };
-                let quic_connection = QuicStream { s, r };
-                let close_rx = close_rx.clone();
-                tokio::spawn(proxy_to_addr(
-                    quic_connection,
-                    latest_addr,
-                    tcp_connect_timeout,
-                    close_rx,
-                ));
-            }
-            drop(close_rx);
-        });
+        let shutdown_tx = shutdown_tx.clone();
+        tokio::spawn(handle_incoming(
+            quic_connect_timeout,
+            tcp_connect_timeout,
+            incoming,
+            tls_config,
+            close_rx,
+            shutdown_tx,
+            ns_options,
+        ));
     }
+}
+
+/// loop per connection for new streams
+async fn handle_incoming(
+    quic_connect_timeout: Duration,
+    tcp_connect_timeout: Duration,
+    incoming: Incoming,
+    tls_config: Arc<rustls::ClientConfig>,
+    close_rx: tokio::sync::watch::Receiver<()>,
+    shutdown_tx: tokio::sync::watch::Sender<()>,
+    ns_options: NsResolveOptions,
+) {
+    let (conn, sni, mut addr) = match timeout(
+        quic_connect_timeout,
+        server_conn_handshake(incoming, ns_options),
+    )
+    .await
+    {
+        Ok(Some(conn)) => conn,
+        Ok(None) => return,
+        Err(_) => {
+            log::warn!("connection timeout");
+            return;
+        }
+    };
+    let mut latest_addr = *addr.borrow_and_update();
+    log::info!("Connection addr resolves to {latest_addr}");
+
+    // handle new streams.
+    loop {
+        let (s, r) = tokio::select! {
+            biased;
+            stream = conn.accept_bi() => match stream {
+                Ok(sr) => sr,
+                Err(e) => {
+                    log::info!("bidi stream closed: {e}");
+                    break;
+                },
+            },
+            // dns refresh
+            addr_changed = addr.changed() => {
+                if addr_changed.is_err() {
+                    // this should never happen, since proxy_server_loop
+                    // initiates watch channel close by dropping `addr` receiver.
+                    break;
+                }
+                latest_addr = *addr.borrow_and_update();
+                continue;
+            },
+            _ = shutdown_tx.closed() => break,
+        };
+        let quic_connection = QuicStream { s, r };
+        let sni = sni.clone();
+        let tls_config = tls_config.clone();
+        let close_rx = close_rx.clone();
+        tokio::spawn(proxy_to_addr(
+            quic_connection,
+            latest_addr,
+            tcp_connect_timeout,
+            sni,
+            tls_config,
+            close_rx,
+        ));
+    }
+    drop(close_rx);
 }
 
 /// Attempt to connect to the ip address upon new bidi stream.
@@ -130,27 +160,46 @@ async fn proxy_to_addr(
     mut quic_connection: QuicStream,
     addr: SocketAddr,
     tcp_connect_timeout: Duration,
+    sni: ServerName<'static>,
+    tls_config: Arc<rustls::ClientConfig>,
     close_rx: tokio::sync::watch::Receiver<()>,
 ) {
-    let mut tcp_stream = match timeout(
-        tcp_connect_timeout,
-        tcp_conn_handshake(&mut quic_connection, addr),
-    )
-    .await
-    {
-        Ok(Ok(Some(tcp_stream))) => tcp_stream,
-        Ok(Ok(None)) => {
-            log::debug!("Health check: PONG");
+    let connect_task = async {
+        let stream = TcpStream::connect(addr).await?;
+        let tls_connector = TlsConnector::from(tls_config);
+        let stream = tls_connector.connect(sni, stream).await;
+        Result::<_, io::Error>::Ok(stream)
+    };
+    let mut tls_stream = match timeout(tcp_connect_timeout, connect_task).await {
+        Ok(Ok(Ok(tls_stream))) => {
+            if !tls_stream
+                .get_ref()
+                .1
+                .alpn_protocol()
+                .is_some_and(|alpn| alpn == ALPN_H2)
+            {
+                log::debug!("alpn error, we only support h2");
+                let _ = quic_connection.shutdown().await;
+                drop(close_rx);
+                return;
+            }
+            tls_stream
+        }
+        Ok(Ok(Err(e))) => {
+            log::debug!("error making tls handshake: {}", e);
+            let _ = quic_connection.shutdown().await;
             drop(close_rx);
             return;
         }
         Ok(Err(e)) => {
-            log::error!("error making tcp connection {e:?}");
+            log::debug!("error making tcp connection: {}", e);
+            let _ = quic_connection.shutdown().await;
             drop(close_rx);
             return;
         }
         Err(_) => {
             log::error!("timeout making tcp connection");
+            let _ = quic_connection.shutdown().await;
             drop(close_rx);
             return;
         }
@@ -158,7 +207,7 @@ async fn proxy_to_addr(
 
     log::info!("start proxying new tcp stream");
 
-    if let Err(e) = tokio::io::copy_bidirectional(&mut tcp_stream, &mut quic_connection).await {
+    if let Err(e) = tokio::io::copy_bidirectional(&mut tls_stream, &mut quic_connection).await {
         log::info!("bidirectional copy closed: {e}");
     }
 
@@ -166,45 +215,12 @@ async fn proxy_to_addr(
     drop(close_rx);
 }
 
-async fn tcp_conn_handshake(
-    quic_connection: &mut QuicStream,
-    addr: SocketAddr,
-) -> Result<Option<TcpStream>, Error> {
-    // read the ping message
-    match quic_connection.read_u8().await {
-        Ok(code) => match code {
-            CONNECT => {
-                // continue on.
-            }
-            PING => {
-                let _ = quic_connection.write_i32(SUCCESS).await;
-                return Ok(None);
-            }
-            _ => return Err(Error::WrongConnectCode),
-        },
-        Err(e) => {
-            return Err(Error::IoError(e));
-        }
-    };
-    match TcpStream::connect(addr).await {
-        Ok(s) => {
-            let _ = quic_connection.write_i32(SUCCESS).await;
-            Ok(Some(s))
-        }
-        Err(e) => {
-            let error = Error::IoError(e);
-            let _ = quic_connection.write_i32(error.as_i32()).await;
-            Err(error)
-        }
-    }
-}
-
-/// Receive the proxied host from client.
+/// Receive the target host name from client.
 /// Send back whether the host is successfully resolved.
 async fn server_conn_handshake(
     incoming: Incoming,
     options: NsResolveOptions,
-) -> Option<(Connection, watch::Receiver<SocketAddr>)> {
+) -> Option<(Connection, ServerName<'static>, watch::Receiver<SocketAddr>)> {
     let conn = match incoming.await {
         Ok(conn) => conn,
         Err(e) => {
@@ -220,106 +236,15 @@ async fn server_conn_handshake(
         }
     };
     match resolve_addr(r, options).await {
-        Ok(addr) => {
+        Ok((sni, addr)) => {
             let _ = s.write_i32(SUCCESS).await;
-            Some((conn, addr))
+            Some((conn, sni, addr))
         }
         Err(e) => {
             let _ = s.write_i32(e.as_i32()).await;
             None
         }
     }
-}
-
-/// Parse host name and resolve address.
-///
-/// Returns a receiver that
-async fn resolve_addr(
-    mut r: RecvStream,
-    options: NsResolveOptions,
-) -> Result<watch::Receiver<SocketAddr>, Error> {
-    let mut bytes = [0u8; HOST_NAME_MAX];
-    let Ok(host_len) = r.read_u8().await else {
-        return Err(Error::ConnectionError);
-    };
-    let host_len = host_len as usize;
-    if host_len > HOST_NAME_MAX {
-        return Err(Error::HostNameTooLong);
-    }
-    if r.read_exact(&mut bytes[0..host_len]).await.is_err() {
-        return Err(Error::IncompleteHostName);
-    }
-    let Ok(port) = r.read_u16().await else {
-        return Err(Error::IncompleteHostName);
-    };
-    let host = std::str::from_utf8(&bytes[0..host_len]).map_err(|e| {
-        log::error!("error parsing host name: {}", e);
-        Error::HostNameError
-    })?;
-    let host = Host::try_from(host).map_err(|e| {
-        log::error!("error parsing host name: {}", e);
-        Error::HostNameError
-    })?;
-
-    // DNS lookup
-    let Some(addr) = lookup_host((host.0.as_str(), port))
-        .await
-        .map_err(|e| {
-            log::error!("error looking up host {} :{}", host.0, e);
-            Error::DnsLookupError
-        })?
-        .next()
-    else {
-        return Err(Error::DnsLookupError);
-    };
-
-    Ok(spawn_dns_refresh(addr, options, host, port))
-}
-
-fn spawn_dns_refresh(
-    initial_addr: SocketAddr,
-    options: NsResolveOptions,
-    host: Host,
-    port: u16,
-) -> watch::Receiver<SocketAddr> {
-    let (tx, rx) = watch::channel(initial_addr);
-    tokio::spawn(async move {
-        loop {
-            sleep(options.ns_refresh_duration).await;
-            let mut retry = 0;
-            let addr = loop {
-                if retry >= options.ns_resolve_max_retry {
-                    // max retry exceeded, end dns resolve task.
-                    break None;
-                }
-                retry += 1;
-                if let Some(addr) = lookup_host((host.0.as_str(), port))
-                    .await
-                    .ok()
-                    .and_then(|mut addrs| addrs.next())
-                {
-                    log::info!("successfully resolved {} to {}", host.0, addr);
-                    break Some(addr);
-                }
-                log::warn!(
-                    "dns resolve of {} failed, will retry in {} sec ({}/{})",
-                    host.0,
-                    options.ns_resolve_retry_gap.as_secs(),
-                    retry,
-                    options.ns_resolve_max_retry
-                );
-                sleep(options.ns_resolve_retry_gap).await;
-            };
-            // if connection closed, stop DNS refresh task.
-            if tx.is_closed() {
-                break;
-            }
-            if let Some(addr) = addr {
-                tx.send(addr).ok();
-            }
-        }
-    });
-    rx
 }
 
 /// listen to shutdown signals, get `sender.closed()` if signaled.
@@ -353,4 +278,15 @@ fn shutdown_signal() -> tokio::sync::watch::Sender<()> {
         drop(signal_rx);
     });
     signal_tx
+}
+
+/// We only support http2 server for target.
+const ALPN_H2: &[u8] = b"h2";
+// const ALPN_H1: &[u8] = b"http/1.1";
+
+/// Initialize a h2/h1 platform tls verifier.
+fn tls_config() -> Arc<rustls::ClientConfig> {
+    let mut config = rustls_platform_verifier::tls_config();
+    config.alpn_protocols = vec![ALPN_H2.into()];
+    Arc::new(config)
 }

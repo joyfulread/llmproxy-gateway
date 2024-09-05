@@ -6,7 +6,6 @@ edition = "2021"
 [dependencies]
 axum.workspace = true
 h2c-server.workspace = true
-h2c-client.workspace = true
 hyper.workspace = true
 net-parse.workspace = true
 auth.workspace = true
@@ -16,11 +15,9 @@ clap.workspace = true
 log.workspace = true
 rand.workspace = true
 serde.workspace = true
-serde_json.workspace = true
 cookie.workspace = true
 base64.workspace = true
 serde_yml.workspace = true
-mime.workspace = true
 keystore.workspace = true
 
 [dev-dependencies]

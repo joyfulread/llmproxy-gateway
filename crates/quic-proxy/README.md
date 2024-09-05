@@ -1,6 +1,3 @@
 # Tcp Proxy With QUIC Using mTLS
 
-## Quirks related to QUIC ref-count
-- connection ref-count is counted in both request (body) and client,
-  has to drop all to close the connection.
-- has to use wait_for_idle() to notify peer properly on close.
+Currently we only support http2-supported target host.s

@@ -3,7 +3,8 @@ use rand::Rng;
 use serde::{Deserialize, Serialize};
 pub const REFRESH_TOKEN_NAME: &str = "refresh_token";
 
-pub type RandBytes = [u8; 16];
+pub const SECRET_LEN: usize = 32;
+pub type RandBytes = [u8; SECRET_LEN];
 
 /// General JWtClaims.
 #[derive(Serialize, Deserialize, Hash)]
@@ -45,7 +46,7 @@ pub struct RefreshExt {
 
 impl RefreshToken {
     pub fn new<R: Rng>(sub: u64, valid_for: u64, rng: &mut R) -> (Self, RandBytes) {
-        let mut jti_bytes = [0u8; 16];
+        let mut jti_bytes = [0u8; 32];
         rng.fill(&mut jti_bytes);
         let jti = BASE64_STANDARD.encode(jti_bytes);
         (
@@ -70,7 +71,7 @@ pub struct SigninChallengeExt {
 
 impl SigninChallengeToken {
     pub fn new<R: Rng>(sub: u64, valid_for: u64, rng: &mut R) -> (Self, RandBytes) {
-        let mut code_bytes = [0u8; 16];
+        let mut code_bytes = [0u8; 32];
         rng.fill(&mut code_bytes);
         let code = BASE64_STANDARD.encode(code_bytes);
         (

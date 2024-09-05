@@ -1,12 +1,12 @@
 pub mod app;
+pub mod handler;
 pub mod opts;
 pub mod tokens;
-pub mod upstream;
 
 use app::AuthApp;
+use auth::EncodingKey;
 use axum::routing::{get, post};
 use clap::Parser as _;
-use h2c_client::{client_h2c, ClientConfig};
 use h2c_server::{run_server_h2c, ServerConfig};
 use keystore::KeyStore;
 use opts::{Config, Opts};
@@ -18,20 +18,15 @@ pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let conf_file = std::fs::read(opts.config_file).unwrap();
     serde_yml::from_slice(&conf_file).unwrap()
 });
+pub static ACCESS_PRIVATE_KEY: LazyLock<EncodingKey> = LazyLock::new(|| {
+    auth::load_encoding_key(&CONF.access_private_key).expect("Failed to load access private key")
+});
+pub static REFRESH_PRIVATE_KEY: LazyLock<EncodingKey> = LazyLock::new(|| {
+    auth::load_encoding_key(&CONF.refresh_private_key).expect("Failed to load access private key")
+});
 
 fn main() -> std::io::Result<()> {
     env_logger::init();
-
-    let access_private_key = Arc::new(
-        auth::load_encoding_key(&CONF.access_private_key)
-            .expect("Failed to load access private key"),
-    );
-    let refresh_private_key = Arc::new(
-        auth::load_encoding_key(&CONF.refresh_private_key)
-            .expect("Failed to load refresh private key"),
-    );
-    let client = client_h2c(CONF.credentials_api_addr.clone(), ClientConfig::default())
-        .expect("failed to create h2c client");
 
     // init runtime
     let rt = tokio::init_runtime(CONF.workers).expect("failed to start runtime");
@@ -44,18 +39,14 @@ fn main() -> std::io::Result<()> {
         );
 
         let app_state = AuthApp {
-            access_private_key,
-            refresh_private_key,
             key_store,
-            credentials_api_path: CONF.credentials_api_path.clone(),
-            client,
             rng: Arc::new(Mutex::new(StdRng::from_entropy())),
         };
 
         let app = axum::Router::new()
-            .route("/auth/refresh", post(app::refresh))
-            .route("/auth/signout", post(app::signout))
-            .route("/auth/signin", get(app::signin))
+            .route("/auth/refresh", post(handler::refresh))
+            .route("/auth/signout", post(handler::signout))
+            .route("/auth/signin", get(handler::signin))
             .with_state(app_state);
 
         run_server_h2c(&app, &CONF.bind, ServerConfig::default()).await

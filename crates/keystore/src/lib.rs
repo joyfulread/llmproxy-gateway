@@ -8,13 +8,6 @@ pub struct KeyStore {
     conn: MultiplexedConnection,
 }
 
-pub fn make_key(prefix: &'static [u8], key: &[u8]) -> Vec<u8> {
-    let mut token_key = Vec::with_capacity(prefix.len() + key.len());
-    token_key.extend_from_slice(prefix);
-    token_key.extend_from_slice(key);
-    token_key
-}
-
 impl KeyStore {
     pub async fn new(redis_url: &str) -> Result<Self, String> {
         let redis =
