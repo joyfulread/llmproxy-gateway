@@ -120,9 +120,9 @@ impl KeyStore {
         member: M,
     ) -> Option<u64> {
         let mut conn = self.conn.clone();
-        let result: Result<u64, _> = conn.zscore(key, member).await;
+        let result: Result<Option<u64>, _> = conn.zscore(key, member).await;
         match result {
-            Ok(score) => Some(score),
+            Ok(score) => score,
             Err(e) => {
                 log::warn!("error zscore from redis: {}", e);
                 None
