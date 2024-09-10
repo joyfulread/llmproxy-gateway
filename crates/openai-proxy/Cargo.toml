@@ -37,7 +37,7 @@ data-url = "0.3.1"
 imagesize = "0.13.0"
 tower-http = { version = "0.5.2", features = ["limit"] }
 async-ringbuf = "0.3.1"
-tokio-util = { version = "0.7.11", features = ["io", "compat"] }
+tokio-util = { version = "0.7.12", features = ["io", "compat"] }
 bytes = "1.7.1"
 futures.workspace = true
 
