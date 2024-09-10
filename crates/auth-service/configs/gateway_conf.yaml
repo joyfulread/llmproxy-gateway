@@ -18,11 +18,11 @@ services:
             methods_allowed: ["POST"]
             jwt_public_key: "keys/eddsa_mock-refresh_public.pem"
             ip_rate_limit:
-              limit: 1
-              duration: 5
+              limit: 5
+              duration: 60
             user_id_rate_limit:
               limit: 1
-              duration: 15
+              duration: 60
             body_size_limit: 0
             auth:
               type: "cookie"
@@ -32,9 +32,11 @@ services:
             methods_allowed: ["POST"]
             jwt_public_key: "keys/eddsa_mock-refresh_public.pem"
             ip_rate_limit:
-              limit: 1
+              limit: 10
+              duration: 60
             user_id_rate_limit:
-              limit: 1
+              limit: 5
+              duration: 60
             body_size_limit: 0
             auth:
               type: "cookie"
@@ -44,9 +46,11 @@ services:
             methods_allowed: ["GET"]
             jwt_public_key: "keys/eddsa_mock-auth_public.pem"
             ip_rate_limit:
-              limit: 1
+              limit: 10
+              duration: 60
             user_id_rate_limit:
-              limit: 1
+              limit: 5
+              duration: 60
             body_size_limit: 0
             auth:
               type: "query"
@@ -57,7 +61,8 @@ services:
             # A Turnstile token can have up to 2048 characters.
             body_size_limit: 2560
             ip_rate_limit:
-              limit: 1
+              limit: 10
+              duration: 60
             auth: null
           - path: "/signup/email"
             backend: "auth_front"
@@ -65,14 +70,15 @@ services:
             # A Turnstile token can have up to 2048 characters.
             body_size_limit: 2560
             ip_rate_limit:
-              limit: 1
-              duration: 10
+              limit: 10
+              duration: 60
             auth: null
           - path: "/signup/verify_email"
             backend: "auth_front"
             methods_allowed: ["POST"]
             ip_rate_limit:
-              limit: 1
+              limit: 20
+              duration: 60
             auth: null
           - path: "/api/counter"
             backend: "front"
@@ -83,6 +89,8 @@ services:
           - path: "/*"
             backend: "static_web_server"
             methods_allowed: ["GET"]
+            ip_rate_limit:
+              limit: 20
             auth: null
 
 backends:

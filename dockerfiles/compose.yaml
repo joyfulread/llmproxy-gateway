@@ -95,7 +95,7 @@ services:
       dockerfile: dockerfiles/static-web-server/Dockerfile
     volumes:
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
-      - /root/dockerfiles/auth-demo.com:/assets:ro
+      - /root/public:/public:ro
     pull_policy: never
     logging:
       driver: json-file

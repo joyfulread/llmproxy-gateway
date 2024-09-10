@@ -24,11 +24,12 @@ fn main() -> std::io::Result<()> {
             "/",
             ServeDir::new(&CONF.root)
                 .precompressed_br()
-                .append_index_html_on_directories(true)
+                .precompressed_gzip()
+                .append_index_html_on_directories(CONF.append_index_html_on_directories)
                 .not_found_service(
-                    ServeFile::new_with_mime(&CONF.page_404, &mime::TEXT_HTML_UTF_8)
-                        .precompressed_br(),
-                    // TODO: support multiple precompressed files.
+                    ServeFile::new_with_mime(&CONF.fallback, &mime::TEXT_HTML_UTF_8)
+                        .precompressed_br()
+                        .precompressed_gzip(),
                 ),
         );
         run_server_h2c(&app, &CONF.bind, ServerConfig::default()).await

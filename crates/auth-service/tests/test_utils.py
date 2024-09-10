@@ -31,13 +31,6 @@ def cargo_build_release():
     ]).wait()
 
 
-def br_compress():
-    subprocess.Popen([
-        "dockerfiles/br-compress.sh",
-        "dockerfiles/auth-demo.com"
-    ]).wait()
-
-
 def run_mock_server(log_level: str = "info"):
     PROCESSES[MOCK_SERVER_KEY] = subprocess.Popen(
         [
@@ -106,7 +99,6 @@ def run_static_server(log_level: str = "info"):
 
 def run_all_services():
     cargo_build_release()
-    br_compress()
     run_mock_server()
     run_auth_server()
     run_auth_service()

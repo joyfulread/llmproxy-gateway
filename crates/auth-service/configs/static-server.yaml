@@ -1,4 +1,4 @@
 bind: unix:/tmp/static-server.sock
-root: dockerfiles/auth-demo.com/
-page_404: dockerfiles/auth-demo.com/404.html
+root: ../../WebProjects/llm4free/.output/public/
+fallback: ../../WebProjects/llm4free/.output/public/index.html
 workers: 1
