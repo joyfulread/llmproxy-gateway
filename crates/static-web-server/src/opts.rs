@@ -18,11 +18,17 @@ pub struct Config {
     pub bind: SocketAddr,
     /// Path to the root dir.
     pub root: PathBuf,
-    /// Page 404.
-    pub page_404: PathBuf,
+    /// Fallback page.
+    pub fallback: PathBuf,
+    #[serde(default = "default_append_index_html_on_directories")]
+    pub append_index_html_on_directories: bool,
     /// Number of runtime threads.
     #[serde(default = "default_workers")]
     pub workers: usize,
+}
+
+fn default_append_index_html_on_directories() -> bool {
+    true
 }
 
 fn default_workers() -> usize {
