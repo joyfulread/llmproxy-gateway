@@ -27,7 +27,6 @@ h2c-server = { path = "crates/h2c-server" }
 h2c-client = { path = "crates/h2c-client" }
 json-stream-writer = { path = "crates/json-stream-writer" }
 keystore = { path = "crates/keystore" }
-llmproxy-gateway = { path = "crates/llmproxy-gateway" }
 net-parse = { path = "crates/net-parse" }
 openai = { path = "crates/openai" }
 quic-proxy = { path = "crates/quic-proxy" }
@@ -66,11 +65,11 @@ hyper-util = { version = "0.1", default-features = false, features = [
 jsonwebtoken = "9.3"
 log = "0.4"
 mime = "0.3"
-pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }
-pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }
-pingora-core = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }
-pingora-load-balancing = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }
-pingora-proxy = { git = "https://github.com/Congyuwang/pingora", rev = "731b721a37720f04575e6ac1aaacbcc875fdd2af" }
+pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "3bd98b165317db945f3c019c07ee72265e1f6143" }
+pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "3bd98b165317db945f3c019c07ee72265e1f6143" }
+pingora-core = { git = "https://github.com/Congyuwang/pingora", rev = "3bd98b165317db945f3c019c07ee72265e1f6143" }
+pingora-load-balancing = { git = "https://github.com/Congyuwang/pingora", rev = "3bd98b165317db945f3c019c07ee72265e1f6143" }
+pingora-proxy = { git = "https://github.com/Congyuwang/pingora", rev = "3bd98b165317db945f3c019c07ee72265e1f6143" }
 quinn = "0.11.5"
 rand = "0.8"
 redis = { version = "0.26.1", features = ["tokio-comp"] }

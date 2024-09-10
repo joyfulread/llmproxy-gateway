@@ -14,6 +14,7 @@ fn main() -> Result<(), String> {
 
     // create server and bootstrap
     let mut server = Server::new(opt).map_err(|e| format!("Failed to create server: {}", e))?;
+    server.sentry = proxy_services.sentry.map(|dsn| dsn.into());
     server.bootstrap();
 
     // add auxiliary services: health check, prometheus, sentry
@@ -21,7 +22,6 @@ fn main() -> Result<(), String> {
     if let Some(prometheus) = proxy_services.prometheus {
         server.add_service(prometheus);
     }
-    server.sentry = proxy_services.sentry;
 
     // add services
     for service in proxy_services.services {
