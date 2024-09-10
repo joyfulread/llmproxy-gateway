@@ -59,14 +59,14 @@ impl ProxyHttp for GateWay {
     }
 
     async fn request_filter(&self, session: &mut Session, ctx: &mut Self::CTX) -> Result<bool> {
-        if session.is_http2() {
+        let endpoints = if session.is_http2() {
             let Some(host) = session.req_header().uri.host() else {
                 return Self::reject(StatusCode::BAD_REQUEST, session, ctx).await;
             };
             let Some(endpoints) = self.hosts.get(host) else {
                 return Self::reject(StatusCode::NOT_FOUND, session, ctx).await;
             };
-            self.request_filter_inner(endpoints, session, ctx).await
+            endpoints
         } else {
             let host_uri = session
                 .get_header(HOST)
@@ -78,8 +78,9 @@ impl ProxyHttp for GateWay {
             let Some(endpoints) = self.hosts.get(host) else {
                 return Self::reject(StatusCode::NOT_FOUND, session, ctx).await;
             };
-            self.request_filter_inner(endpoints, session, ctx).await
-        }
+            endpoints
+        };
+        self.request_filter_inner(endpoints, session, ctx).await
     }
 
     async fn upstream_peer(

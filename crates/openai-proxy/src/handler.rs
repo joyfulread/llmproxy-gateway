@@ -39,6 +39,8 @@ pub enum CheckQuota {
     InternalError,
 }
 
+// TODO: optimize the memory usage and copying of the whole pipeline.
+
 pub async fn handle_chat_completion(
     State(app): State<AppState>,
     TypedHeader(auth): TypedHeader<Authorization<Bearer>>,

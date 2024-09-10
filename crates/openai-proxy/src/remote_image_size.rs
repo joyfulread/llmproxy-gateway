@@ -5,6 +5,7 @@ use reqwest::{blocking::Client, Url};
 
 use crate::image::ImagePricingInfo;
 
+// TODO: optimize with dynamic reading with limit.
 const IMAGE_SIZE_LIMIT: usize = 16 * 1024;
 
 /// WARNING: BLOCKING!!!!

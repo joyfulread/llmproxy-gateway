@@ -22,9 +22,9 @@ struct VerifySuccess {
 }
 
 #[derive(Deserialize)]
-struct VerifyContent {
-    hostname: String,
-    action: String,
+struct VerifyContent<'a> {
+    hostname: &'a str,
+    action: &'a str,
     // cdata: "sessionid-123456789"
 }
 
@@ -80,7 +80,7 @@ impl AppState {
                 return false;
             }
         };
-        rsp.action == expected_action && expected_host_names.contains(&rsp.hostname)
+        rsp.action == expected_action && expected_host_names.iter().any(|n| n == rsp.hostname)
     }
 }
 

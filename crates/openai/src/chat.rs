@@ -3,21 +3,11 @@ use async_openai::config::Config;
 pub use async_openai::types::{
     CreateChatCompletionRequest, CreateChatCompletionResponse, CreateChatCompletionStreamResponse,
 };
-use eventsource_stream::Event;
-use futures::Stream;
 use hyper::{
     body::{Body, Incoming},
     Response,
 };
 use quic_proxy::HttpClient;
-use std::pin::Pin;
-
-pub type ChatCompletionResponseStream = Pin<
-    Box<
-        dyn Stream<Item = Result<(Option<CreateChatCompletionStreamResponse>, Event), OpenAIError>>
-            + Send,
-    >,
->;
 
 /// Given a list of messages comprising a conversation, the model will return a response.
 ///

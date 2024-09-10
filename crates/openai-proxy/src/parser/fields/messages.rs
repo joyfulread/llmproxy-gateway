@@ -13,6 +13,9 @@ use tokio::io::AsyncWrite;
 
 use super::value::NullableValueState;
 
+// TODO: optimize memory usage of messages parsing.
+// TODO: protect from memory usage attack (concurrency limit + more granular memory restriction).
+
 /// [`openai::types::CreateChatCompletionRequest::messages`]
 #[derive(Debug)]
 pub struct MessagesState {
