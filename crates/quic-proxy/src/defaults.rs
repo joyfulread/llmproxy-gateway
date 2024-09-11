@@ -29,7 +29,7 @@ pub const DEFAULT_NS_RESOLVE_OPTIONS: NsResolveOptions = NsResolveOptions {
 
 const DEFAULT_MAX_BIDI: VarInt = VarInt::from_u32(1024);
 const DEFAULT_MAX_UNI: VarInt = VarInt::from_u32(0);
-const DEFAULT_MAX_IDLE_TIMEOUT: VarInt = VarInt::from_u32(1000); // 1s
+const DEFAULT_MAX_IDLE_TIMEOUT: VarInt = VarInt::from_u32(2000); // 2s
 const DEFAULT_KEEP_ALIVE: Duration = Duration::from_millis(500); // 0.5s
 const DEFAULT_INIT_RTT: Duration = Duration::from_millis(200); // rtt 200ms
 const RECEIVE_WINDOW: VarInt = VarInt::from_u32(100 * 1024 * 1024 / 8 * 200 / 1000); // 100Mbits * 200ms
