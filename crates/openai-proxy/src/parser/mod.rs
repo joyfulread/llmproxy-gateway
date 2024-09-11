@@ -4,7 +4,12 @@ use actson::{feeder::JsonFeeder, tokio::AsyncBufReaderJsonFeeder, JsonEvent, Jso
 use chat_completion::{ChatCompletionContext, ChatCompletionState};
 use io::json_parse_error;
 use json_stream_writer::AsyncJsonStreamWriter;
-use tokio::io::{AsyncRead, AsyncWrite, BufReader};
+use tokio::{
+    io::{AsyncRead, AsyncWrite, BufReader},
+    time::timeout,
+};
+
+use crate::FILL_BUF_TIMEOUT;
 
 pub mod chat_completion;
 pub mod fields;
@@ -96,11 +101,12 @@ where
     while let Some(event) = json_parser.next_event().map_err(json_parse_error)? {
         let _ = match event {
             JsonEvent::NeedMoreInput => {
-                json_parser
-                    .feeder
-                    .fill_buf()
-                    .await
-                    .map_err(json_parse_error)?;
+                let fill_result_timeout = timeout(FILL_BUF_TIMEOUT, json_parser.feeder.fill_buf());
+                match fill_result_timeout.await {
+                    Ok(Ok(_)) => Ok(()),
+                    Ok(Err(e)) => Err(json_parse_error(e)),
+                    Err(_) => Err(json_parse_error("read timeout")),
+                }?;
                 parser_state
                     .push_event(
                         ParseEvent::FillInput,
