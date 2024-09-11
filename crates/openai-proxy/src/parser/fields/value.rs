@@ -101,7 +101,7 @@ impl PushEventNotify for NullableValueState {
             ParseEvent::Json(JsonEvent::ValueString) => {
                 let buf = parser.current_buffer();
                 let decoder = self.init_writer(writer).await?;
-                if !decoder.check_new_bytes(buf, false) {
+                if !decoder.check_new_bytes(buf, true) {
                     return Err(json_parse_error("utf8 error"));
                 }
                 writer.write_string_value_writer(buf).await?;
@@ -115,7 +115,7 @@ impl PushEventNotify for NullableValueState {
             ParseEvent::Json(JsonEvent::FieldName) => {
                 let buf = parser.current_buffer();
                 let decoder = self.init_writer(writer).await?;
-                if !decoder.check_new_bytes(buf, false) {
+                if !decoder.check_new_bytes(buf, true) {
                     return Err(json_parse_error("utf8 error"));
                 }
                 writer.write_name_writer(buf).await?;
