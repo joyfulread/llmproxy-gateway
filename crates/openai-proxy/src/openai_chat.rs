@@ -74,6 +74,8 @@ async fn process_response_body_non_stream(
     };
     if let Some(usage) = usage.usage {
         validated.unfreeze_and_deduct(app, usage).await;
+    } else {
+        validated.estimate(app).await;
     }
     (StatusCode::OK, bytes).into_response()
 }
