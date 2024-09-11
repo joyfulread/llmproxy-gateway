@@ -61,10 +61,16 @@ where
     }
 }
 
+#[derive(Debug)]
+pub struct DataUsage(pub usize);
+
 pub async fn parse_chat_completion<R, W>(
     reader: R,
     writer: W,
-) -> Result<(ChatCompletionContext, ShouldSend<W>), std::io::Error>
+) -> (
+    Result<(ChatCompletionContext, ShouldSend<W>), std::io::Error>,
+    DataUsage,
+)
 where
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin + Send,
@@ -82,10 +88,14 @@ where
     )
     .await;
 
-    match output {
+    let data_usage = DataUsage(json_parser.parsed_bytes());
+
+    let result = match output {
         Ok(_) => Ok((parser_context, ShouldSend { output_writer })),
         Err(e) => Err(e),
-    }
+    };
+
+    (result, data_usage)
 }
 
 pub async fn parse_loop<R, W>(
@@ -142,9 +152,8 @@ mod test_chat_completion {
     async fn test_with_data(data: &CreateChatCompletionRequest) -> CreateChatCompletionRequest {
         let json = serde_json::to_vec(&data).unwrap();
         let mut output = Vec::new();
-        let (context, should_send) = parse_chat_completion(json.as_slice(), &mut output)
-            .await
-            .unwrap();
+        let (parse_result, _) = parse_chat_completion(json.as_slice(), &mut output).await;
+        let (context, should_send) = parse_result.unwrap();
         should_send
             .confirm(context.stream.is_some_and(|o| o))
             .await
@@ -216,9 +225,8 @@ mod test_chat_completion {
     async fn test_request_with_max_tokens_and_temperature_int() {
         let json = r#"{"messages":[{"role":"user","content":"Describe the weather."}],"model":"gpt-3.5-turbo","max_tokens":150,"service_tier":null,"temperature":1}"#;
         let mut output = Vec::new();
-        let (context, should_send) = parse_chat_completion(json.as_bytes(), &mut output)
-            .await
-            .unwrap();
+        let (parse_result, _) = parse_chat_completion(json.as_bytes(), &mut output).await;
+        let (context, should_send) = parse_result.unwrap();
         should_send
             .confirm(context.stream.is_some_and(|o| o))
             .await

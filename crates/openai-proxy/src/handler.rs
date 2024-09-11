@@ -22,7 +22,7 @@ use crate::{
     parser::{
         chat_completion::ChatCompletionContext,
         io::{new_body, RequestWriter},
-        parse_chat_completion, ShouldSend,
+        parse_chat_completion, DataUsage, ShouldSend,
     },
     tokenizer::get_token_counter,
     AppState, OpenaiClient,
@@ -46,6 +46,7 @@ pub async fn handle_chat_completion(
     // Check whether the API is active.
     // Concurrency limitation.
     let bearer = auth.token();
+    // must ensure that api has a positive balance
     if !app.check_api_key(bearer).await {
         return StatusCode::UNAUTHORIZED.into_response();
     }
@@ -53,8 +54,12 @@ pub async fn handle_chat_completion(
 
     // Send user request to openai:
     // body -> parser -> openai_response
+    // Account for request data usage.
     let openai_client = app.openai_client.clone();
-    let (openai_response, should_send, context) = match proxy_request(body, openai_client).await {
+    let (parse_result, data_usage) = proxy_request(body, openai_client).await;
+    app.deduct_data_usage(data_usage).await;
+
+    let (openai_response, should_send, context) = match parse_result {
         Ok(next_step) => next_step,
         Err(response) => return response,
     };
@@ -94,14 +99,17 @@ pub async fn handle_chat_completion(
 async fn proxy_request(
     body: Body,
     openai_client: Arc<OpenaiClient>,
-) -> Result<
-    (
-        JoinHandle<Result<Response<Incoming>, OpenAIError>>,
-        ShouldSend<RequestWriter>,
-        ChatCompletionContext,
-    ),
-    Response,
-> {
+) -> (
+    Result<
+        (
+            JoinHandle<Result<Response<Incoming>, OpenAIError>>,
+            ShouldSend<RequestWriter>,
+            ChatCompletionContext,
+        ),
+        Response,
+    >,
+    DataUsage,
+) {
     const RING_BUF_SIZE: usize = 4096;
 
     // json-parser -> write -> async-ring-buffer -> buffer -> bytes chunks -> openai
@@ -119,33 +127,33 @@ async fn proxy_request(
         .compat();
 
     // read from user response, parse json, and write to openai
-    let parse_result = parse_chat_completion(inbound_reader, outbound_writer).await;
+    let (parse_result, data_usage) = parse_chat_completion(inbound_reader, outbound_writer).await;
 
     // error transformation.
-    let (context, should_send) = match parse_result {
-        Ok(next_step) => next_step,
+    let result = match parse_result {
+        Ok((context, should_send)) => Ok((openai_response, should_send, context)),
         Err(e) => match e.kind() {
             io::ErrorKind::InvalidInput => {
                 let error_kind = e.kind();
                 if let Some(source) = e.into_inner() {
-                    return Err((
+                    Err((
                         StatusCode::BAD_REQUEST,
                         invalid_json_error(&source.to_string()),
                     )
-                        .into_response());
+                        .into_response())
                 } else {
                     log::warn!("error while processing input json: {error_kind}");
-                    return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+                    Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
                 }
             }
             _ => {
                 log::warn!("error while processing input json: {e}");
-                return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+                Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
             }
         },
     };
 
-    Ok((openai_response, should_send, context))
+    (result, data_usage)
 }
 
 pub struct ValidatedInfo {

@@ -1,5 +1,4 @@
 mod error_responses;
-mod firewall;
 mod handler;
 mod openai;
 mod openai_chat;

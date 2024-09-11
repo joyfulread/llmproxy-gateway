@@ -15,11 +15,14 @@ use tokio::time::sleep;
 
 use crate::{
     handler::{CheckQuota, FreezeId},
+    parser::DataUsage,
     AppState,
 };
 
 static CHECK_API_KEY_URI: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal/user/check_api_key"));
+// static DEDUCT_DATA_USAGE_URI: LazyLock<Uri> =
+//     LazyLock::new(|| Uri::from_static("http://internal/user/deduct_data_usage"));
 static CHECK_AND_FREEZE_QUOTA_URI: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal/user/check_and_freeze_quota"));
 static DEDUCT_AND_UNFREEZE_URI: LazyLock<Uri> =
@@ -27,6 +30,9 @@ static DEDUCT_AND_UNFREEZE_URI: LazyLock<Uri> =
 const MAX_COMPLETION_USAGE: u32 = 4096;
 
 impl AppState {
+    /// This should return:
+    /// 1. current balance
+    /// 2. various limits
     pub async fn check_api_key(&self, bearer: &str) -> bool {
         let req = match Request::builder()
             .version(Version::HTTP_2)
@@ -116,6 +122,10 @@ impl AppState {
             }
             _ => CheckQuota::InternalError,
         }
+    }
+
+    pub async fn deduct_data_usage(&self, _data_usage: DataUsage) {
+        // TODO:
     }
 
     // Pass `usage: None` to use maximum token estimation.
