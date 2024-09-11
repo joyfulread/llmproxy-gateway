@@ -12,7 +12,7 @@ use tokio::{
     time::timeout,
 };
 
-use crate::FILL_BUF_TIMEOUT;
+use crate::{FILL_BUF_TIMEOUT, JSON_BUFFER_LIMIT, JSON_MAX_DEPTH};
 
 pub mod chat_completion;
 pub mod fields;
@@ -78,11 +78,11 @@ where
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin + Send,
 {
-    const MAX_DEPTH: usize = 32;
     let mut json_parser = JsonParser::new_with_options(
         AsyncBufReaderJsonFeeder::new(BufReader::new(reader)),
         JsonParserOptionsBuilder::default()
-            .with_max_depth(MAX_DEPTH)
+            .with_max_depth(JSON_MAX_DEPTH)
+            .with_max_buffer(Some(JSON_BUFFER_LIMIT))
             .with_streaming(false)
             .build(),
     );

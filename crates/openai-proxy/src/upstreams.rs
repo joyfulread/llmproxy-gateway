@@ -21,6 +21,7 @@ use crate::{
 
 static CHECK_API_KEY_URI: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal/user/check_api_key"));
+// TODO:
 // static DEDUCT_DATA_USAGE_URI: LazyLock<Uri> =
 //     LazyLock::new(|| Uri::from_static("http://internal/user/deduct_data_usage"));
 static CHECK_AND_FREEZE_QUOTA_URI: LazyLock<Uri> =
@@ -124,8 +125,9 @@ impl AppState {
         }
     }
 
-    pub async fn deduct_data_usage(&self, _data_usage: DataUsage) {
-        // TODO:
+    pub async fn deduct_data_usage(&self, data_usage: DataUsage) {
+        // TODO: send this to deduct usage
+        log::info!("data usage: {}", data_usage.0)
     }
 
     // Pass `usage: None` to use maximum token estimation.

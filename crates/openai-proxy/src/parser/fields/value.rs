@@ -52,7 +52,7 @@ impl NullableValueState {
         }
         Ok(self
             .writing_string
-            .get_or_insert_with(|| Utf8StreamChecker::new()))
+            .get_or_insert_with(Utf8StreamChecker::new))
     }
 }
 

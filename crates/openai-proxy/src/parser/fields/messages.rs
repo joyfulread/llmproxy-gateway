@@ -115,15 +115,15 @@ impl PushEventNotify for MessagesState {
                 debug_assert_eq!(push_local, push_remote);
                 if let (Poll::Ready(()), Poll::Ready(())) = (push_remote, push_local) {
                     let local_writer = local.take().unwrap();
-                    let mut buffer = local_writer.finish_document().await?;
+                    let mut message_buffer = local_writer.finish_document().await?;
                     let message: ChatCompletionRequestMessage =
-                        serde_json::from_slice(&buffer).map_err(json_parse_error)?;
-                    token_count_info(&mut ctx.token_count_info, message)?;
+                        serde_json::from_slice(&message_buffer).map_err(json_parse_error)?;
+                    token_count_info(&mut ctx.token_count_info, message, &mut ctx.text_bytes)?;
 
                     // clear buffer for message parsing reuse.
                     self.count += 1;
-                    buffer.clear();
-                    self.state = MessagesStateInner::InArray(Some(buffer));
+                    message_buffer.clear();
+                    self.state = MessagesStateInner::InArray(Some(message_buffer));
                 }
                 Ok(Poll::Pending)
             }

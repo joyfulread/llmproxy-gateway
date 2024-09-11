@@ -35,6 +35,7 @@ pub struct ChatCompletionContext {
     pub stream: Option<bool>, // some and true
     pub messages_count: usize,
     pub token_count_info: Vec<TokenCountInfo>,
+    pub(crate) text_bytes: usize, // we limit maximum number of bytes for text
 }
 
 impl PushEventNotify for ChatCompletionState {
