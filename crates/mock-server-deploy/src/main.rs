@@ -97,7 +97,6 @@ async fn check_api_key(TypedHeader(token): TypedHeader<Authorization<Bearer>>) -
 pub struct CreditCheck {
     pub model_id: String,
     pub input_token_estimate: usize,
-    pub data_usage: usize,
 }
 /// POST
 async fn check_and_freeze_quota(
@@ -128,7 +127,6 @@ pub struct CompletionUsage {
 #[derive(Deserialize, Debug)]
 pub struct DeductQuota {
     pub model_id: String,
-    pub data_usage: usize,
     pub freeze_id: u64,
     // if None, then we don't have usage info, force deduct frozen credit!
     pub usage: Option<CompletionUsage>,

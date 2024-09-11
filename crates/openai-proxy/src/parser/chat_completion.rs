@@ -35,7 +35,6 @@ pub struct ChatCompletionContext {
     pub stream: Option<bool>, // some and true
     pub messages_count: usize,
     pub token_count_info: Vec<TokenCountInfo>,
-    pub parsed_bytes: usize,
 }
 
 impl PushEventNotify for ChatCompletionState {

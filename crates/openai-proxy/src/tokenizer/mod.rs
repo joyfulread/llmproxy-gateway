@@ -114,34 +114,34 @@ pub fn token_count_info(
     match msg {
         ChatCompletionRequestMessage::System(msg) => {
             token_count_info.push(TokenCountInfo::Role("system"));
-            match &msg.content {
+            match msg.content {
                 ChatCompletionRequestSystemMessageContent::Text(text) => {
-                    token_count_info.push(TokenCountInfo::Text(text.to_string()));
+                    token_count_info.push(TokenCountInfo::Text(text.into_owned()));
                 }
                 ChatCompletionRequestSystemMessageContent::Array(texts) => {
-                    texts.iter().for_each(|text| match text {
+                    texts.into_iter().for_each(|text| match text {
                         ChatCompletionRequestSystemMessageContentPart::Text(text) => {
-                            token_count_info.push(TokenCountInfo::Text(text.text.to_string()))
+                            token_count_info.push(TokenCountInfo::Text(text.text.into_owned()))
                         }
                     })
                 }
             };
-            if let Some(name) = &msg.name {
-                token_count_info.push(TokenCountInfo::Text(name.to_string()));
+            if let Some(name) = msg.name {
+                token_count_info.push(TokenCountInfo::Text(name.into_owned()));
                 token_count_info.push(TokenCountInfo::TokenPerName);
             }
         }
         ChatCompletionRequestMessage::User(msg) => {
             token_count_info.push(TokenCountInfo::Role("user"));
-            match &msg.content {
+            match msg.content {
                 ChatCompletionRequestUserMessageContent::Text(text) => {
-                    token_count_info.push(TokenCountInfo::Text(text.to_string()));
+                    token_count_info.push(TokenCountInfo::Text(text.into_owned()));
                 }
                 ChatCompletionRequestUserMessageContent::Array(texts) => {
                     for text in texts {
                         match text {
                             ChatCompletionRequestUserMessageContentPart::Text(text) => {
-                                token_count_info.push(TokenCountInfo::Text(text.text.to_string()));
+                                token_count_info.push(TokenCountInfo::Text(text.text.into_owned()));
                             }
                             ChatCompletionRequestUserMessageContentPart::ImageUrl(url) => {
                                 if let Ok(data_url) = DataUrl::process(&url.image_url.url) {
@@ -169,59 +169,59 @@ pub fn token_count_info(
                     }
                 }
             };
-            if let Some(name) = &msg.name {
-                token_count_info.push(TokenCountInfo::Text(name.to_string()));
+            if let Some(name) = msg.name {
+                token_count_info.push(TokenCountInfo::Text(name.into_owned()));
                 token_count_info.push(TokenCountInfo::TokenPerName);
             }
         }
         ChatCompletionRequestMessage::Assistant(msg) => {
             token_count_info.push(TokenCountInfo::Role("assistant"));
-            match &msg.content {
+            match msg.content {
                 Some(ChatCompletionRequestAssistantMessageContent::Text(text)) => {
-                    token_count_info.push(TokenCountInfo::Text(text.to_string()));
+                    token_count_info.push(TokenCountInfo::Text(text.into_owned()));
                 }
                 Some(ChatCompletionRequestAssistantMessageContent::Array(texts)) => {
-                    texts.iter().for_each(|text| match text {
+                    texts.into_iter().for_each(|text| match text {
                         ChatCompletionRequestAssistantMessageContentPart::Text(text) => {
-                            token_count_info.push(TokenCountInfo::Text(text.text.to_string()));
+                            token_count_info.push(TokenCountInfo::Text(text.text.into_owned()));
                         }
                         ChatCompletionRequestAssistantMessageContentPart::Refusal(text) => {
-                            token_count_info.push(TokenCountInfo::Text(text.refusal.to_string()));
+                            token_count_info.push(TokenCountInfo::Text(text.refusal.into_owned()));
                         }
                     })
                 }
                 None => {}
             };
-            if let Some(name) = &msg.name {
-                token_count_info.push(TokenCountInfo::Text(name.to_string()));
+            if let Some(name) = msg.name {
+                token_count_info.push(TokenCountInfo::Text(name.into_owned()));
                 token_count_info.push(TokenCountInfo::TokenPerName);
             }
         }
         ChatCompletionRequestMessage::Tool(tool) => {
             token_count_info.push(TokenCountInfo::Role("tool"));
-            match &tool.content {
+            match tool.content {
                 ChatCompletionRequestToolMessageContent::Text(text) => {
-                    token_count_info.push(TokenCountInfo::Text(text.to_string()));
+                    token_count_info.push(TokenCountInfo::Text(text.into_owned()));
                 }
                 ChatCompletionRequestToolMessageContent::Array(texts) => {
-                    texts.iter().for_each(|text| match text {
+                    texts.into_iter().for_each(|text| match text {
                         ChatCompletionRequestToolMessageContentPart::Text(text) => {
-                            token_count_info.push(TokenCountInfo::Text(text.text.to_string()));
+                            token_count_info.push(TokenCountInfo::Text(text.text.into_owned()));
                         }
                     })
                 }
             };
             // TODO: this maybe inaccurate
-            token_count_info.push(TokenCountInfo::Text(tool.tool_call_id.to_string()));
+            token_count_info.push(TokenCountInfo::Text(tool.tool_call_id.into_owned()));
             token_count_info.push(TokenCountInfo::TokenPerName);
         }
         ChatCompletionRequestMessage::Function(function) => {
             token_count_info.push(TokenCountInfo::Role("function"));
-            if let Some(c) = function.content.as_ref() {
-                token_count_info.push(TokenCountInfo::Text(c.to_string()))
+            if let Some(c) = function.content {
+                token_count_info.push(TokenCountInfo::Text(c.into_owned()))
             }
             // TODO: this maybe inaccurate
-            token_count_info.push(TokenCountInfo::Text(function.name.to_string()));
+            token_count_info.push(TokenCountInfo::Text(function.name.into_owned()));
             token_count_info.push(TokenCountInfo::TokenPerName);
         }
     }

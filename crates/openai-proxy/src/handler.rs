@@ -44,6 +44,7 @@ pub async fn handle_chat_completion(
     body: Body,
 ) -> Response {
     // Check whether the API is active.
+    // Concurrency limitation.
     let bearer = auth.token();
     if !app.check_api_key(bearer).await {
         return StatusCode::UNAUTHORIZED.into_response();
@@ -151,7 +152,6 @@ pub struct ValidatedInfo {
     freeze_id: u64,
     model: String,
     prompt_token_estimate: i32,
-    data_usage: usize,
 }
 
 impl ValidatedInfo {
@@ -159,7 +159,6 @@ impl ValidatedInfo {
         app.unfreeze_and_deduct(
             self.model,
             self.freeze_id,
-            self.data_usage,
             Some(usage),
             self.prompt_token_estimate,
         )
@@ -168,14 +167,8 @@ impl ValidatedInfo {
 
     /// use token estimation for deduction.
     pub async fn estimate(self, app: &AppState) -> bool {
-        app.unfreeze_and_deduct(
-            self.model,
-            self.freeze_id,
-            self.data_usage,
-            None,
-            self.prompt_token_estimate,
-        )
-        .await
+        app.unfreeze_and_deduct(self.model, self.freeze_id, None, self.prompt_token_estimate)
+            .await
     }
 
     /// do not deduct user credit
@@ -183,7 +176,6 @@ impl ValidatedInfo {
         app.unfreeze_and_deduct(
             self.model,
             self.freeze_id,
-            self.data_usage,
             Some(CompletionUsage {
                 prompt_tokens: 0,
                 completion_tokens: 0,
@@ -222,9 +214,8 @@ async fn validate_premission(
         }
     };
 
-    let data_usage = context.parsed_bytes;
     let freeze_id = match app
-        .check_and_freeze_quota(&model, bearer, prompt_token_estimate, data_usage)
+        .check_and_freeze_quota(&model, bearer, prompt_token_estimate)
         .await
     {
         CheckQuota::Ok(chat_id) => chat_id,
@@ -249,6 +240,5 @@ async fn validate_premission(
         freeze_id,
         model,
         prompt_token_estimate,
-        data_usage,
     })
 }

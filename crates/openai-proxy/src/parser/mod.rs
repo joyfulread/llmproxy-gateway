@@ -69,6 +69,30 @@ where
     let mut parser_context = Default::default();
     let mut output_writer = AsyncJsonStreamWriter::new(writer);
 
+    let output = parse_loop(
+        &mut parser_context,
+        &mut json_parser,
+        &mut parser_state,
+        &mut output_writer,
+    )
+    .await;
+
+    match output {
+        Ok(_) => Ok((parser_context, ShouldSend { output_writer })),
+        Err(e) => Err(e),
+    }
+}
+
+pub async fn parse_loop<R, W>(
+    parser_context: &mut ChatCompletionContext,
+    json_parser: &mut JsonParser<AsyncBufReaderJsonFeeder<R>>,
+    parser_state: &mut ChatCompletionState,
+    output_writer: &mut AsyncJsonStreamWriter<W>,
+) -> Result<(), std::io::Error>
+where
+    R: AsyncRead + Unpin,
+    W: AsyncWrite + Unpin + Send,
+{
     while let Some(event) = json_parser.next_event().map_err(json_parse_error)? {
         let _ = match event {
             JsonEvent::NeedMoreInput => {
@@ -80,9 +104,9 @@ where
                 parser_state
                     .push_event(
                         ParseEvent::FillInput,
-                        &mut json_parser,
-                        &mut output_writer,
-                        &mut parser_context,
+                        json_parser,
+                        output_writer,
+                        parser_context,
                     )
                     .await?
             }
@@ -90,16 +114,15 @@ where
                 parser_state
                     .push_event(
                         ParseEvent::Json(event),
-                        &mut json_parser,
-                        &mut output_writer,
-                        &mut parser_context,
+                        json_parser,
+                        output_writer,
+                        parser_context,
                     )
                     .await?
             }
         };
     }
-    parser_context.parsed_bytes = json_parser.parsed_bytes();
-    Ok((parser_context, ShouldSend { output_writer }))
+    Ok(())
 }
 
 #[cfg(test)]

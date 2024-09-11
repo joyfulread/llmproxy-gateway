@@ -57,19 +57,16 @@ impl AppState {
         model_id: &str,
         bearer: &str,
         input_token_estimate: i32,
-        data_usage: usize,
     ) -> CheckQuota {
         #[derive(Serialize)]
         struct CreditCheck<'a> {
             model_id: &'a str,
             input_token_estimate: i32,
-            data_usage: usize,
         }
 
         let Ok(json_value) = serde_json::to_string(&CreditCheck {
             model_id,
             input_token_estimate,
-            data_usage,
         }) else {
             return CheckQuota::InternalError;
         };
@@ -128,7 +125,6 @@ impl AppState {
         &self,
         model_id: String,
         freeze_id: FreezeId,
-        data_usage: usize,
         usage: Option<CompletionUsage>,
         prompt_token_estimate: i32,
     ) -> bool {
@@ -146,7 +142,6 @@ impl AppState {
 
         let deduct_quota = DeductQuota {
             model_id: &model_id,
-            data_usage,
             freeze_id,
             usage: &usage,
         };
@@ -206,6 +201,5 @@ impl AppState {
 struct DeductQuota<'a> {
     model_id: &'a str,
     freeze_id: FreezeId,
-    data_usage: usize,
     usage: &'a CompletionUsage,
 }
