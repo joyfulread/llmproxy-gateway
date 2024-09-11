@@ -5,7 +5,7 @@ version = 3
 [[package]]
 name = "actson"
 version = "1.1.0"
-source = "git+https://github.com/Congyuwang/actson-rs?rev=f339248eba8c1238507567cca0e79fa0b890afb9#f339248eba8c1238507567cca0e79fa0b890afb9"
+source = "git+https://github.com/Congyuwang/actson-rs?rev=3433bad3bc27872e65d0acbd17a06f8531d1b41d#3433bad3bc27872e65d0acbd17a06f8531d1b41d"
 dependencies = [
  "btoi",
  "num-traits",
@@ -2099,6 +2099,7 @@ dependencies = [
  "bytes",
  "clap",
  "data-url",
+ "encoding_rs",
  "env_logger",
  "eventsource-stream",
  "futures",

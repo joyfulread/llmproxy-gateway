@@ -36,8 +36,8 @@ pub enum MessagesStateInner {
     Init,
     InArray(Option<Vec<u8>>), // parser buffer reuse
     InMessage {
-        to_remote: NullableValueState,
-        to_local: NullableValueState,
+        to_remote: Box<NullableValueState>,
+        to_local: Box<NullableValueState>,
         local: Option<Box<AsyncJsonStreamWriter<Vec<u8>>>>,
     },
     Finished,
@@ -81,8 +81,10 @@ impl PushEventNotify for MessagesState {
                         let mut local = AsyncJsonStreamWriter::new(buffer.take().unwrap());
 
                         // Create two identical Nullable Value State
-                        let mut to_local = NullableValueState::new();
-                        let mut to_remote = NullableValueState::new();
+                        // NOTE: must write `to_remote` first, and `to_local` later
+                        // since to_local clears the buffer out.
+                        let mut to_remote = Box::new(NullableValueState::new_not_clean());
+                        let mut to_local = Box::new(NullableValueState::new());
                         let start = ParseEvent::Json(JsonEvent::StartObject);
 
                         let _ = to_local
