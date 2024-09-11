@@ -1,10 +1,18 @@
 use std::task::Poll;
 
-use actson::{feeder::JsonFeeder, tokio::AsyncBufReaderJsonFeeder, JsonEvent, JsonParser};
+use actson::{
+    feeder::JsonFeeder, options::JsonParserOptionsBuilder, tokio::AsyncBufReaderJsonFeeder,
+    JsonEvent, JsonParser,
+};
 use chat_completion::{ChatCompletionContext, ChatCompletionState};
 use io::json_parse_error;
 use json_stream_writer::AsyncJsonStreamWriter;
-use tokio::io::{AsyncRead, AsyncWrite, BufReader};
+use tokio::{
+    io::{AsyncRead, AsyncWrite, BufReader},
+    time::timeout,
+};
+
+use crate::{FILL_BUF_TIMEOUT, JSON_BUFFER_LIMIT, JSON_MAX_DEPTH};
 
 pub mod chat_completion;
 pub mod fields;
@@ -25,7 +33,7 @@ pub trait PushEventNotify {
     async fn push_event<W: AsyncWrite + Unpin + Send, F: JsonFeeder>(
         &mut self,
         event: ParseEvent,
-        parser: &JsonParser<F>,
+        parser: &mut JsonParser<F>,
         writer: &mut AsyncJsonStreamWriter<W>,
         cx: &mut Self::Ctx,
     ) -> Result<Poll<()>, std::io::Error>;
@@ -41,8 +49,8 @@ where
 {
     /// Calling confirm finishes request.
     /// Otherwise, cancel request. TODO: test this.
-    pub async fn confirm(mut self, stream: bool) -> std::io::Result<()> {
-        if stream {
+    pub async fn confirm(mut self, is_stream: bool) -> std::io::Result<()> {
+        if is_stream {
             // write stream options to obtain usage.
             self.output_writer.name("stream_options").await?;
             self.output_writer.begin_object().await?;
@@ -56,33 +64,75 @@ where
     }
 }
 
+#[derive(Debug)]
+pub struct DataUsage(pub usize);
+
 pub async fn parse_chat_completion<R, W>(
     reader: R,
     writer: W,
-) -> Result<(ChatCompletionContext, ShouldSend<W>), std::io::Error>
+) -> (
+    Result<(ChatCompletionContext, ShouldSend<W>), std::io::Error>,
+    DataUsage,
+)
 where
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin + Send,
 {
-    let mut json_parser = JsonParser::new(AsyncBufReaderJsonFeeder::new(BufReader::new(reader)));
+    let mut json_parser = JsonParser::new_with_options(
+        AsyncBufReaderJsonFeeder::new(BufReader::new(reader)),
+        JsonParserOptionsBuilder::default()
+            .with_max_depth(JSON_MAX_DEPTH)
+            .with_max_buffer(Some(JSON_BUFFER_LIMIT))
+            .with_streaming(false)
+            .build(),
+    );
     let mut parser_state = ChatCompletionState::Init;
     let mut parser_context = Default::default();
     let mut output_writer = AsyncJsonStreamWriter::new(writer);
 
+    let output = parse_loop(
+        &mut parser_context,
+        &mut json_parser,
+        &mut parser_state,
+        &mut output_writer,
+    )
+    .await;
+
+    let data_usage = DataUsage(json_parser.parsed_bytes());
+
+    let result = match output {
+        Ok(_) => Ok((parser_context, ShouldSend { output_writer })),
+        Err(e) => Err(e),
+    };
+
+    (result, data_usage)
+}
+
+pub async fn parse_loop<R, W>(
+    parser_context: &mut ChatCompletionContext,
+    json_parser: &mut JsonParser<AsyncBufReaderJsonFeeder<R>>,
+    parser_state: &mut ChatCompletionState,
+    output_writer: &mut AsyncJsonStreamWriter<W>,
+) -> Result<(), std::io::Error>
+where
+    R: AsyncRead + Unpin,
+    W: AsyncWrite + Unpin + Send,
+{
     while let Some(event) = json_parser.next_event().map_err(json_parse_error)? {
         let _ = match event {
             JsonEvent::NeedMoreInput => {
-                json_parser
-                    .feeder
-                    .fill_buf()
-                    .await
-                    .map_err(json_parse_error)?;
+                let fill_result_timeout = timeout(FILL_BUF_TIMEOUT, json_parser.feeder.fill_buf());
+                match fill_result_timeout.await {
+                    Ok(Ok(_)) => Ok(()),
+                    Ok(Err(e)) => Err(json_parse_error(e)),
+                    Err(_) => Err(json_parse_error("read timeout")),
+                }?;
                 parser_state
                     .push_event(
                         ParseEvent::FillInput,
-                        &json_parser,
-                        &mut output_writer,
-                        &mut parser_context,
+                        json_parser,
+                        output_writer,
+                        parser_context,
                     )
                     .await?
             }
@@ -90,22 +140,21 @@ where
                 parser_state
                     .push_event(
                         ParseEvent::Json(event),
-                        &json_parser,
-                        &mut output_writer,
-                        &mut parser_context,
+                        json_parser,
+                        output_writer,
+                        parser_context,
                     )
                     .await?
             }
         };
     }
-    parser_context.parsed_bytes = json_parser.parsed_bytes();
-    Ok((parser_context, ShouldSend { output_writer }))
+    Ok(())
 }
 
 #[cfg(test)]
 #[allow(deprecated)]
 mod test_chat_completion {
-    use openai::types::*;
+    use async_openai::types::*;
     use std::collections::HashMap;
 
     use crate::parser::parse_chat_completion;
@@ -113,9 +162,8 @@ mod test_chat_completion {
     async fn test_with_data(data: &CreateChatCompletionRequest) -> CreateChatCompletionRequest {
         let json = serde_json::to_vec(&data).unwrap();
         let mut output = Vec::new();
-        let (context, should_send) = parse_chat_completion(json.as_slice(), &mut output)
-            .await
-            .unwrap();
+        let (parse_result, _) = parse_chat_completion(json.as_slice(), &mut output).await;
+        let (context, should_send) = parse_result.unwrap();
         should_send
             .confirm(context.stream.is_some_and(|o| o))
             .await
@@ -187,9 +235,8 @@ mod test_chat_completion {
     async fn test_request_with_max_tokens_and_temperature_int() {
         let json = r#"{"messages":[{"role":"user","content":"Describe the weather."}],"model":"gpt-3.5-turbo","max_tokens":150,"service_tier":null,"temperature":1}"#;
         let mut output = Vec::new();
-        let (context, should_send) = parse_chat_completion(json.as_bytes(), &mut output)
-            .await
-            .unwrap();
+        let (parse_result, _) = parse_chat_completion(json.as_bytes(), &mut output).await;
+        let (context, should_send) = parse_result.unwrap();
         should_send
             .confirm(context.stream.is_some_and(|o| o))
             .await

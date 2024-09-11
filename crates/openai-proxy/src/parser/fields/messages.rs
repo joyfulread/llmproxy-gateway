@@ -36,8 +36,8 @@ pub enum MessagesStateInner {
     Init,
     InArray(Option<Vec<u8>>), // parser buffer reuse
     InMessage {
-        to_remote: NullableValueState,
-        to_local: NullableValueState,
+        to_remote: Box<NullableValueState>,
+        to_local: Box<NullableValueState>,
         local: Option<Box<AsyncJsonStreamWriter<Vec<u8>>>>,
     },
     Finished,
@@ -49,7 +49,7 @@ impl PushEventNotify for MessagesState {
     async fn push_event<W: AsyncWrite + Send + Unpin, F: actson::feeder::JsonFeeder>(
         &mut self,
         event: ParseEvent,
-        parser: &actson::JsonParser<F>,
+        parser: &mut actson::JsonParser<F>,
         writer: &mut AsyncJsonStreamWriter<W>,
         ctx: &mut Self::Ctx,
     ) -> Result<Poll<()>, std::io::Error> {
@@ -81,8 +81,10 @@ impl PushEventNotify for MessagesState {
                         let mut local = AsyncJsonStreamWriter::new(buffer.take().unwrap());
 
                         // Create two identical Nullable Value State
-                        let mut to_local = NullableValueState::new();
-                        let mut to_remote = NullableValueState::new();
+                        // NOTE: must write `to_remote` first, and `to_local` later
+                        // since to_local clears the buffer out.
+                        let mut to_remote = Box::new(NullableValueState::new_not_clean());
+                        let mut to_local = Box::new(NullableValueState::new());
                         let start = ParseEvent::Json(JsonEvent::StartObject);
 
                         let _ = to_local
@@ -113,15 +115,15 @@ impl PushEventNotify for MessagesState {
                 debug_assert_eq!(push_local, push_remote);
                 if let (Poll::Ready(()), Poll::Ready(())) = (push_remote, push_local) {
                     let local_writer = local.take().unwrap();
-                    let mut buffer = local_writer.finish_document().await?;
+                    let mut message_buffer = local_writer.finish_document().await?;
                     let message: ChatCompletionRequestMessage =
-                        serde_json::from_slice(&buffer).map_err(json_parse_error)?;
-                    token_count_info(&mut ctx.token_count_info, message)?;
+                        serde_json::from_slice(&message_buffer).map_err(json_parse_error)?;
+                    token_count_info(&mut ctx.token_count_info, message, &mut ctx.text_bytes)?;
 
                     // clear buffer for message parsing reuse.
                     self.count += 1;
-                    buffer.clear();
-                    self.state = MessagesStateInner::InArray(Some(buffer));
+                    message_buffer.clear();
+                    self.state = MessagesStateInner::InArray(Some(message_buffer));
                 }
                 Ok(Poll::Pending)
             }
@@ -133,7 +135,7 @@ impl PushEventNotify for MessagesState {
 #[cfg(test)]
 #[allow(deprecated)]
 mod test_messages {
-    use openai::types::*;
+    use async_openai::types::*;
 
     use crate::parser::fields::{messages::MessagesState, test_utils::test_json_parse};
 

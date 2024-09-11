@@ -12,6 +12,8 @@ use tokio_util::{
     io::ReaderStream,
 };
 
+const DEFAULT_BUF_SIZE: usize = 64 * 1024;
+
 pub struct RingBody {
     ring: ReaderStream<Compat<AsyncHeapCons<u8>>>,
 }
@@ -23,7 +25,7 @@ pub fn new_body(capacity: usize) -> (RequestWriter, RingBody) {
     (
         prod.compat_write(),
         RingBody {
-            ring: ReaderStream::new(cons.compat()),
+            ring: ReaderStream::with_capacity(cons.compat(), DEFAULT_BUF_SIZE),
         },
     )
 }

@@ -5,11 +5,14 @@ use json_stream_writer::AsyncJsonStreamWriter;
 use std::task::Poll;
 use tokio::io::AsyncWrite;
 
+use super::utf8::Utf8StreamChecker;
+
 #[derive(Debug)]
 pub struct NullableValueState {
     stack: usize,
     done: bool,
-    writing_string: Option<usize>,
+    writing_string: Option<Utf8StreamChecker>,
+    clear_buf: bool,
 }
 
 impl NullableValueState {
@@ -18,7 +21,38 @@ impl NullableValueState {
             stack: 0,
             done: false,
             writing_string: None,
+            clear_buf: true,
         }
+    }
+
+    /// Specifically for messages parsing
+    /// since the data is parsed twice, and
+    /// we cannot clear the buffer on the first run.
+    pub fn new_not_clean() -> Self {
+        Self {
+            stack: 0,
+            done: false,
+            writing_string: None,
+            clear_buf: false,
+        }
+    }
+}
+
+impl NullableValueState {
+    async fn init_writer<W: AsyncWrite + Send + Unpin>(
+        &mut self,
+        writer: &mut AsyncJsonStreamWriter<W>,
+    ) -> Result<&mut Utf8StreamChecker, std::io::Error> {
+        if self.writing_string.is_none() {
+            if writer.expects_member_name() {
+                writer.start_name_writer().await?;
+            } else {
+                writer.start_string_value_writer().await?;
+            }
+        }
+        Ok(self
+            .writing_string
+            .get_or_insert_with(Utf8StreamChecker::new))
     }
 }
 
@@ -28,7 +62,7 @@ impl PushEventNotify for NullableValueState {
     async fn push_event<W: AsyncWrite + Send + Unpin, F: actson::feeder::JsonFeeder>(
         &mut self,
         event: ParseEvent,
-        parser: &actson::JsonParser<F>,
+        parser: &mut actson::JsonParser<F>,
         writer: &mut AsyncJsonStreamWriter<W>,
         _ctx: &mut Self::Ctx,
     ) -> Result<std::task::Poll<()>, std::io::Error> {
@@ -40,46 +74,56 @@ impl PushEventNotify for NullableValueState {
         // Se we only need to keep track of the return stack to decide when the current object finishes.
         match event {
             ParseEvent::FillInput => {
-                // only do this for StringValue, not FieldName.
-                if writer.expects_member_name() {
-                    return Ok(Poll::Pending);
-                }
-
-                // optimization for writing large string value.
+                // optimization for writing string.
                 let Some(buf) = parser.current_str_buffer() else {
                     return Ok(Poll::Pending);
                 };
+                if buf.is_empty() {
+                    return Ok(Poll::Pending);
+                }
 
-                let received = match self.writing_string.as_mut() {
-                    None => {
-                        writer.start_string_value_writer().await?;
-                        self.writing_string.insert(0)
-                    }
-                    Some(len) => len,
-                };
+                let decoder = self.init_writer(writer).await?;
+                if !decoder.check_new_bytes(buf, false) {
+                    return Err(json_parse_error("utf8 error"));
+                }
 
-                if buf.len() > *received {
-                    writer.write_string_value_writer(&buf[*received..]).await?;
-                    *received = buf.len();
+                if writer.expects_member_name() {
+                    writer.write_name_writer(buf).await?;
+                } else {
+                    writer.write_string_value_writer(buf).await?;
+                }
+
+                if self.clear_buf {
+                    buf.clear();
                 }
                 return Ok(Poll::Pending);
             }
             ParseEvent::Json(JsonEvent::ValueString) => {
-                let buf = parser.current_str().map_err(json_parse_error)?.as_bytes();
-
-                let received = match self.writing_string.as_mut() {
-                    None => {
-                        writer.start_string_value_writer().await?;
-                        self.writing_string.insert(0)
-                    }
-                    Some(len) => len,
-                };
-
-                if buf.len() > *received {
-                    writer.write_string_value_writer(&buf[*received..]).await?;
-                    *received = buf.len();
+                let buf = parser.current_buffer();
+                let decoder = self.init_writer(writer).await?;
+                if !decoder.check_new_bytes(buf, false) {
+                    return Err(json_parse_error("utf8 error"));
                 }
+                writer.write_string_value_writer(buf).await?;
                 writer.finish_string_value_writer().await?;
+
+                if self.clear_buf {
+                    buf.clear();
+                }
+                self.writing_string = None;
+            }
+            ParseEvent::Json(JsonEvent::FieldName) => {
+                let buf = parser.current_buffer();
+                let decoder = self.init_writer(writer).await?;
+                if !decoder.check_new_bytes(buf, false) {
+                    return Err(json_parse_error("utf8 error"));
+                }
+                writer.write_name_writer(buf).await?;
+                writer.finish_name_writer().await?;
+
+                if self.clear_buf {
+                    buf.clear();
+                }
                 self.writing_string = None;
             }
             ParseEvent::Json(JsonEvent::StartObject) => {
@@ -97,10 +141,6 @@ impl PushEventNotify for NullableValueState {
             ParseEvent::Json(JsonEvent::EndArray) => {
                 writer.end_array().await?;
                 self.stack -= 1;
-            }
-            ParseEvent::Json(JsonEvent::FieldName) => {
-                let field_name = parser.current_str().map_err(json_parse_error)?;
-                writer.name(field_name).await?;
             }
             ParseEvent::Json(JsonEvent::ValueInt) => {
                 let value: i64 = parser.current_int().map_err(json_parse_error)?;
@@ -135,7 +175,9 @@ impl PushEventNotify for NullableValueState {
 
 #[cfg(test)]
 mod test_value {
-    use openai::types::{ChatCompletionToolChoiceOption, ChatCompletionToolType, FunctionName};
+    use async_openai::types::{
+        ChatCompletionToolChoiceOption, ChatCompletionToolType, FunctionName,
+    };
     use serde::{Deserialize, Serialize};
     use serde_json::Value;
 
@@ -146,13 +188,14 @@ mod test_value {
 
     #[tokio::test]
     async fn test_parse_str() {
-        let option =
-            ChatCompletionToolChoiceOption::Named(openai::types::ChatCompletionNamedToolChoice {
+        let option = ChatCompletionToolChoiceOption::Named(
+            async_openai::types::ChatCompletionNamedToolChoice {
                 r#type: ChatCompletionToolType::Function,
                 function: FunctionName {
                     name: "function-name".into(),
                 },
-            });
+            },
+        );
         let parsed = test_json_parse(
             br#"{
                 "type": "function",
@@ -350,6 +393,19 @@ mod test_value {
         };
         let test_struct_bytes = serde_json::to_vec(&test_struct).unwrap();
         let parsed: Poem = test_json_parse(&test_struct_bytes, NullableValueState::new())
+            .await
+            .unwrap();
+
+        assert_eq!(test_struct, parsed);
+    }
+
+    #[tokio::test]
+    async fn test_large_name_string() {
+        let test_struct = serde_json::json!({
+            TEST_STRING: TEST_STRING
+        });
+        let test_struct_bytes = serde_json::to_vec(&test_struct).unwrap();
+        let parsed: Value = test_json_parse(&test_struct_bytes, NullableValueState::new())
             .await
             .unwrap();
 

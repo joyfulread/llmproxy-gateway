@@ -1,5 +1,6 @@
 //! All server related code
 use axum::{body::Body, Router};
+use hyper::server::conn::http2::Builder;
 use hyper::{body::Incoming, Request};
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use net_parse::SocketAddr;
@@ -45,15 +46,6 @@ impl Default for ServerConfig {
     }
 }
 
-#[derive(Clone, Copy)]
-struct H2Config {
-    h2_keep_alive_timeout: Duration,
-    h2_keep_alive_interval: Option<Duration>,
-    max_h2_streams: Option<u32>,
-    max_frame_size: Option<u32>,
-    max_send_buf_size: usize,
-}
-
 pub fn bind_unix_socket(addr: &unix::net::SocketAddr) -> io::Result<UnixListener> {
     let Some(path) = addr.as_pathname() else {
         return Err(io::Error::new(
@@ -82,25 +74,26 @@ pub async fn run_server_h2c(
 ) -> io::Result<()> {
     // attempt to bind to address
 
-    let h2_config = H2Config {
-        h2_keep_alive_timeout: config.h2_keep_alive_timeout,
-        h2_keep_alive_interval: config.h2_keep_alive_interval,
-        max_h2_streams: config.max_h2_streams,
-        max_frame_size: config.max_frame_size,
-        max_send_buf_size: config.max_send_buf_size,
-    };
-
     // shutdown signal
     let shutdown_tx = shutdown_signal();
     // connection counter
     let (close_tx, close_rx) = tokio::sync::watch::channel(());
+    // server builder
+    let mut server_builder = Builder::new(TokioExecutor::new());
+    server_builder
+        .keep_alive_timeout(config.h2_keep_alive_timeout)
+        .keep_alive_interval(config.h2_keep_alive_interval)
+        .max_concurrent_streams(config.max_h2_streams)
+        .max_frame_size(config.max_frame_size)
+        .max_send_buf_size(config.max_send_buf_size)
+        .timer(TokioTimer::new());
 
     // main loop
     log::info!("server running");
     match bind {
         SocketAddr::Inet(addr) => {
             let tcp_listener = TcpListener::bind(addr).await?;
-            server_loop_h2c(&tcp_listener, &shutdown_tx, &close_rx, app, h2_config).await;
+            server_loop_h2c(&tcp_listener, &shutdown_tx, &close_rx, app, server_builder).await;
             // stop accepting new connections during shutdown periods
             drop(tcp_listener);
         }
@@ -120,7 +113,7 @@ pub async fn run_server_h2c(
                 std::fs::create_dir_all(parent)?;
             }
             let uds_listener = bind_unix_socket(addr)?;
-            server_loop_uds_h2c(&uds_listener, &shutdown_tx, &close_rx, app, h2_config).await;
+            server_loop_uds_h2c(&uds_listener, &shutdown_tx, &close_rx, app, server_builder).await;
             // stop accepting new connections during shutdown periods
             drop(uds_listener);
         }
@@ -151,7 +144,7 @@ async fn server_loop_h2c(
     shutdown_tx: &tokio::sync::watch::Sender<()>,
     close_rx: &tokio::sync::watch::Receiver<()>,
     app: &Router,
-    config: H2Config,
+    server_builder: Builder<TokioExecutor>,
 ) {
     loop {
         let new_conn = tokio::select! {
@@ -172,7 +165,12 @@ async fn server_loop_h2c(
 
         let app = app.clone();
         let close_rx = close_rx.clone();
-        tokio::spawn(handle_conn_h2c(app, TokioIo::new(conn), close_rx, config));
+        tokio::spawn(handle_conn_h2c(
+            app,
+            TokioIo::new(conn),
+            close_rx,
+            server_builder.clone(),
+        ));
     }
 }
 
@@ -182,7 +180,7 @@ async fn server_loop_uds_h2c(
     shutdown_tx: &tokio::sync::watch::Sender<()>,
     close_rx: &tokio::sync::watch::Receiver<()>,
     app: &Router,
-    config: H2Config,
+    server_builder: Builder<TokioExecutor>,
 ) {
     loop {
         let new_conn = tokio::select! {
@@ -212,7 +210,12 @@ async fn server_loop_uds_h2c(
 
         let app = app.clone();
         let close_rx = close_rx.clone();
-        tokio::spawn(handle_conn_h2c(app, TokioIo::new(conn), close_rx, config));
+        tokio::spawn(handle_conn_h2c(
+            app,
+            TokioIo::new(conn),
+            close_rx,
+            server_builder.clone(),
+        ));
     }
 }
 
@@ -221,7 +224,7 @@ async fn handle_conn_h2c<I: hyper::rt::Read + hyper::rt::Write + Unpin + Send + 
     app: Router,
     stream: I,
     close_rx: tokio::sync::watch::Receiver<()>,
-    config: H2Config,
+    server_builder: Builder<TokioExecutor>,
 ) {
     let mut make_service = app.into_make_service();
 
@@ -237,26 +240,8 @@ async fn handle_conn_h2c<I: hyper::rt::Read + hyper::rt::Write + Unpin + Send + 
 
     let hyper_service = hyper_util::service::TowerToHyperService::new(tower_service);
 
-    if let Err(err) = hyper_util::server::conn::auto::Builder::new(TokioExecutor::new())
-        .http2_only()
-        .http2()
-        .keep_alive_timeout(config.h2_keep_alive_timeout)
-        .keep_alive_interval(config.h2_keep_alive_interval)
-        .max_concurrent_streams(config.max_h2_streams)
-        .max_frame_size(config.max_frame_size)
-        .max_send_buf_size(config.max_send_buf_size)
-        .timer(TokioTimer::new())
-        .serve_connection(stream, hyper_service)
-        .await
-    {
-        // skip tls UnexpectedEof:
-        // https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof
-        if !err
-            .downcast_ref::<io::Error>()
-            .is_some_and(|e| e.kind() == io::ErrorKind::UnexpectedEof)
-        {
-            log::debug!("error serving connection: {}", err)
-        }
+    if let Err(err) = server_builder.serve_connection(stream, hyper_service).await {
+        log::debug!("error serving connection: {}", err);
     }
 
     log::debug!("connection dropped");

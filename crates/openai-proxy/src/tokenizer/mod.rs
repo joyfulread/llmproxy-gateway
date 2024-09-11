@@ -1,14 +1,18 @@
+//! Chat tokenization.
+mod image;
+mod remote_image_size;
+
 use data_url::DataUrl;
 use reqwest::Url;
 use std::{io, str::FromStr, sync::LazyLock};
 use tiktoken_rs::{cl100k_base, o200k_base, tokenizer::Tokenizer, CoreBPE};
 
 use crate::{
-    image::{ImagePricingInfo, PricingParams, MODEL_TO_IMAGE_PRICING_PARAM},
     parser::{fields::proto::*, io::json_parse_error},
-    remote_image_size::remote_image_size,
-    BLOCKING_CLIENT,
+    BLOCKING_CLIENT, TEXT_BYTES_CAP,
 };
+use image::{ImagePricingInfo, PricingParams, MODEL_TO_IMAGE_PRICING_PARAM};
+use remote_image_size::remote_image_size;
 
 static TOKENIZERS: LazyLock<[(Tokenizer, CoreBPE); 2]> = LazyLock::new(|| {
     [
@@ -103,41 +107,57 @@ impl TokenCounter {
     }
 }
 
+fn check_text_bytes(text_bytes: &mut usize, text: &str) -> Result<(), io::Error> {
+    *text_bytes += text.len();
+    if *text_bytes > TEXT_BYTES_CAP {
+        return Err(json_parse_error("text too large"));
+    }
+    Ok(())
+}
+
 pub fn token_count_info(
     token_count_info: &mut Vec<TokenCountInfo>,
     msg: ChatCompletionRequestMessage,
+    text_bytes: &mut usize,
 ) -> Result<(), io::Error> {
     match msg {
         ChatCompletionRequestMessage::System(msg) => {
             token_count_info.push(TokenCountInfo::Role("system"));
-            match &msg.content {
+            match msg.content {
                 ChatCompletionRequestSystemMessageContent::Text(text) => {
-                    token_count_info.push(TokenCountInfo::Text(text.to_string()));
+                    check_text_bytes(text_bytes, &text)?;
+                    token_count_info.push(TokenCountInfo::Text(text.into_owned()));
                 }
                 ChatCompletionRequestSystemMessageContent::Array(texts) => {
-                    texts.iter().for_each(|text| match text {
-                        ChatCompletionRequestSystemMessageContentPart::Text(text) => {
-                            token_count_info.push(TokenCountInfo::Text(text.text.to_string()))
+                    for text in texts {
+                        match text {
+                            ChatCompletionRequestSystemMessageContentPart::Text(text) => {
+                                check_text_bytes(text_bytes, &text.text)?;
+                                token_count_info.push(TokenCountInfo::Text(text.text.into_owned()))
+                            }
                         }
-                    })
+                    }
                 }
             };
-            if let Some(name) = &msg.name {
-                token_count_info.push(TokenCountInfo::Text(name.to_string()));
+            if let Some(name) = msg.name {
+                check_text_bytes(text_bytes, &name)?;
+                token_count_info.push(TokenCountInfo::Text(name.into_owned()));
                 token_count_info.push(TokenCountInfo::TokenPerName);
             }
         }
         ChatCompletionRequestMessage::User(msg) => {
             token_count_info.push(TokenCountInfo::Role("user"));
-            match &msg.content {
+            match msg.content {
                 ChatCompletionRequestUserMessageContent::Text(text) => {
-                    token_count_info.push(TokenCountInfo::Text(text.to_string()));
+                    check_text_bytes(text_bytes, &text)?;
+                    token_count_info.push(TokenCountInfo::Text(text.into_owned()));
                 }
                 ChatCompletionRequestUserMessageContent::Array(texts) => {
                     for text in texts {
                         match text {
                             ChatCompletionRequestUserMessageContentPart::Text(text) => {
-                                token_count_info.push(TokenCountInfo::Text(text.text.to_string()));
+                                check_text_bytes(text_bytes, &text.text)?;
+                                token_count_info.push(TokenCountInfo::Text(text.text.into_owned()));
                             }
                             ChatCompletionRequestUserMessageContentPart::ImageUrl(url) => {
                                 if let Ok(data_url) = DataUrl::process(&url.image_url.url) {
@@ -165,59 +185,74 @@ pub fn token_count_info(
                     }
                 }
             };
-            if let Some(name) = &msg.name {
-                token_count_info.push(TokenCountInfo::Text(name.to_string()));
+            if let Some(name) = msg.name {
+                check_text_bytes(text_bytes, &name)?;
+                token_count_info.push(TokenCountInfo::Text(name.into_owned()));
                 token_count_info.push(TokenCountInfo::TokenPerName);
             }
         }
         ChatCompletionRequestMessage::Assistant(msg) => {
             token_count_info.push(TokenCountInfo::Role("assistant"));
-            match &msg.content {
+            match msg.content {
                 Some(ChatCompletionRequestAssistantMessageContent::Text(text)) => {
-                    token_count_info.push(TokenCountInfo::Text(text.to_string()));
+                    check_text_bytes(text_bytes, &text)?;
+                    token_count_info.push(TokenCountInfo::Text(text.into_owned()));
                 }
                 Some(ChatCompletionRequestAssistantMessageContent::Array(texts)) => {
-                    texts.iter().for_each(|text| match text {
-                        ChatCompletionRequestAssistantMessageContentPart::Text(text) => {
-                            token_count_info.push(TokenCountInfo::Text(text.text.to_string()));
+                    for text in texts {
+                        match text {
+                            ChatCompletionRequestAssistantMessageContentPart::Text(text) => {
+                                check_text_bytes(text_bytes, &text.text)?;
+                                token_count_info.push(TokenCountInfo::Text(text.text.into_owned()));
+                            }
+                            ChatCompletionRequestAssistantMessageContentPart::Refusal(text) => {
+                                check_text_bytes(text_bytes, &text.refusal)?;
+                                token_count_info
+                                    .push(TokenCountInfo::Text(text.refusal.into_owned()));
+                            }
                         }
-                        ChatCompletionRequestAssistantMessageContentPart::Refusal(text) => {
-                            token_count_info.push(TokenCountInfo::Text(text.refusal.to_string()));
-                        }
-                    })
+                    }
                 }
                 None => {}
             };
-            if let Some(name) = &msg.name {
-                token_count_info.push(TokenCountInfo::Text(name.to_string()));
+            if let Some(name) = msg.name {
+                check_text_bytes(text_bytes, &name)?;
+                token_count_info.push(TokenCountInfo::Text(name.into_owned()));
                 token_count_info.push(TokenCountInfo::TokenPerName);
             }
         }
         ChatCompletionRequestMessage::Tool(tool) => {
             token_count_info.push(TokenCountInfo::Role("tool"));
-            match &tool.content {
+            match tool.content {
                 ChatCompletionRequestToolMessageContent::Text(text) => {
-                    token_count_info.push(TokenCountInfo::Text(text.to_string()));
+                    check_text_bytes(text_bytes, &text)?;
+                    token_count_info.push(TokenCountInfo::Text(text.into_owned()));
                 }
                 ChatCompletionRequestToolMessageContent::Array(texts) => {
-                    texts.iter().for_each(|text| match text {
-                        ChatCompletionRequestToolMessageContentPart::Text(text) => {
-                            token_count_info.push(TokenCountInfo::Text(text.text.to_string()));
+                    for text in texts {
+                        match text {
+                            ChatCompletionRequestToolMessageContentPart::Text(text) => {
+                                check_text_bytes(text_bytes, &text.text)?;
+                                token_count_info.push(TokenCountInfo::Text(text.text.into_owned()));
+                            }
                         }
-                    })
+                    }
                 }
             };
             // TODO: this maybe inaccurate
-            token_count_info.push(TokenCountInfo::Text(tool.tool_call_id.to_string()));
+            check_text_bytes(text_bytes, &tool.tool_call_id)?;
+            token_count_info.push(TokenCountInfo::Text(tool.tool_call_id.into_owned()));
             token_count_info.push(TokenCountInfo::TokenPerName);
         }
         ChatCompletionRequestMessage::Function(function) => {
             token_count_info.push(TokenCountInfo::Role("function"));
-            if let Some(c) = function.content.as_ref() {
-                token_count_info.push(TokenCountInfo::Text(c.to_string()))
+            if let Some(c) = function.content {
+                check_text_bytes(text_bytes, &c)?;
+                token_count_info.push(TokenCountInfo::Text(c.into_owned()))
             }
             // TODO: this maybe inaccurate
-            token_count_info.push(TokenCountInfo::Text(function.name.to_string()));
+            check_text_bytes(text_bytes, &function.name)?;
+            token_count_info.push(TokenCountInfo::Text(function.name.into_owned()));
             token_count_info.push(TokenCountInfo::TokenPerName);
         }
     }

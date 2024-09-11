@@ -1,18 +1,17 @@
 mod error_responses;
 mod handler;
-mod image;
+mod openai;
 mod openai_chat;
 mod opts;
 mod parser;
-mod remote_image_size;
 mod tokenizer;
 mod upstreams;
 
+use async_openai::config::OpenAIConfig;
 use axum::{body::Body, extract::DefaultBodyLimit, routing::post};
 use clap::Parser as _;
 use h2c_client::H2cClient;
 use handler::handle_chat_completion;
-use openai::OpenAIConfig;
 use opts::{Config, Opts};
 use parser::io::RingBody;
 use quic_proxy::{
@@ -38,6 +37,10 @@ pub const REQUEST_MAX_FRAME_SIZE: u32 = 64 * 1024; // 64KB
 pub const REQUEST_MAX_SEND_BUF_SIZE: usize = 128 * 1024; // 128KB
 pub const IMAGE_URL_TIMEOUT: Duration = Duration::from_secs(5);
 pub const IMAGE_MAX_FRAME_SIZE: Option<u32> = Some(16 * 1024);
+pub const FILL_BUF_TIMEOUT: Duration = Duration::from_millis(500); // to prevent malicious RAM attack.
+pub const TEXT_BYTES_CAP: usize = 2048 * 1024; // we can have at most 2MB of text message.
+pub const JSON_MAX_DEPTH: usize = 32;
+pub const JSON_BUFFER_LIMIT: usize = 1024 * 1024; //  we limit json parser limit to 1MB.
 
 pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let opts = Opts::parse();

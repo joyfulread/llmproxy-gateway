@@ -1,5 +1,6 @@
 use std::{io, sync::Arc};
 
+use async_openai::types::CompletionUsage;
 use axum::{
     body::Body,
     extract::State,
@@ -9,21 +10,19 @@ use axum_extra::{
     headers::{authorization::Bearer, Authorization},
     TypedHeader,
 };
-use bytes::Bytes;
-use futures::{stream::IntoAsyncRead, TryStreamExt as _};
+use futures::TryStreamExt as _;
 use hyper::{body::Incoming, StatusCode};
-use openai::{chat::Chat, error::OpenAIError};
-use tokio::{sync::mpsc::channel, task::JoinHandle};
-use tokio_stream::{wrappers::ReceiverStream, StreamExt};
-use tokio_util::compat::{Compat, FuturesAsyncReadCompatExt};
+use tokio::task::JoinHandle;
+use tokio_util::compat::FuturesAsyncReadCompatExt;
 
 use crate::{
     error_responses::*,
-    openai_chat::get_chat_complete_response,
+    openai::{chat::Chat, error::OpenAIError},
+    openai_chat::{handle_openai_response_header, process_response_body},
     parser::{
         chat_completion::ChatCompletionContext,
         io::{new_body, RequestWriter},
-        parse_chat_completion,
+        parse_chat_completion, DataUsage, ShouldSend,
     },
     tokenizer::get_token_counter,
     AppState, OpenaiClient,
@@ -45,112 +44,155 @@ pub async fn handle_chat_completion(
     body: Body,
 ) -> Response {
     // Check whether the API is active.
+    // Concurrency limitation.
     let bearer = auth.token();
+    // must ensure that api has a positive balance
     if !app.check_api_key(bearer).await {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     log::debug!("received new chat completion request");
 
-    // Bridging:
-    // body -- (inbound reader) -> parser -- (outbound_writer) -> openai_response
+    // Send user request to openai:
+    // body -> parser -> openai_response
+    // Account for request data usage.
     let openai_client = app.openai_client.clone();
-    let (inbound_reader, outbound_writer, openai_response) = bridge_request(body, openai_client);
+    let (parse_result, data_usage) = proxy_request(body, openai_client).await;
+    app.deduct_data_usage(data_usage).await;
 
-    // This thread is responsible for parsing inbounding json.
-    let (context, should_send) = match parse_chat_completion(inbound_reader, outbound_writer).await
-    {
-        Ok(result) => result,
-        Err(e) => match e.kind() {
-            io::ErrorKind::InvalidInput => {
-                let error_kind = e.kind();
-                if let Some(source) = e.into_inner() {
-                    let rsp = (
-                        StatusCode::BAD_REQUEST,
-                        invalid_json_error(&source.to_string()),
-                    );
-                    return rsp.into_response();
-                } else {
-                    log::warn!("error while processing input json: {error_kind}");
-                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-                }
-            }
-            _ => {
-                log::warn!("error while processing input json: {e}");
-                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-            }
-        },
+    let (openai_response, should_send, context) = match parse_result {
+        Ok(next_step) => next_step,
+        Err(response) => return response,
     };
-    let stream = matches!(context.stream, Some(true));
     log::debug!("finished request parsing");
 
-    // Ask upstream service whether the user has enough credit.
+    let is_stream = matches!(context.stream, Some(true));
+
+    // Ask upstream service whether the user has enough credit, before finishing request.
     let validated = match validate_premission(&app, bearer, context).await {
         Ok(permissions) => permissions,
         Err(rsp) => return rsp,
     };
 
-    // TODO: test that no request is completed if `confirm` is not called.
-    // Even if here we encounter error, we should continue to finish usage account.
-    let _ = should_send.confirm(stream).await;
+    // If validated, confirm to send the remaining request.
+    let _ = should_send.confirm(is_stream).await;
 
-    log::debug!("awaiting reponse");
+    // Await for openai response.
     let Ok(response) = openai_response.await else {
+        // TODO: freezeID table should have a timeout (to clean some rare garbage).
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    let (result, usage) = get_chat_complete_response(response, stream).await;
 
-    app.unfreeze_and_deduct(
-        validated.model,
-        validated.freeze_id,
-        validated.data_usage,
-        usage,
-        validated.prompt_token_estimate,
-    )
-    .await;
-    result.into_response()
+    // Handle openai response error and send rate limit info upstream.
+    let incoming = match handle_openai_response_header(response).await {
+        Ok(incoming) => incoming,
+        Err(err_rsp) => {
+            // On error, do not deduct user credit.
+            validated.do_not_deduct(&app).await;
+            return err_rsp;
+        }
+    };
+
+    // Process response body.
+    process_response_body(&app, incoming, validated, is_stream).await
 }
 
-type InboundReader = Compat<IntoAsyncRead<ReceiverStream<Result<Bytes, io::Error>>>>;
-
-fn bridge_request(
+async fn proxy_request(
     body: Body,
     openai_client: Arc<OpenaiClient>,
 ) -> (
-    InboundReader,
-    RequestWriter,
-    JoinHandle<Result<Response<Incoming>, OpenAIError>>,
+    Result<
+        (
+            JoinHandle<Result<Response<Incoming>, OpenAIError>>,
+            ShouldSend<RequestWriter>,
+            ChatCompletionContext,
+        ),
+        Response,
+    >,
+    DataUsage,
 ) {
-    const RING_BUF_SIZE: usize = 64 * 1024;
-    const DEFAULT_CHANNEL_SIZE: usize = 8;
-    let (outbound_writer, request_body) = new_body(RING_BUF_SIZE);
-    let (tx, rx) = channel(DEFAULT_CHANNEL_SIZE);
+    const RING_BUF_SIZE: usize = 4096;
 
-    // spawn a task to send request to openai.
+    // json-parser -> write -> async-ring-buffer -> buffer -> bytes chunks -> openai
+    let (outbound_writer, request_body) = new_body(RING_BUF_SIZE);
+
+    // send request to openai, for this to happen concurrently, must spawn
     let openai_response =
         tokio::spawn(async move { Chat::new(&openai_client).create_raw(request_body).await });
 
-    // task that attempt to send body bytes to json parser.
-    tokio::spawn(async move {
-        let mut data_stream = body.into_data_stream();
-        while let Some(bytes) = data_stream.next().await {
-            let bytes = bytes.map_err(|e| io::Error::new(io::ErrorKind::Other, format!("{e}")));
-            if tx.send(bytes).await.is_err() {
-                break;
-            }
-        }
-    });
-    let inbound_reader = tokio_stream::wrappers::ReceiverStream::new(rx)
+    // user request -> bytes chunk -> async-read -> bufreader -> json-parser
+    let inbound_reader = body
+        .into_data_stream()
+        .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("{e}")))
         .into_async_read()
         .compat();
 
-    (inbound_reader, outbound_writer, openai_response)
+    // read from user response, parse json, and write to openai
+    let (parse_result, data_usage) = parse_chat_completion(inbound_reader, outbound_writer).await;
+
+    // error transformation.
+    let result = match parse_result {
+        Ok((context, should_send)) => Ok((openai_response, should_send, context)),
+        Err(e) => match e.kind() {
+            io::ErrorKind::InvalidInput => {
+                let error_kind = e.kind();
+                if let Some(source) = e.into_inner() {
+                    Err((
+                        StatusCode::BAD_REQUEST,
+                        invalid_json_error(&source.to_string()),
+                    )
+                        .into_response())
+                } else {
+                    log::warn!("error while processing input json: {error_kind}");
+                    Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
+                }
+            }
+            _ => {
+                log::warn!("error while processing input json: {e}");
+                Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
+            }
+        },
+    };
+
+    (result, data_usage)
 }
 
-struct ValidatedInfo {
+pub struct ValidatedInfo {
     freeze_id: u64,
     model: String,
     prompt_token_estimate: i32,
-    data_usage: usize,
+}
+
+impl ValidatedInfo {
+    pub async fn unfreeze_and_deduct(self, app: &AppState, usage: CompletionUsage) -> bool {
+        app.unfreeze_and_deduct(
+            self.model,
+            self.freeze_id,
+            Some(usage),
+            self.prompt_token_estimate,
+        )
+        .await
+    }
+
+    /// use token estimation for deduction.
+    pub async fn estimate(self, app: &AppState) -> bool {
+        app.unfreeze_and_deduct(self.model, self.freeze_id, None, self.prompt_token_estimate)
+            .await
+    }
+
+    /// do not deduct user credit
+    pub async fn do_not_deduct(self, app: &AppState) -> bool {
+        app.unfreeze_and_deduct(
+            self.model,
+            self.freeze_id,
+            Some(CompletionUsage {
+                prompt_tokens: 0,
+                completion_tokens: 0,
+                total_tokens: 0,
+            }),
+            self.prompt_token_estimate,
+        )
+        .await
+    }
 }
 
 async fn validate_premission(
@@ -180,9 +222,8 @@ async fn validate_premission(
         }
     };
 
-    let data_usage = context.parsed_bytes;
     let freeze_id = match app
-        .check_and_freeze_quota(&model, bearer, prompt_token_estimate, data_usage)
+        .check_and_freeze_quota(&model, bearer, prompt_token_estimate)
         .await
     {
         CheckQuota::Ok(chat_id) => chat_id,
@@ -207,6 +248,5 @@ async fn validate_premission(
         freeze_id,
         model,
         prompt_token_estimate,
-        data_usage,
     })
 }

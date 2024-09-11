@@ -1,7 +1,7 @@
 //! Error responses
 use std::sync::LazyLock;
 
-use openai::error::ApiError;
+use crate::openai::error::ApiError;
 
 pub const INSUFFICIENT_BALANCE_MSG: &str =
     "You exceeded your current quota, please check your plan and billing details.";

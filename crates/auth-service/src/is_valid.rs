@@ -61,17 +61,17 @@ pub fn is_valid_pswd(password: &str, config: &PasswordConfig) -> Result<(), Pass
     let mut has_digit = false;
     let mut has_special = false;
     for c in password.chars() {
-        if c.is_ascii_uppercase() {
-            has_upper = true;
-        } else if c.is_ascii_lowercase() {
-            has_lower = true;
-        } else if c.is_ascii_digit() {
-            has_digit = true;
-        } else if SPECIAL_CHARS.contains(c) {
-            has_special = true;
-        } else {
-            // invalid character
-            return Err(PasswordError::IllegalCharacter(c));
+        match c {
+            'A'..='Z' => has_upper = true,
+            'a'..='z' => has_lower = true,
+            '0'..='9' => has_digit = true,
+            _ => {
+                if SPECIAL_CHARS.contains(c) {
+                    has_special = true
+                } else {
+                    return Err(PasswordError::IllegalCharacter(c));
+                }
+            }
         }
     }
     if !has_upper && config.requires_upper {

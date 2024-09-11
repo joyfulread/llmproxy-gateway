@@ -25,7 +25,7 @@ impl PushEventNotify for StreamOptionsState {
     async fn push_event<W: AsyncWrite + Send + Unpin, F: actson::feeder::JsonFeeder>(
         &mut self,
         event: ParseEvent,
-        parser: &actson::JsonParser<F>,
+        parser: &mut actson::JsonParser<F>,
         // NOTE: we diliberately write nothing!!
         // We do not write stream options, but write it in the end depending `stream: bool`.
         _writer: &mut AsyncJsonStreamWriter<W>,
@@ -70,7 +70,7 @@ impl PushEventNotify for StreamOptionsState {
 mod test_stream_options {
     use std::io;
 
-    use actson::{feeder::SliceJsonFeeder, JsonParser};
+    use actson::{feeder::SliceJsonFeeder, options::JsonParserOptionsBuilder, JsonParser};
 
     use super::*;
 
@@ -83,12 +83,24 @@ mod test_stream_options {
         let mut writer = AsyncJsonStreamWriter::new(&mut output);
 
         let feeder = SliceJsonFeeder::new(json_str.as_bytes());
-        let mut json_parser = JsonParser::new(feeder);
+        const MAX_DEPTH: usize = 32;
+        let mut json_parser = JsonParser::new_with_options(
+            feeder,
+            JsonParserOptionsBuilder::default()
+                .with_max_depth(MAX_DEPTH)
+                .with_streaming(false)
+                .build(),
+        );
 
         let mut last_push_return = Poll::Pending;
         while let Some(event) = json_parser.next_event().map_err(json_parse_error)? {
             last_push_return = parser
-                .push_event(ParseEvent::Json(event), &json_parser, &mut writer, &mut ())
+                .push_event(
+                    ParseEvent::Json(event),
+                    &mut json_parser,
+                    &mut writer,
+                    &mut (),
+                )
                 .await?;
         }
         assert_eq!(last_push_return, Poll::Ready(()));

@@ -10,7 +10,6 @@ members = [
     "crates/h2c-client",
     "crates/quic-proxy",
     "crates/openai-proxy",
-    "crates/openai",
     "crates/auth-service",
     "crates/email-service",
     "crates/keystore",
@@ -28,7 +27,6 @@ h2c-client = { path = "crates/h2c-client" }
 json-stream-writer = { path = "crates/json-stream-writer" }
 keystore = { path = "crates/keystore" }
 net-parse = { path = "crates/net-parse" }
-openai = { path = "crates/openai" }
 quic-proxy = { path = "crates/quic-proxy" }
 tokio = { package = "tokio-runtime", path = "crates/tokio-runtime" }
 

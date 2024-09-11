@@ -73,7 +73,9 @@ impl<W: AsyncWrite + Unpin> AsyncJsonStreamWriter<W> {
 
     async fn before_value(&mut self) -> Result<(), IoError> {
         if self.is_string_value_writer_active {
-            panic!("Incorrect writer usage: Cannot finish document when string value writer is still active");
+            panic!(
+                "Incorrect writer usage: Cannot write value string value writer is still active"
+            );
         }
         if self.expects_member_name {
             panic!("Incorrect writer usage: Cannot write value when name is expected");
@@ -130,7 +132,7 @@ impl<W: AsyncWrite + Unpin + Send> AsyncJsonStreamWriter<W> {
             panic!("Incorrect writer usage: Cannot write name when name is not expected");
         }
         if self.is_string_value_writer_active {
-            panic!("Incorrect writer usage: Cannot finish document when string value writer is still active");
+            panic!("Incorrect writer usage: Cannot write name when string value writer is still active");
         }
         self.before_container_element().await?;
         self.write_string_value(name).await?;
@@ -239,22 +241,34 @@ impl<W: AsyncWrite + Unpin + Send> AsyncJsonStreamWriter<W> {
     }
 
     pub async fn write_string_value_writer(&mut self, buf: &[u8]) -> std::io::Result<()> {
-        if !self.is_string_value_writer_active {
-            panic!("string value writer not active, wrong API usage");
-        };
-        if buf.is_empty() {
-            return Ok(());
-        }
-        self.write_bytes(buf).await?;
-        Ok(())
+        self.write_bytes(buf).await
     }
 
     pub async fn finish_string_value_writer(&mut self) -> Result<(), IoError> {
-        if !self.is_string_value_writer_active {
-            panic!("string value writer not active, wrong API usage");
-        };
         self.write_bytes(b"\"").await?;
         self.is_string_value_writer_active = false;
+        Ok(())
+    }
+
+    pub async fn start_name_writer(&mut self) -> Result<(), IoError> {
+        if !self.expects_member_name {
+            panic!("Incorrect writer usage: Cannot write name when name is not expected");
+        }
+        if self.is_string_value_writer_active {
+            panic!("Incorrect writer usage: Cannot write name when string value writer is still active");
+        }
+        self.before_container_element().await?;
+        self.write_bytes(b"\"").await?;
+        Ok(())
+    }
+
+    pub async fn write_name_writer(&mut self, buf: &[u8]) -> std::io::Result<()> {
+        self.write_bytes(buf).await
+    }
+
+    pub async fn finish_name_writer(&mut self) -> Result<(), IoError> {
+        self.write_bytes(b"\":").await?;
+        self.expects_member_name = false;
         Ok(())
     }
 }

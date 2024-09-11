@@ -1,23 +1,10 @@
-use crate::{client::Client, error::OpenAIError};
+use super::{client::Client, error::OpenAIError};
 use async_openai::config::Config;
-pub use async_openai::types::{
-    CreateChatCompletionRequest, CreateChatCompletionResponse, CreateChatCompletionStreamResponse,
-};
-use eventsource_stream::Event;
-use futures::Stream;
 use hyper::{
     body::{Body, Incoming},
-    Response,
+    Method, Response,
 };
 use quic_proxy::HttpClient;
-use std::pin::Pin;
-
-pub type ChatCompletionResponseStream = Pin<
-    Box<
-        dyn Stream<Item = Result<(Option<CreateChatCompletionStreamResponse>, Event), OpenAIError>>
-            + Send,
-    >,
->;
 
 /// Given a list of messages comprising a conversation, the model will return a response.
 ///
@@ -36,6 +23,8 @@ where
 
     /// Creates a model response for the given chat conversation.
     pub async fn create_raw(&self, request: B) -> Result<Response<Incoming>, OpenAIError> {
-        self.client.post_request("/chat/completions", request).await
+        self.client
+            .send_request(Method::POST, "/chat/completions", request)
+            .await
     }
 }
