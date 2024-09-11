@@ -70,7 +70,7 @@ impl PushEventNotify for StreamOptionsState {
 mod test_stream_options {
     use std::io;
 
-    use actson::{feeder::SliceJsonFeeder, JsonParser};
+    use actson::{feeder::SliceJsonFeeder, options::JsonParserOptionsBuilder, JsonParser};
 
     use super::*;
 
@@ -83,7 +83,14 @@ mod test_stream_options {
         let mut writer = AsyncJsonStreamWriter::new(&mut output);
 
         let feeder = SliceJsonFeeder::new(json_str.as_bytes());
-        let mut json_parser = JsonParser::new(feeder);
+        const MAX_DEPTH: usize = 32;
+        let mut json_parser = JsonParser::new_with_options(
+            feeder,
+            JsonParserOptionsBuilder::default()
+                .with_max_depth(MAX_DEPTH)
+                .with_streaming(false)
+                .build(),
+        );
 
         let mut last_push_return = Poll::Pending;
         while let Some(event) = json_parser.next_event().map_err(json_parse_error)? {

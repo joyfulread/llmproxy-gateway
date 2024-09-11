@@ -8,7 +8,7 @@ pub mod test_utils {
     use std::{fmt::Debug, future::Future, io, task::Poll};
 
     use crate::parser::{io::json_parse_error, ParseEvent, PushEventNotify};
-    use actson::{tokio::AsyncBufReaderJsonFeeder, JsonParser};
+    use actson::{options::JsonParserOptionsBuilder, tokio::AsyncBufReaderJsonFeeder, JsonParser};
     use json_stream_writer::AsyncJsonStreamWriter;
     use serde::de::DeserializeOwned;
     use tokio::io::BufReader;
@@ -50,7 +50,14 @@ pub mod test_utils {
 
         // we use a very small buf size for test
         let feeder = AsyncBufReaderJsonFeeder::new(BufReader::with_capacity(8, json));
-        let mut json_parser = JsonParser::new(feeder);
+        const MAX_DEPTH: usize = 512;
+        let mut json_parser = JsonParser::new_with_options(
+            feeder,
+            JsonParserOptionsBuilder::default()
+                .with_max_depth(MAX_DEPTH)
+                .with_streaming(false)
+                .build(),
+        );
 
         let mut last_push_return = Poll::Pending;
         while let Some(event) = json_parser.next_event().map_err(json_parse_error)? {

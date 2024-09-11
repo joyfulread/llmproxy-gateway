@@ -1,6 +1,9 @@
 use std::task::Poll;
 
-use actson::{feeder::JsonFeeder, tokio::AsyncBufReaderJsonFeeder, JsonEvent, JsonParser};
+use actson::{
+    feeder::JsonFeeder, options::JsonParserOptionsBuilder, tokio::AsyncBufReaderJsonFeeder,
+    JsonEvent, JsonParser,
+};
 use chat_completion::{ChatCompletionContext, ChatCompletionState};
 use io::json_parse_error;
 use json_stream_writer::AsyncJsonStreamWriter;
@@ -75,7 +78,14 @@ where
     R: AsyncRead + Unpin,
     W: AsyncWrite + Unpin + Send,
 {
-    let mut json_parser = JsonParser::new(AsyncBufReaderJsonFeeder::new(BufReader::new(reader)));
+    const MAX_DEPTH: usize = 32;
+    let mut json_parser = JsonParser::new_with_options(
+        AsyncBufReaderJsonFeeder::new(BufReader::new(reader)),
+        JsonParserOptionsBuilder::default()
+            .with_max_depth(MAX_DEPTH)
+            .with_streaming(false)
+            .build(),
+    );
     let mut parser_state = ChatCompletionState::Init;
     let mut parser_context = Default::default();
     let mut output_writer = AsyncJsonStreamWriter::new(writer);
