@@ -208,7 +208,11 @@ async fn proxy_to_addr(
     log::info!("start proxying new tcp stream");
 
     if let Err(e) = tokio::io::copy_bidirectional(&mut tls_stream, &mut quic_connection).await {
-        log::info!("bidirectional copy closed: {e}");
+        if e.kind() != io::ErrorKind::UnexpectedEof {
+            log::warn!("bidirectional copy closed on error: {e}");
+        } else {
+            log::warn!("bidirectional copy closed");
+        }
     }
 
     log::debug!("quic stream dropped");
