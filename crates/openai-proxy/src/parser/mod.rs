@@ -25,7 +25,7 @@ pub trait PushEventNotify {
     async fn push_event<W: AsyncWrite + Unpin + Send, F: JsonFeeder>(
         &mut self,
         event: ParseEvent,
-        parser: &JsonParser<F>,
+        parser: &mut JsonParser<F>,
         writer: &mut AsyncJsonStreamWriter<W>,
         cx: &mut Self::Ctx,
     ) -> Result<Poll<()>, std::io::Error>;
@@ -41,8 +41,8 @@ where
 {
     /// Calling confirm finishes request.
     /// Otherwise, cancel request. TODO: test this.
-    pub async fn confirm(mut self, stream: bool) -> std::io::Result<()> {
-        if stream {
+    pub async fn confirm(mut self, is_stream: bool) -> std::io::Result<()> {
+        if is_stream {
             // write stream options to obtain usage.
             self.output_writer.name("stream_options").await?;
             self.output_writer.begin_object().await?;
@@ -80,7 +80,7 @@ where
                 parser_state
                     .push_event(
                         ParseEvent::FillInput,
-                        &json_parser,
+                        &mut json_parser,
                         &mut output_writer,
                         &mut parser_context,
                     )
@@ -90,7 +90,7 @@ where
                 parser_state
                     .push_event(
                         ParseEvent::Json(event),
-                        &json_parser,
+                        &mut json_parser,
                         &mut output_writer,
                         &mut parser_context,
                     )
@@ -105,7 +105,7 @@ where
 #[cfg(test)]
 #[allow(deprecated)]
 mod test_chat_completion {
-    use openai::types::*;
+    use async_openai::types::*;
     use std::collections::HashMap;
 
     use crate::parser::parse_chat_completion;

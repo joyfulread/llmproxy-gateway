@@ -64,7 +64,7 @@ pub mod test_utils {
                     last_push_return = parser
                         .push_event(
                             ParseEvent::FillInput,
-                            &json_parser,
+                            &mut json_parser,
                             &mut writer,
                             &mut Default::default(),
                         )
@@ -74,7 +74,7 @@ pub mod test_utils {
                     last_push_return = parser
                         .push_event(
                             ParseEvent::Json(event),
-                            &json_parser,
+                            &mut json_parser,
                             &mut writer,
                             &mut Default::default(),
                         )

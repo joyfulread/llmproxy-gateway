@@ -1,18 +1,17 @@
 mod error_responses;
 mod handler;
-mod image;
+mod openai;
 mod openai_chat;
 mod opts;
 mod parser;
-mod remote_image_size;
 mod tokenizer;
 mod upstreams;
 
+use async_openai::config::OpenAIConfig;
 use axum::{body::Body, extract::DefaultBodyLimit, routing::post};
 use clap::Parser as _;
 use h2c_client::H2cClient;
 use handler::handle_chat_completion;
-use openai::OpenAIConfig;
 use opts::{Config, Opts};
 use parser::io::RingBody;
 use quic_proxy::{

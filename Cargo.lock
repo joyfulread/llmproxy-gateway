@@ -2088,31 +2088,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3fdb12b2476b595f9358c5161aa467c2438859caa136dec86c26fdd2efe17b92"
 
 [[package]]
-name = "openai"
-version = "0.1.0"
-dependencies = [
- "async-openai-types",
- "eventsource-stream",
- "futures",
- "http-body-util",
- "hyper 1.4.1",
- "hyper-util",
- "log",
- "mime",
- "quic-proxy",
- "serde",
- "serde_json",
- "thiserror",
- "tokio-runtime",
- "tokio-stream",
- "url",
-]
-
-[[package]]
 name = "openai-proxy"
 version = "0.1.0"
 dependencies = [
  "actson",
+ "async-openai-types",
  "async-ringbuf",
  "axum",
  "axum-extra",
@@ -2120,28 +2100,31 @@ dependencies = [
  "clap",
  "data-url",
  "env_logger",
+ "eventsource-stream",
  "futures",
  "h2c-client",
  "h2c-server",
  "http-body-util",
  "hyper 1.4.1",
+ "hyper-util",
  "imagesize",
  "json-stream-writer",
  "log",
  "mime",
  "net-parse",
- "openai",
  "quic-proxy",
  "reqwest 0.12.7",
  "serde",
  "serde_json",
  "serde_stacker",
  "serde_yml",
+ "thiserror",
  "tiktoken-rs",
  "tokio-runtime",
  "tokio-stream",
  "tokio-util",
  "tower-http",
+ "url",
 ]
 
 [[package]]

@@ -28,7 +28,7 @@ impl PushEventNotify for NullableValueState {
     async fn push_event<W: AsyncWrite + Send + Unpin, F: actson::feeder::JsonFeeder>(
         &mut self,
         event: ParseEvent,
-        parser: &actson::JsonParser<F>,
+        parser: &mut actson::JsonParser<F>,
         writer: &mut AsyncJsonStreamWriter<W>,
         _ctx: &mut Self::Ctx,
     ) -> Result<std::task::Poll<()>, std::io::Error> {
@@ -135,7 +135,9 @@ impl PushEventNotify for NullableValueState {
 
 #[cfg(test)]
 mod test_value {
-    use openai::types::{ChatCompletionToolChoiceOption, ChatCompletionToolType, FunctionName};
+    use async_openai::types::{
+        ChatCompletionToolChoiceOption, ChatCompletionToolType, FunctionName,
+    };
     use serde::{Deserialize, Serialize};
     use serde_json::Value;
 
@@ -146,13 +148,14 @@ mod test_value {
 
     #[tokio::test]
     async fn test_parse_str() {
-        let option =
-            ChatCompletionToolChoiceOption::Named(openai::types::ChatCompletionNamedToolChoice {
+        let option = ChatCompletionToolChoiceOption::Named(
+            async_openai::types::ChatCompletionNamedToolChoice {
                 r#type: ChatCompletionToolType::Function,
                 function: FunctionName {
                     name: "function-name".into(),
                 },
-            });
+            },
+        );
         let parsed = test_json_parse(
             br#"{
                 "type": "function",

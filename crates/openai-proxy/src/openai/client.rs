@@ -1,18 +1,15 @@
-use std::{marker::PhantomData, pin::Pin};
+use std::marker::PhantomData;
 
-use crate::error::{map_deserialization_error, OpenAIError, WrappedError};
+use super::error::{map_deserialization_error, OpenAIError, WrappedError};
 use async_openai::config::Config;
-use eventsource_stream::{Event, Eventsource};
-use futures::{Stream, StreamExt as _};
 use http_body_util::BodyExt as _;
 use hyper::{
-    body::{Body, Bytes, Incoming},
+    body::{Body, Incoming},
     header::{self, HeaderValue},
     HeaderMap, Method, Request, Response, Version,
 };
 use mime::APPLICATION_JSON;
 use quic_proxy::HttpClient;
-use serde::de::DeserializeOwned;
 use url::Url;
 
 /// Client is a container for config, and http_client
@@ -21,35 +18,6 @@ pub struct Client<B, H: HttpClient<B>, C: Config> {
     http_client: H,
     config: C,
     body: PhantomData<B>,
-}
-
-/// Deserialize incoming response.
-pub async fn deserialize_incoming_response<O>(
-    incoming: Result<Response<Incoming>, OpenAIError>,
-) -> Result<(O, Bytes), OpenAIError>
-where
-    O: DeserializeOwned,
-{
-    let bytes = incoming?
-        .into_body()
-        .collect()
-        .await
-        .map(|c| c.to_bytes())
-        .map_err(OpenAIError::RequestHyper)?;
-
-    let response: O = serde_json::from_slice(bytes.as_ref())
-        .map_err(|e| map_deserialization_error(e, bytes.as_ref()))?;
-    Ok((response, bytes))
-}
-
-/// Streaming SSE from incoming response.
-pub async fn stream_from_incoming_response<O>(
-    incoming: Result<Response<Incoming>, OpenAIError>,
-) -> Pin<Box<dyn Stream<Item = Result<(Option<O>, Event), OpenAIError>> + Send>>
-where
-    O: DeserializeOwned + std::marker::Send + 'static,
-{
-    stream(incoming).await
 }
 
 impl<B, H: HttpClient<B>, C: Config> Client<B, H, C>
@@ -62,17 +30,6 @@ where
             config,
             body: Default::default(),
         }
-    }
-
-    pub async fn post_request(
-        &self,
-        path: &str,
-        request: B,
-    ) -> Result<Response<Incoming>, OpenAIError>
-    where
-        B: Body,
-    {
-        self.send_request(Method::POST, path, request).await
     }
 
     pub async fn send_request(
@@ -110,58 +67,6 @@ where
 
         Ok(response)
     }
-}
-
-pub(crate) async fn stream<O>(
-    event_source: Result<Response<Incoming>, OpenAIError>,
-) -> Pin<Box<dyn Stream<Item = Result<(Option<O>, Event), OpenAIError>> + Send>>
-where
-    O: DeserializeOwned + std::marker::Send + 'static,
-{
-    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
-
-    tokio::spawn(async move {
-        let mut event_source = match event_source {
-            Ok(s) => s.into_body().into_data_stream().eventsource(),
-            Err(e) => {
-                if let Err(_e) = tx.send(Err(e)) {
-                    // rx dropped
-                    return;
-                }
-                return;
-            }
-        };
-        while let Some(ev) = event_source.next().await {
-            match ev {
-                Err(e) => {
-                    let _ = tx.send(Err(OpenAIError::StreamError(e.to_string())));
-                    break;
-                }
-                Ok(event) => {
-                    if event.data == "[DONE]" {
-                        let _ = tx.send(Ok((None, event)));
-                        break;
-                    }
-
-                    let response = match serde_json::from_str::<O>(&event.data) {
-                        Err(e) => {
-                            let _ =
-                                tx.send(Err(map_deserialization_error(e, event.data.as_bytes())));
-                            break;
-                        }
-                        Ok(output) => output,
-                    };
-
-                    if let Err(_e) = tx.send(Ok((Some(response), event))) {
-                        // rx dropped
-                        break;
-                    }
-                }
-            }
-        }
-    });
-
-    Box::pin(tokio_stream::wrappers::UnboundedReceiverStream::new(rx))
 }
 
 fn request_maker<C: Config, B: Body>(

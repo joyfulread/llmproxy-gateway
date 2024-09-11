@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 use std::borrow::Cow;
 
-use openai::types::{ChatCompletionToolType, ImageDetail};
+use async_openai::types::{ChatCompletionToolType, ImageDetail};
 use serde::Deserialize;
 
 /// [`openai::types::ChatCompletionRequestMessage`]

@@ -25,7 +25,7 @@ impl PushEventNotify for StreamOptionsState {
     async fn push_event<W: AsyncWrite + Send + Unpin, F: actson::feeder::JsonFeeder>(
         &mut self,
         event: ParseEvent,
-        parser: &actson::JsonParser<F>,
+        parser: &mut actson::JsonParser<F>,
         // NOTE: we diliberately write nothing!!
         // We do not write stream options, but write it in the end depending `stream: bool`.
         _writer: &mut AsyncJsonStreamWriter<W>,
@@ -88,7 +88,12 @@ mod test_stream_options {
         let mut last_push_return = Poll::Pending;
         while let Some(event) = json_parser.next_event().map_err(json_parse_error)? {
             last_push_return = parser
-                .push_event(ParseEvent::Json(event), &json_parser, &mut writer, &mut ())
+                .push_event(
+                    ParseEvent::Json(event),
+                    &mut json_parser,
+                    &mut writer,
+                    &mut (),
+                )
                 .await?;
         }
         assert_eq!(last_push_return, Poll::Ready(()));

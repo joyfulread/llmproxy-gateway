@@ -52,7 +52,7 @@ impl PushEventNotify for MessagesState {
     async fn push_event<W: AsyncWrite + Send + Unpin, F: actson::feeder::JsonFeeder>(
         &mut self,
         event: ParseEvent,
-        parser: &actson::JsonParser<F>,
+        parser: &mut actson::JsonParser<F>,
         writer: &mut AsyncJsonStreamWriter<W>,
         ctx: &mut Self::Ctx,
     ) -> Result<Poll<()>, std::io::Error> {
@@ -136,7 +136,7 @@ impl PushEventNotify for MessagesState {
 #[cfg(test)]
 #[allow(deprecated)]
 mod test_messages {
-    use openai::types::*;
+    use async_openai::types::*;
 
     use crate::parser::fields::{messages::MessagesState, test_utils::test_json_parse};
 

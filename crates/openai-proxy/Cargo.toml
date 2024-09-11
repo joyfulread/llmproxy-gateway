@@ -5,41 +5,46 @@ edition = "2021"
 
 [dependencies]
 axum.workspace = true
-env_logger.workspace = true
-quic-proxy.workspace = true
-openai.workspace = true
-hyper.workspace = true
-http-body-util.workspace = true
-log.workspace = true
-tokio-stream.workspace = true
-tokio.workspace = true
-net-parse.workspace = true
-serde.workspace = true
-serde_json.workspace = true
+axum-extra.workspace = true
 clap.workspace = true
-serde_yml.workspace = true
+env_logger.workspace = true
+eventsource-stream.workspace = true
+futures.workspace = true
 h2c-server.workspace = true
 h2c-client.workspace = true
-mime.workspace = true
-axum-extra.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
 json-stream-writer.workspace = true
+log.workspace = true
+mime.workspace = true
+net-parse.workspace = true
+quic-proxy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yml.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+url.workspace = true
+
 actson = { git = "https://github.com/Congyuwang/actson-rs", features = [
     "tokio",
 ], rev = "f339248eba8c1238507567cca0e79fa0b890afb9" }
+async-openai = { package = "async-openai-types", version = "0.24.0" }
+async-ringbuf = "0.3.1"
+bytes = "1.7.1"
+data-url = "0.3.1"
+imagesize = "0.13.0"
 reqwest = { version = "0.12", default-features = false, features = [
     "http2",
     "json",
     "default-tls",
     "blocking",
 ] }
+thiserror = "1"
 tiktoken-rs = { version = "0.5.9", default-features = false }
-data-url = "0.3.1"
-imagesize = "0.13.0"
-tower-http = { version = "0.5.2", features = ["limit"] }
-async-ringbuf = "0.3.1"
 tokio-util = { version = "0.7.12", features = ["io", "compat"] }
-bytes = "1.7.1"
-futures.workspace = true
+tower-http = { version = "0.5.2", features = ["limit"] }
 
 [dev-dependencies]
 serde_stacker = "0.1.11"

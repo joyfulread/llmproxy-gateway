@@ -44,7 +44,7 @@ impl PushEventNotify for ChatCompletionState {
     async fn push_event<W: AsyncWrite + Unpin + Send, F: JsonFeeder>(
         &mut self,
         event: ParseEvent,
-        parser: &JsonParser<F>,
+        parser: &mut JsonParser<F>,
         writer: &mut AsyncJsonStreamWriter<W>,
         ctx: &mut Self::Ctx,
     ) -> Result<Poll<()>, std::io::Error> {
@@ -140,7 +140,7 @@ impl PushEventNotify for ChatCompletionField {
     async fn push_event<W: AsyncWrite + Unpin + Send, F: JsonFeeder>(
         &mut self,
         event: ParseEvent,
-        parser: &JsonParser<F>,
+        parser: &mut JsonParser<F>,
         writer: &mut AsyncJsonStreamWriter<W>,
         ctx: &mut Self::Ctx,
     ) -> Result<Poll<()>, std::io::Error> {

@@ -1,14 +1,18 @@
+//! Chat tokenization.
+mod image;
+mod remote_image_size;
+
 use data_url::DataUrl;
 use reqwest::Url;
 use std::{io, str::FromStr, sync::LazyLock};
 use tiktoken_rs::{cl100k_base, o200k_base, tokenizer::Tokenizer, CoreBPE};
 
 use crate::{
-    image::{ImagePricingInfo, PricingParams, MODEL_TO_IMAGE_PRICING_PARAM},
     parser::{fields::proto::*, io::json_parse_error},
-    remote_image_size::remote_image_size,
     BLOCKING_CLIENT,
 };
+use image::{ImagePricingInfo, PricingParams, MODEL_TO_IMAGE_PRICING_PARAM};
+use remote_image_size::remote_image_size;
 
 static TOKENIZERS: LazyLock<[(Tokenizer, CoreBPE); 2]> = LazyLock::new(|| {
     [
