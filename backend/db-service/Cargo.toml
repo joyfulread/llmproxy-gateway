@@ -1,0 +1,19 @@
+[package]
+name = "db-service"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+axum.workspace = true
+clap.workspace = true
+entity.workspace = true
+env_logger.workspace = true
+h2c-server.workspace = true
+log.workspace = true
+net-parse.workspace = true
+sea-orm.workspace = true
+serde.workspace = true
+serde_yml.workspace = true
+tokio.workspace = true
+
+bcrypt = "0.15.1"
