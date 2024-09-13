@@ -12,7 +12,7 @@ use axum_extra::{
     TypedHeader,
 };
 use email_service::lettre::Address;
-use hyper::StatusCode;
+use hyper::{Method, StatusCode};
 use net_parse::LLMPROXY_GATEWAY_IP;
 
 const SIGNIN_ACTION: &str = "signin";
@@ -56,12 +56,12 @@ pub async fn signin_email_password(
     }
 
     state
-        .post_email_password_to_db(
+        .db_user(
+            Method::GET,
             &AccountInfo {
                 email: account.username(),
                 password: account.password(),
             },
-            &CONF.db_query_email_password,
             &CONF.auth_signin,
         )
         .await

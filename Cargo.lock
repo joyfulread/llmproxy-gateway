@@ -288,6 +288,7 @@ dependencies = [
  "axum-extra",
  "clap",
  "email-service",
+ "endpoints",
  "env_logger",
  "h2c-client",
  "h2c-server",
@@ -931,6 +932,7 @@ dependencies = [
  "axum",
  "bcrypt",
  "clap",
+ "endpoints",
  "entity",
  "env_logger",
  "h2c-server",
@@ -1081,6 +1083,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "clap",
+ "endpoints",
  "env_logger",
  "h2c-client",
  "h2c-server",
@@ -1109,6 +1112,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b45de904aa0b010bce2ab45264d0631681847fa7b6f2eaa7dab7619943bc4f59"
 dependencies = [
  "cfg-if",
+]
+
+[[package]]
+name = "endpoints"
+version = "0.1.0"
+dependencies = [
+ "hyper 1.4.1",
 ]
 
 [[package]]
@@ -2370,21 +2380,6 @@ dependencies = [
  "net-parse",
  "rand",
  "regex",
- "serde",
- "tokio-runtime",
- "url",
-]
-
-[[package]]
-name = "mock-server-deploy"
-version = "0.1.0"
-dependencies = [
- "axum",
- "axum-extra",
- "env_logger",
- "h2c-server",
- "log",
- "net-parse",
  "serde",
  "tokio-runtime",
  "url",

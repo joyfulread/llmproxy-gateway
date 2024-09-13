@@ -3,6 +3,7 @@ use axum::{
     http::HeaderValue,
     response::{IntoResponse, Response},
 };
+use endpoints::DB_USER;
 use http_body_util::BodyExt as _;
 use hyper::{
     body::Buf as _,
@@ -26,20 +27,20 @@ impl AppState {
     /// auth server.
     ///
     /// Use different uri for create and query, but both use `POST`.
-    pub async fn post_email_password_to_db(
+    pub async fn db_user(
         &self,
+        method: Method,
         account: &AccountInfo<'_>,
-        db_uri: &Uri,
         redirect_url: &Uri,
     ) -> Response {
         let Ok(account) = serde_json::to_string(account) else {
-            log::error!("Error Json serializing AccountBodyOwned");
+            log::error!("Error Json serializing AccountInfo");
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         };
         let req = match Request::builder()
             .version(Version::HTTP_2)
-            .method(Method::POST)
-            .uri(db_uri)
+            .method(method)
+            .uri(&*DB_USER)
             .header(
                 CONTENT_TYPE,
                 HeaderValue::from_static(APPLICATION_JSON.as_ref()),
@@ -48,7 +49,7 @@ impl AppState {
         {
             Ok(req) => req,
             Err(e) => {
-                log::error!("error building request to post account info to db: {}", e);
+                log::error!("error building request to db_user: {}", e);
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
             }
         };
@@ -56,19 +57,19 @@ impl AppState {
         let rsp = match self.db_client.request(req).await {
             Ok(rsp) => rsp,
             Err(e) => {
-                log::error!("error making POST request of account info to db: {}", e);
+                log::error!("error making request to db_user: {}", e);
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
             }
         };
 
         if rsp.status().is_success() {
             let Ok(collected) = rsp.into_body().collect().await else {
-                log::error!("error reading userid after posting account info to db");
+                log::error!("error reading userid from db_user");
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
             };
             let mut rsp = collected.aggregate();
             if rsp.remaining() != 8 {
-                log::error!("error reading userid after posting account info to db (not 8 bytes)");
+                log::error!("error reading userid from db_user (not 8 bytes)");
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
             }
             let user_id = rsp.get_u64();

@@ -2,7 +2,6 @@
 members = [
     "crates/auth",
     "crates/mock-server",
-    "crates/mock-server-deploy",
     "crates/llmproxy-gateway",
     "crates/auth-server",
     "crates/h2c-server",
@@ -19,11 +18,13 @@ members = [
     "backend/migration",
     "backend/entity",
     "backend/db-service",
+    "backend/endpoints",
 ]
 resolver = "2"
 
 [workspace.dependencies]
 auth = { path = "crates/auth" }
+endpoints = { path = "backend/endpoints" }
 email-service = { path = "crates/email-service" }
 entity = { path = "backend/entity" }
 h2c-server = { path = "crates/h2c-server" }

@@ -15,6 +15,7 @@ __all__ = [
 
 PROCESSES: Dict[str, subprocess.Popen] = {}
 MOCK_SERVER_KEY = "mock-server"
+DB_SERVICE_KEY = "db-service"
 GATEWAY_KEY = "gateway"
 AUTH_SERVER_KEY = "auth-server"
 EMAIL_SERVICE_KEY = "email-service"
@@ -36,6 +37,17 @@ def run_mock_server(log_level: str = "info"):
         [
             "target/release/mock-server",
             "unix:/tmp/mock-server.sock"
+        ],
+        env={"RUST_LOG": log_level},
+    )
+
+
+def run_db_service(log_level: str = "info"):
+    PROCESSES[DB_SERVICE_KEY] = subprocess.Popen(
+        [
+            "target/release/db-service",
+            "-c",
+            "backend/db-service/configs/local.yaml"
         ],
         env={"RUST_LOG": log_level},
     )
@@ -100,6 +112,7 @@ def run_static_server(log_level: str = "info"):
 def run_all_services():
     cargo_build_release()
     run_mock_server()
+    run_db_service()
     run_auth_server()
     run_auth_service()
     run_email_service()

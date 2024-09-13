@@ -1,5 +1,6 @@
 use axum::routing::{get, post};
 use clap::Parser as _;
+use endpoints::{DB_CHECK_EMAIL, DB_USER};
 use h2c_server::run_server_h2c;
 use opts::{Config, Opts};
 use sea_orm::{ConnectOptions, Database};
@@ -20,9 +21,7 @@ fn main() -> std::io::Result<()> {
 
     let rt = tokio::init_runtime(CONF.workers).expect("failed to start runtime");
 
-    let mut db_options: ConnectOptions = (&*CONF.db_conn)
-        .try_into()
-        .expect("failed to parse db connection string");
+    let mut db_options: ConnectOptions = (&*CONF.db_conn).into();
     db_options.sqlx_logging(CONF.sqlx_logging);
 
     rt.block_on(async {
@@ -31,12 +30,8 @@ fn main() -> std::io::Result<()> {
             .expect("failed to conncet to database");
 
         let app = axum::Router::new()
-            .nest(
-                "/internal",
-                axum::Router::new()
-                    .route("/email", get(check_email_exist))
-                    .route("/user", post(create_user).get(check_user)),
-            )
+            .route(DB_CHECK_EMAIL.path(), get(check_email_exist))
+            .route(DB_USER.path(), post(create_user).get(check_user))
             .with_state(db);
 
         run_server_h2c(&app, &CONF.bind, Default::default()).await

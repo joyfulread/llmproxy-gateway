@@ -1,12 +1,8 @@
 bind: "unix:/tmp/auth-service.sock"
 
-db_query_addr: "unix:/tmp/mock-server.sock"
-db_query_email: "http://internal/db/email"
-db_query_email_password: "http://internal/db/signin"
-db_signup_email_password: "http://internal/db/signup"
-
+db_query_addr: "unix:/tmp/db-service.sock"
 email_service_addr: "unix:/tmp/email-service.sock"
-email_service_uri: "http://internal/send_email"
+
 support_mailbox: "LLM4FREE Support <support@llm4free.info>"
 verification_code_valid_duration: 300 # 5 minutes
 verification_code_length: 6

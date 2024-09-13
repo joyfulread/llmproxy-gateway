@@ -16,6 +16,7 @@ use email_service::{
     lettre::{message::Mailbox, Address},
     Mail,
 };
+use endpoints::{DB_CHECK_EMAIL, SEND_EMAIL};
 use hyper::{header::CONTENT_TYPE, Method, Request, StatusCode, Version};
 use mime::APPLICATION_JSON;
 use net_parse::LLMPROXY_GATEWAY_IP;
@@ -152,12 +153,12 @@ pub async fn email_signup_verify(
     }
     state.key_store.del(key).await;
     state
-        .post_email_password_to_db(
+        .db_user(
+            Method::POST,
             &AccountInfo {
                 email: verify.username(),
                 password: verify.password(),
             },
-            &CONF.db_signup_email_password,
             &CONF.auth_signin,
         )
         .await
@@ -167,8 +168,8 @@ impl AppState {
     async fn query_account_exists(&self, username: &str) -> Result<bool, StatusCode> {
         let Ok(req) = Request::builder()
             .version(Version::HTTP_2)
-            .method(Method::POST)
-            .uri(&CONF.db_query_email)
+            .method(Method::GET)
+            .uri(&*DB_CHECK_EMAIL)
             .body(username.to_string().into())
         else {
             log::error!("failed to build check email existence");
@@ -199,7 +200,7 @@ impl AppState {
         let Ok(req) = Request::builder()
             .version(Version::HTTP_2)
             .method(Method::POST)
-            .uri(&CONF.email_service_uri)
+            .uri(&*SEND_EMAIL)
             .header(
                 CONTENT_TYPE,
                 HeaderValue::from_static(APPLICATION_JSON.as_ref()),
