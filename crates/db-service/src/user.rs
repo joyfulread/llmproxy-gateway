@@ -4,7 +4,7 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use entity::user::{self, Entity as User};
+use entity::{prelude::User, user};
 use sea_orm::{prelude::*, QuerySelect, Set};
 use serde::Deserialize;
 

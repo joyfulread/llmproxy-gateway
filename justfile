@@ -29,4 +29,4 @@ fresh:
     cd db && sea-orm-cli migrate fresh -u mysql://root:password@127.0.0.1:3306/llm4free
 
 entity:
-    sea-orm-cli generate entity -u mysql://root:password@127.0.0.1:3306/llm4free -o db/entity/src/entities
+    sea-orm-cli generate entity -u mysql://root:password@127.0.0.1:3306/llm4free -o db/entity/src --lib
