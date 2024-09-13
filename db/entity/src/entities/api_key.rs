@@ -14,6 +14,7 @@ pub struct Model {
     #[sea_orm(column_type = "custom(\"LONGTEXT\")")]
     pub model_black_white_list: String,
     pub name: String,
+    pub is_sub_key: i8,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
