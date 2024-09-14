@@ -60,6 +60,10 @@ pub async fn create_sub_apikey(
     // begin transaction
     let txn = begin_txn!(db);
 
+    if create.initial_credit.is_sign_negative() {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+
     // create api key (check api key limit)
     let api_key = match create_api_key_txn(
         &txn,

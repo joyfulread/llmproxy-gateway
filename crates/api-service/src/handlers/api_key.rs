@@ -61,6 +61,9 @@ pub async fn create_api_key(
         .model_black_white_list
         .and_then(|l| serde_json::to_string(&l).ok());
     if let Some(initial_credit) = params.initial_credit {
+        if initial_credit.is_sign_negative() {
+            return StatusCode::BAD_REQUEST.into_response();
+        }
         make_db_request_json(
             &app,
             Method::POST,
