@@ -1,3 +1,4 @@
-bind: unix:/tmp/db-service.sock
+# bind: unix:/tmp/db-service.sock
+bind: 127.0.0.1:8080
 db_conn: mysql://root:password@localhost:3306/llm4free?socket=/tmp/mysql.sock
 sqlx_logging: true

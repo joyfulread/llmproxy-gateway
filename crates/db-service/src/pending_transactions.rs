@@ -25,9 +25,13 @@ struct ApiKeyInfo {
 
 #[derive(Serialize, Deserialize)]
 pub struct PendingTransactionResponse {
+    /// The id used for tracking the transaction.
     transaction_id: u64,
+    /// The id of the user who owns the api key.
     user_id: u64,
+    /// Historical accumulated topup of the user.
     accumulated_topup: Decimal,
+    /// Historical accumulated consumption of the sub api key.
     sub_api_key_accumulated_consumption: Option<Decimal>,
 }
 
