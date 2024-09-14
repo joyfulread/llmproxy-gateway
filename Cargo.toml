@@ -19,6 +19,7 @@ members = [
     "db/entity",
     "crates/db-service",
     "crates/endpoints",
+    "crates/api-service",
 ]
 resolver = "2"
 
@@ -35,6 +36,7 @@ net-parse = { path = "crates/net-parse" }
 quic-proxy = { path = "crates/quic-proxy" }
 tokio = { package = "tokio-runtime", path = "crates/tokio-runtime" }
 
+async-trait = "0.1"
 axum = { version = "0.7", default-features = false, features = [
     "tokio",
     "http2",

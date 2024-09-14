@@ -1,0 +1,19 @@
+[package]
+name = "api-service"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+auth.workspace = true
+axum.workspace = true
+async-trait.workspace = true
+clap.workspace = true
+endpoints.workspace = true
+h2c-server.workspace = true
+h2c-client.workspace = true
+hyper.workspace = true
+mime.workspace = true
+net-parse.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yml.workspace = true

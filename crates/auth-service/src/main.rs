@@ -12,12 +12,11 @@ use h2c_client::{client_h2c, ClientConfig, H2cClient};
 use h2c_server::{run_server_h2c, ServerConfig};
 use keystore::KeyStore;
 use opts::{Config, Opts};
-use rand::{rngs::StdRng, SeedableRng as _};
 use signin::signin_email_password;
 use signup::{email_signup, email_signup_verify};
 use std::{
     io,
-    sync::{Arc, LazyLock, Mutex},
+    sync::{Arc, LazyLock},
 };
 use tower_http::limit::RequestBodyLimitLayer;
 
@@ -40,7 +39,6 @@ pub struct AppState {
     pub db_client: Arc<H2cClient<Body>>,
     pub email_client: Arc<H2cClient<Body>>,
     pub outgoing_client: Arc<reqwest::Client>,
-    pub rng: Arc<Mutex<StdRng>>,
 }
 
 fn main() -> io::Result<()> {
@@ -73,7 +71,6 @@ fn main() -> io::Result<()> {
             db_client: Arc::new(db_client),
             email_client: Arc::new(email_client),
             outgoing_client: Arc::new(outgoing_client),
-            rng: Arc::new(Mutex::new(StdRng::from_entropy())),
         };
 
         let app = axum::Router::new()

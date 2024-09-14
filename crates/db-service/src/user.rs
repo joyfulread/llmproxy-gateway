@@ -5,6 +5,7 @@ use axum::{
     Json,
 };
 use entity::{prelude::User, user};
+use rand::Rng as _;
 use sea_orm::{prelude::*, QuerySelect as _, Set};
 use serde::Deserialize;
 
@@ -42,7 +43,7 @@ pub async fn create_user(
     State(db): State<DatabaseConnection>,
     Json(account): Json<AccountBodyOwned>,
 ) -> Response {
-    let password_sha = match bcrypt::hash(account.password, bcrypt::DEFAULT_COST) {
+    let password_sha = match bcrypt_password(&account.password) {
         Ok(sha) => sha,
         Err(e) => {
             log::error!("error computing password hash: {e}");
@@ -118,5 +119,12 @@ fn handle_create_user_err(err: DbErr) -> Response {
         }
     }
     log::error!("error inserting new user: {err}");
-    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    StatusCode::INTERNAL_SERVER_ERROR.into_response()
+}
+
+fn bcrypt_password(password: &str) -> bcrypt::BcryptResult<String> {
+    let mut salt = [0u8; 16];
+    rand::thread_rng().fill(&mut salt);
+    bcrypt::hash_with_salt(password, bcrypt::DEFAULT_COST, salt)
+        .map(|r| r.format_for_version(bcrypt::Version::TwoB))
 }

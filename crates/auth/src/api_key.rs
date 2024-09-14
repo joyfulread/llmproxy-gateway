@@ -84,7 +84,7 @@ mod tests {
         let mut rng = rand::thread_rng();
         let mut key = [0u8; 64];
         rng.fill(&mut key);
-        BASE64_STANDARD.encode(&key)
+        BASE64_STANDARD.encode(key)
     }
 
     #[test]

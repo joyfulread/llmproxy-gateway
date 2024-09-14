@@ -18,7 +18,7 @@ pub async fn create_account_txn<C: ConnectionTrait>(
     model.insert(txn).await
 }
 
-async fn add_credit_txn<C: ConnectionTrait>(
+async fn _add_credit_txn<C: ConnectionTrait>(
     txn: &C,
     user_id: u64,
     amount: Decimal,
@@ -56,14 +56,14 @@ pub fn handle_add_credit_result(res: Result<UpdateResult, DbErr>) -> Result<(), 
     match res {
         Ok(UpdateResult { rows_affected }) => {
             if rows_affected == 0 {
-                return Err((StatusCode::NOT_FOUND, "user not found").into_response());
+                Err((StatusCode::NOT_FOUND, "user not found").into_response())
             } else {
-                return Ok(());
+                Ok(())
             }
         }
         Err(e) => {
             log::error!("error adding credit: {e}");
-            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+            Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
         }
     }
 }
@@ -76,5 +76,5 @@ pub fn handle_deduct_credit_error(e: DbErr) -> Response {
         }
     }
     log::error!("error deducting credit: {e}");
-    return (StatusCode::INTERNAL_SERVER_ERROR, "failed to deduct credit").into_response();
+    (StatusCode::INTERNAL_SERVER_ERROR, "failed to deduct credit").into_response()
 }

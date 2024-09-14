@@ -1,4 +1,4 @@
-use std::{ops::DerefMut, str::FromStr, sync::LazyLock};
+use std::{str::FromStr, sync::LazyLock};
 
 use crate::{
     captcha::read_token_from_body, is_valid::is_valid_pswd, redirect::AccountInfo, AppState, CONF,
@@ -20,7 +20,7 @@ use endpoints::{DB_CHECK_EMAIL, SEND_EMAIL};
 use hyper::{header::CONTENT_TYPE, Method, Request, StatusCode, Version};
 use mime::APPLICATION_JSON;
 use net_parse::LLMPROXY_GATEWAY_IP;
-use rand::{distributions::Alphanumeric, Rng};
+use rand::{distributions::Alphanumeric, Rng as _};
 use serde::Deserialize;
 
 const SIGNUP_PREFIX: &[u8] = b"sign-up:";
@@ -90,11 +90,7 @@ pub async fn email_signup(
     }
 
     // generate email verification code.
-    let code = state
-        .rng
-        .lock()
-        .unwrap()
-        .deref_mut()
+    let code = rand::thread_rng()
         .sample_iter(&Alphanumeric)
         .take(CONF.verification_code_length)
         .map(char::from)

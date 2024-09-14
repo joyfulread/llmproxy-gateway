@@ -135,9 +135,9 @@ fn handle_create_api_key_error(e: DbErr) -> Response {
         }
     }
     log::error!("error creating new api key: {e}");
-    return (
+    (
         StatusCode::INTERNAL_SERVER_ERROR,
         "failed to create api key",
     )
-        .into_response();
+        .into_response()
 }

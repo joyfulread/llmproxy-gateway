@@ -10,8 +10,7 @@ use clap::Parser as _;
 use h2c_server::{run_server_h2c, ServerConfig};
 use keystore::KeyStore;
 use opts::{Config, Opts};
-use rand::{rngs::StdRng, SeedableRng};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock};
 
 pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let opts = Opts::parse();
@@ -38,10 +37,7 @@ fn main() -> std::io::Result<()> {
                 .expect("Failed to connect to Redis"),
         );
 
-        let app_state = AuthApp {
-            key_store,
-            rng: Arc::new(Mutex::new(StdRng::from_entropy())),
-        };
+        let app_state = AuthApp { key_store };
 
         let app = axum::Router::new()
             .route("/auth/refresh", post(handler::refresh))

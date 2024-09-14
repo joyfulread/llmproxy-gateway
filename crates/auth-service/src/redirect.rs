@@ -84,7 +84,7 @@ impl AppState {
         let (claims, code) = SigninChallengeToken::new(
             user_id,
             CONF.signin_challenge_valid_for,
-            &mut *self.rng.lock().unwrap(),
+            &mut rand::thread_rng(),
         );
         let token = auth::encode_claims(&claims, &AUTH_PRIVATE_KEY).unwrap();
 

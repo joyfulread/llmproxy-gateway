@@ -12,10 +12,11 @@ env_logger.workspace = true
 h2c-server.workspace = true
 log.workspace = true
 net-parse.workspace = true
+rand.workspace = true
 sea-orm.workspace = true
 serde.workspace = true
 serde_yml.workspace = true
 tokio.workspace = true
 url.workspace = true
 
-bcrypt = "0.15.1"
+bcrypt = "0.15"

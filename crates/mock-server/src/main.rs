@@ -12,7 +12,6 @@ use axum::{
 use futures::StreamExt as _;
 use h2c_server::{run_server_h2c, ServerConfig};
 use net_parse::SocketAddr;
-use rand::{rngs::StdRng, SeedableRng};
 use regex::Regex;
 use serde::Deserialize;
 use std::{
@@ -32,7 +31,6 @@ struct AppState {
     mock_accounts: Mutex<HashMap<String, (String, u64)>>,
     passwords: Mutex<HashMap<u64, String>>,
     mock_login_vaults: Mutex<HashMap<RandBytes, u64>>,
-    rng: Mutex<StdRng>,
 }
 
 impl AppState {
@@ -62,7 +60,6 @@ fn main() -> std::io::Result<()> {
         mock_accounts: Default::default(),
         passwords: Default::default(),
         mock_login_vaults: Default::default(),
-        rng: Mutex::new(StdRng::from_entropy()),
     });
 
     let app = axum::Router::new()
@@ -215,11 +212,8 @@ const SIGNIN_CHALLENGE_VALID_FOR: u64 = 10;
 
 fn redirect_to_auth(user_id: u64, state: Arc<AppState>, url: &url::Url) -> Response {
     // generate sign in challenge token valid
-    let (claims, code_bytes) = SigninChallengeToken::new(
-        user_id,
-        SIGNIN_CHALLENGE_VALID_FOR,
-        &mut *state.rng.lock().unwrap(),
-    );
+    let (claims, code_bytes) =
+        SigninChallengeToken::new(user_id, SIGNIN_CHALLENGE_VALID_FOR, &mut rand::thread_rng());
     let token = auth::encode_claims(&claims, &AUTH_PRIVATE_KEY).unwrap();
 
     // register challenge
