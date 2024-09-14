@@ -44,7 +44,7 @@ pub async fn deduct_credit_txn<C: ConnectionTrait>(
 ) -> Result<ExecResult, DbErr> {
     let stmt = Statement::from_sql_and_values(
         txn.get_database_backend(),
-        r#"CALL balance_deduct_credit(?, ?)"#,
+        r#"CALL account_deduct_credit(?, ?)"#,
         [(user_id as i32).into(), amount.into()],
     );
 

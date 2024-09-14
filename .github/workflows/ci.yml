@@ -62,6 +62,7 @@ jobs:
             target/release/mock-server
             target/release/static-web-server
             target/release/db-service
+            target/release/api-service
 
       - name: Run gateway tests
         run: |

@@ -12,7 +12,7 @@ pub struct Model {
     #[sea_orm(column_type = "Decimal(Some((20, 10)))")]
     pub credit: Decimal,
     #[sea_orm(column_type = "Decimal(Some((20, 10)))")]
-    pub accumulated_consumption: Decimal,
+    pub accumulated_topup: Decimal,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

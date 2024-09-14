@@ -13,7 +13,7 @@ impl MigrationTrait for Migration {
                 table_auto(SubApiKey::Table)
                     .col(binary_len(SubApiKey::Id, 32).primary_key())
                     .col(decimal_len(SubApiKey::Credit, 20, 10))
-                    .col(decimal_len(SubApiKey::AccumulatedConsumption, 20, 10))
+                    .col(decimal_len(SubApiKey::AccumulatedTopup, 20, 10))
                     .foreign_key(
                         ForeignKey::create()
                             .name("fk-sub_api_key-api_key")
@@ -39,5 +39,5 @@ enum SubApiKey {
     Table,
     Id,
     Credit,
-    AccumulatedConsumption,
+    AccumulatedTopup,
 }

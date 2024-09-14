@@ -5,4 +5,3 @@ cookie_domain: "www.example.com"
 redis: "redis://127.0.0.1:6379"
 access_token_valid_for_secs: 900 # 15 minutes
 refresh_token_valid_for_secs: 1296000 # 15 days
-workers: 2

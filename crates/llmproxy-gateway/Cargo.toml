@@ -13,7 +13,6 @@ path = "src/main.rs"
 
 [dependencies]
 prometheus = "0.13"
-serde_with = "3.9"
 bytes = "1.7.1"
 
 async-trait.workspace = true
@@ -28,6 +27,7 @@ pingora-core.workspace = true
 pingora-load-balancing.workspace = true
 pingora-proxy.workspace = true
 serde.workspace = true
+serde_with.workspace = true
 serde_yml.workspace = true
 env_logger.workspace = true
 log.workspace = true

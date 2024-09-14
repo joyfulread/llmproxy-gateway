@@ -20,7 +20,7 @@ use crate::{begin_txn, commit_txn};
 struct ApiKeyInfo {
     user_id: i32,
     accumulated_topup: Decimal,
-    sub_api_key_accumulated_consumption: Option<Decimal>,
+    sub_api_key_accumulated_topup: Option<Decimal>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -31,8 +31,8 @@ pub struct PendingTransactionResponse {
     user_id: u64,
     /// Historical accumulated topup of the user.
     accumulated_topup: Decimal,
-    /// Historical accumulated consumption of the sub api key.
-    sub_api_key_accumulated_consumption: Option<Decimal>,
+    /// Historical accumulated topup of the sub api key.
+    sub_api_key_accumulated_topup: Option<Decimal>,
 }
 
 pub async fn create_pending_transaction(
@@ -47,8 +47,8 @@ pub async fn create_pending_transaction(
         .column(api_key::Column::UserId)
         .column(account::Column::AccumulatedTopup)
         .column_as(
-            sub_api_key::Column::AccumulatedConsumption,
-            "sub_api_key_accumulated_consumption",
+            sub_api_key::Column::AccumulatedTopup,
+            "sub_api_key_accumulated_topup",
         )
         .left_join(Account)
         .left_join(SubApiKey)
@@ -71,7 +71,7 @@ pub async fn create_pending_transaction(
         &txn,
         api_key_info.user_id as u64,
         api_key_id,
-        api_key_info.sub_api_key_accumulated_consumption.is_some(),
+        api_key_info.sub_api_key_accumulated_topup.is_some(),
     )
     .await
     {
@@ -90,7 +90,7 @@ pub async fn create_pending_transaction(
             transaction_id: pending_transaction.id as u64,
             user_id: api_key_info.user_id as u64,
             accumulated_topup: api_key_info.accumulated_topup,
-            sub_api_key_accumulated_consumption: api_key_info.sub_api_key_accumulated_consumption,
+            sub_api_key_accumulated_topup: api_key_info.sub_api_key_accumulated_topup,
         }),
     )
         .into_response()

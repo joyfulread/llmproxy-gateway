@@ -20,7 +20,7 @@ impl MigrationTrait for Migration {
                     .col(tiny_unsigned(Account::ApiKeyLimit).default(INITIAL_API_KEY_LIMIT))
                     .foreign_key(
                         ForeignKey::create()
-                            .name("fk-balance-user_id")
+                            .name("fk-account-user_id")
                             .from(Account::Table, Account::UserId)
                             .to(User::Table, User::Id)
                             .on_delete(ForeignKeyAction::Cascade)

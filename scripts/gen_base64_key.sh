@@ -12,7 +12,7 @@ OUTPUT_DIRECTORY=$2
 # Create the output directory if it doesn't exist
 mkdir -p "$OUTPUT_DIRECTORY"
 
-KEY_FILE="${OUTPUT_DIRECTORY}/${NAME}_base64key.txt"
+KEY_FILE="${OUTPUT_DIRECTORY}/${NAME}_base64key"
 
 # Generate a 64-byte random key and encode it in Base64
 RANDOM_KEY=$(openssl rand -base64 64)

@@ -8,7 +8,7 @@ verification_code_valid_duration: 300 # 5 minutes
 verification_code_length: 6
 
 captcha_endpoint: https://challenges.cloudflare.com/turnstile/v0/siteverify
-captcha_secret: "crates/auth-service/configs/captcha-secret"
+captcha_secret: "run_local/captcha-secret"
 captcha_expected_hostnames:
   - "example.com"
   - "www.example.com"

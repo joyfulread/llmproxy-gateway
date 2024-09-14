@@ -60,6 +60,7 @@ jobs:
             target/release/email-service
             target/release/static-web-server
             target/release/db-service
+            target/release/api-service
 
       - name: Run gateway tests
         run: |
@@ -97,3 +98,4 @@ jobs:
             target/release/email-service
             target/release/static-web-server
             target/release/db-service
+            target/release/api-service

@@ -35,6 +35,5 @@ pub async fn auth_middleware(mut request: Request, next: Next) -> Response {
         return StatusCode::UNAUTHORIZED.into_response();
     };
     request.extensions_mut().insert(UserId(access_claim.sub));
-    let response = next.run(request).await;
-    response
+    next.run(request).await
 }

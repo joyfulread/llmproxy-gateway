@@ -26,18 +26,18 @@ impl HMACKey {
         Ok(Self(ring::hmac::Key::new(HMAC_SHA256, &key)))
     }
 
-    pub fn new_api_key<R: Rng>(&self, rng: &mut R) -> Result<ApiKey, &'static str> {
+    pub fn new_api_key<R: Rng>(&self, rng: &mut R) -> ApiKey {
         let mut rand_bytes = [0u8; 32];
         rng.fill(&mut rand_bytes);
         let sign: RandBytes = ring::hmac::sign(&self.0, &rand_bytes)
             .as_ref()
             .try_into()
-            .map_err(|_| "expect 32 bytes signature")?;
+            .expect("expect 32 bytes signature");
         let full_key = Self::full_key(&rand_bytes, &sign);
-        Ok(ApiKey {
+        ApiKey {
             key: rand_bytes,
             full_key,
-        })
+        }
     }
 
     pub fn verify(&self, full_key: String) -> Result<ApiKey, &'static str> {
@@ -92,7 +92,7 @@ mod tests {
         let base64_key = gen_random_base64_key();
         let key = HMACKey::from_base64(&base64_key).unwrap();
         let mut rng = rand::thread_rng();
-        let api_key = key.new_api_key(&mut rng).unwrap();
+        let api_key = key.new_api_key(&mut rng);
         let full_key = api_key.full_key.clone();
         assert_eq!(full_key.len(), 87);
         key.verify(full_key).unwrap();

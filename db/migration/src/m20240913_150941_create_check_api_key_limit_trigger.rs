@@ -19,7 +19,7 @@ BEGIN
 
     -- Fetch the limit for the maximum number of API keys from the user table
     SELECT api_key_limit INTO max_keys
-    FROM balance
+    FROM account
     WHERE user_id = NEW.user_id;
 
     -- Check if the user has reached the limit

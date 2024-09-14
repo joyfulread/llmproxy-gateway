@@ -27,6 +27,7 @@ pub async fn create_main_apikey(
     State(db): State<DatabaseConnection>,
     Json(create): Json<CreateApiKey>,
 ) -> Response {
+    log::info!("create_main_apikey");
     let create_response = create_api_key_txn(
         &db,
         create.id,
@@ -120,7 +121,7 @@ async fn create_sub_api_key_txn<C: ConnectionTrait>(
     sub_api_key::ActiveModel {
         id: Set(id),
         credit: Set(credit),
-        accumulated_consumption: Set(Decimal::ZERO),
+        accumulated_topup: Set(credit),
         ..Default::default()
     }
     .insert(txn)

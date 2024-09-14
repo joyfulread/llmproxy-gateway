@@ -1,3 +1,5 @@
+#!/usr/bin/python3
+
 import atexit
 from typing import Dict, List
 import subprocess
@@ -16,6 +18,7 @@ __all__ = [
 PROCESSES: Dict[str, subprocess.Popen] = {}
 MOCK_SERVER_KEY = "mock-server"
 DB_SERVICE_KEY = "db-service"
+API_SERVICE_KEY = "api-service"
 GATEWAY_KEY = "gateway"
 AUTH_SERVER_KEY = "auth-server"
 EMAIL_SERVICE_KEY = "email-service"
@@ -47,7 +50,18 @@ def run_db_service(log_level: str = "info"):
         [
             "target/release/db-service",
             "-c",
-            "crates/db-service/configs/local.yaml"
+            "run_local/db-service.yaml"
+        ],
+        env={"RUST_LOG": log_level},
+    )
+
+
+def run_api_service(log_level: str = "info"):
+    PROCESSES[API_SERVICE_KEY] = subprocess.Popen(
+        [
+            "target/release/api-service",
+            "-c",
+            "run_local/api-service.yaml"
         ],
         env={"RUST_LOG": log_level},
     )
@@ -58,9 +72,9 @@ def run_gateway(log_level: str = "info"):
         [
             "target/release/llmproxy-gateway",
             "-c",
-            "crates/auth-service/configs/pingora_conf.yaml",
+            "run_local/pingora_conf.yaml",
             "-p",
-            "crates/auth-service/configs/gateway_conf.yaml",
+            "run_local/gateway_conf.yaml",
         ],
         env={"RUST_LOG": log_level},
     )
@@ -71,7 +85,7 @@ def run_auth_server(log_level: str = "info"):
         [
             "target/release/auth-server",
             "-c",
-            "crates/auth-service/configs/auth-server.yaml"
+            "run_local/auth-server.yaml"
         ],
         env={"RUST_LOG": log_level},
     )
@@ -82,7 +96,7 @@ def run_auth_service(log_level: str = "info"):
         [
             "target/release/auth-service",
             "-c",
-            "crates/auth-service/configs/auth-service.yaml"
+            "run_local/auth-service.yaml"
         ],
         env={"RUST_LOG": log_level},
     )
@@ -93,7 +107,7 @@ def run_email_service(log_level: str = "info"):
         [
             "target/release/email-service",
             "-c",
-            "crates/email-service/configs/email-service.yaml"
+            "run_local/email-service.yaml"
         ],
         env={"RUST_LOG": log_level},
     )
@@ -103,7 +117,7 @@ def run_static_server(log_level: str = "info"):
         [
             "target/release/static-web-server",
             "-c",
-            "crates/auth-service/configs/static-server.yaml"
+            "run_local/static-server.yaml"
         ],
         env={"RUST_LOG": log_level},
     )
@@ -113,6 +127,7 @@ def run_all_services():
     cargo_build_release()
     run_mock_server()
     run_db_service()
+    run_api_service()
     run_auth_server()
     run_auth_service()
     run_email_service()

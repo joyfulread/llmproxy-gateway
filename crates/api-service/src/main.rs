@@ -3,9 +3,12 @@
 use std::sync::{Arc, LazyLock};
 
 use auth::api_key::HMACKey;
-use axum::body::Body;
+use auth_middleware::auth_middleware;
+use axum::{body::Body, middleware, routing::post};
 use clap::Parser as _;
 use h2c_client::H2cClient;
+use h2c_server::run_server_h2c;
+use handlers::api_key::create_api_key;
 use opts::{Config, Opts};
 
 pub mod auth_middleware;
@@ -19,13 +22,33 @@ pub static CONF: LazyLock<Config> = LazyLock::new(|| {
 });
 pub static API_KEY_SECRET: LazyLock<HMACKey> = LazyLock::new(|| {
     let api_key_secret = std::fs::read_to_string(&CONF.api_key_secret).unwrap();
-    HMACKey::from_base64(api_key_secret.trim()).unwrap()
+    HMACKey::from_base64(api_key_secret.replace('\n', "").trim()).unwrap()
 });
 
+#[derive(Clone)]
 pub struct AppState {
     pub db_client: Arc<H2cClient<Body>>,
 }
 
-fn main() {
-    println!("Hello, world!");
+fn main() -> std::io::Result<()> {
+    env_logger::init();
+
+    let rt = tokio::init_runtime(CONF.workers).expect("failed to start runtime");
+
+    let state = AppState {
+        db_client: Arc::new(h2c_client::client_h2c(
+            CONF.db_query_addr.clone(),
+            Default::default(),
+        )?),
+    };
+
+    let protected_api = axum::Router::new()
+        .route("/api_key", post(create_api_key))
+        .layer(middleware::from_fn(auth_middleware));
+
+    let app = axum::Router::new()
+        .nest("/api", protected_api)
+        .with_state(state);
+
+    rt.block_on(run_server_h2c(&app, &CONF.bind, Default::default()))
 }

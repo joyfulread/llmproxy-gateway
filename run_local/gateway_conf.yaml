@@ -86,6 +86,14 @@ services:
             rewrite_path: "/"
             auth:
               type: "bearer"
+          - path: "/api/*"
+            backend: "api_service"
+            methods_allowed: ["GET", "POST"]
+            ip_rate_limit:
+              limit: 20
+              duration: 60
+            auth:
+              type: "bearer"
           - path: "/*"
             backend: "static_web_server"
             methods_allowed: ["GET"]
@@ -100,6 +108,9 @@ backends:
   auth_front:
     up_streams:
       - addr: "unix:/tmp/auth-service.sock"
+  api_service:
+    up_streams:
+      - addr: "unix:/tmp/api-service.sock"
   front:
     up_streams:
       - addr: "unix:/tmp/mock-server.sock"
