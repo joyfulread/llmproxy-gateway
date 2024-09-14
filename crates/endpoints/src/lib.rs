@@ -2,9 +2,17 @@ use std::sync::LazyLock;
 
 use hyper::Uri;
 
+// db service
+pub static DB_USER: LazyLock<Uri> = LazyLock::new(|| Uri::from_static("http://internal.db/user"));
 pub static DB_CHECK_EMAIL: LazyLock<Uri> =
-    LazyLock::new(|| Uri::from_static("http://internal.db/internal/email"));
-pub static DB_USER: LazyLock<Uri> =
-    LazyLock::new(|| Uri::from_static("http://internal.db/internal/user"));
+    LazyLock::new(|| Uri::from_static("http://internal.db/check_email_exists"));
+pub static DB_CREATE_API_KEY: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/create_api_key"));
+pub static DB_CREATE_SUB_API_KEY: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/create_sub_api_key"));
+pub static DB_CREATE_PENDING_TRANSACTION: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/create_pending_transaction"));
+
+// mail service
 pub static SEND_EMAIL: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.email/send_email"));

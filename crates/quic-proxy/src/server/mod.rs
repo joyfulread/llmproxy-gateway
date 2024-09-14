@@ -21,9 +21,9 @@ pub async fn run_proxy_server(
     ns_options: NsResolveOptions,
 ) -> std::io::Result<()> {
     // shutdown signal
-    let shutdown_tx = shutdown_signal();
+    let shutdown_txn = shutdown_signal();
     // connection counter
-    let (close_tx, close_rx) = tokio::sync::watch::channel(());
+    let (close_txn, close_rx) = tokio::sync::watch::channel(());
 
     // main loop
     log::info!("server running");
@@ -32,7 +32,7 @@ pub async fn run_proxy_server(
         quic_connect_timeout,
         tcp_connect_timeout,
         &close_rx,
-        &shutdown_tx,
+        &shutdown_txn,
         ns_options,
     )
     .await;
@@ -42,12 +42,12 @@ pub async fn run_proxy_server(
     // wait for all connections to close
     log::info!(
         "waiting for {} task(s) to finish",
-        close_tx.receiver_count()
+        close_txn.receiver_count()
     );
     if let Some(grace_period) = grace_period {
-        let _ = timeout(grace_period, close_tx.closed()).await;
+        let _ = timeout(grace_period, close_txn.closed()).await;
     }
-    let remaining = close_tx.receiver_count();
+    let remaining = close_txn.receiver_count();
     if remaining > 0 {
         log::warn!("failed to close all connections, remaining {}", remaining);
     }
@@ -60,7 +60,7 @@ async fn proxy_server_loop(
     quic_connect_timeout: Duration,
     tcp_connect_timeout: Duration,
     close_rx: &tokio::sync::watch::Receiver<()>,
-    shutdown_tx: &tokio::sync::watch::Sender<()>,
+    shutdown_txn: &tokio::sync::watch::Sender<()>,
     ns_options: NsResolveOptions,
 ) {
     // tls config
@@ -69,21 +69,21 @@ async fn proxy_server_loop(
         let Some(incoming) = (tokio::select! {
             biased;
             incoming = endpoint.accept() => incoming,
-            _ = shutdown_tx.closed() => break,
+            _ = shutdown_txn.closed() => break,
         }) else {
             break;
         };
 
         let tls_config = tls_config.clone();
         let close_rx = close_rx.clone();
-        let shutdown_tx = shutdown_tx.clone();
+        let shutdown_txn = shutdown_txn.clone();
         tokio::spawn(handle_incoming(
             quic_connect_timeout,
             tcp_connect_timeout,
             incoming,
             tls_config,
             close_rx,
-            shutdown_tx,
+            shutdown_txn,
             ns_options,
         ));
     }
@@ -96,7 +96,7 @@ async fn handle_incoming(
     incoming: Incoming,
     tls_config: Arc<rustls::ClientConfig>,
     close_rx: tokio::sync::watch::Receiver<()>,
-    shutdown_tx: tokio::sync::watch::Sender<()>,
+    shutdown_txn: tokio::sync::watch::Sender<()>,
     ns_options: NsResolveOptions,
 ) {
     let (conn, sni, mut addr) = match timeout(
@@ -136,7 +136,7 @@ async fn handle_incoming(
                 latest_addr = *addr.borrow_and_update();
                 continue;
             },
-            _ = shutdown_tx.closed() => break,
+            _ = shutdown_txn.closed() => break,
         };
         let quic_connection = QuicStream { s, r };
         let sni = sni.clone();
@@ -253,7 +253,7 @@ async fn server_conn_handshake(
 
 /// listen to shutdown signals, get `sender.closed()` if signaled.
 fn shutdown_signal() -> tokio::sync::watch::Sender<()> {
-    let (signal_tx, signal_rx) = tokio::sync::watch::channel(());
+    let (signal_txn, signal_rx) = tokio::sync::watch::channel(());
     tokio::spawn(async move {
         let ctrl_c = async {
             tokio::signal::ctrl_c()
@@ -281,7 +281,7 @@ fn shutdown_signal() -> tokio::sync::watch::Sender<()> {
         log::info!("received graceful shutdown signal. Telling tasks to shutdown");
         drop(signal_rx);
     });
-    signal_tx
+    signal_txn
 }
 
 /// We only support http2 server for target.

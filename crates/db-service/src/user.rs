@@ -5,8 +5,10 @@ use axum::{
     Json,
 };
 use entity::{prelude::User, user};
-use sea_orm::{prelude::*, QuerySelect, Set};
+use sea_orm::{prelude::*, QuerySelect as _, Set};
 use serde::Deserialize;
+
+use crate::{account::create_account_txn, begin_txn, commit_txn};
 
 #[derive(Deserialize)]
 pub struct AccountBodyOwned {
@@ -47,24 +49,22 @@ pub async fn create_user(
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
-    let new_user = user::ActiveModel {
-        email: Set(account.email),
-        passward_sha: Set(password_sha),
-        ..Default::default()
+
+    let txn = begin_txn!(db);
+
+    let new_user = match create_user_txn(&txn, account.email, password_sha).await {
+        Ok(new_user) => new_user,
+        Err(e) => return handle_create_user_err(e),
     };
-    let user_id = match new_user.insert(&db).await {
-        Ok(new_user) => new_user.id as u64,
-        Err(e) => {
-            if let DbErr::Exec(RuntimeErr::SqlxError(SqlxError::Database(ref db_err))) = e {
-                if db_err.code().is_some_and(|code| code == "23000") {
-                    return (StatusCode::UNPROCESSABLE_ENTITY, "account exists").into_response();
-                }
-            }
-            log::error!("error inserting new user: {e}");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-    };
-    (StatusCode::CREATED, user_id.to_be_bytes()).into_response()
+
+    if let Err(e) = create_account_txn(&txn, new_user.id as u64).await {
+        log::error!("error creating account: {e}");
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
+
+    commit_txn!(txn);
+
+    (StatusCode::CREATED, (new_user.id as u64).to_be_bytes()).into_response()
 }
 
 /// GET /user, returns user_id
@@ -72,7 +72,7 @@ pub async fn check_user(
     State(db): State<DatabaseConnection>,
     Json(account): Json<AccountBodyOwned>,
 ) -> Response {
-    let result: Result<Option<(i32, String)>, _> = User::find()
+    let id_password: Result<Option<(i32, String)>, _> = User::find()
         .filter(user::Column::Email.eq(account.email))
         .select_only()
         .column(user::Column::Id)
@@ -80,7 +80,7 @@ pub async fn check_user(
         .into_tuple()
         .one(&db)
         .await;
-    let (id, password_sha) = match result {
+    let (id, password_sha) = match id_password {
         Ok(Some((id, passward_sha))) => (id as u64, passward_sha),
         Ok(None) => return StatusCode::UNAUTHORIZED.into_response(),
         Err(e) => {
@@ -88,8 +88,7 @@ pub async fn check_user(
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
-    let verify_result = bcrypt::verify(account.password, &password_sha);
-    match verify_result {
+    match bcrypt::verify(account.password, &password_sha) {
         Ok(true) => (StatusCode::OK, id.to_be_bytes()).into_response(),
         Ok(false) => StatusCode::UNAUTHORIZED.into_response(),
         Err(e) => {
@@ -97,4 +96,27 @@ pub async fn check_user(
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
     }
+}
+
+async fn create_user_txn<C: ConnectionTrait>(
+    txn: &C,
+    email: String,
+    password_sha: String,
+) -> Result<user::Model, DbErr> {
+    let new_user = user::ActiveModel {
+        email: Set(email),
+        passward_sha: Set(password_sha),
+        ..Default::default()
+    };
+    new_user.insert(txn).await
+}
+
+fn handle_create_user_err(err: DbErr) -> Response {
+    if let DbErr::Exec(RuntimeErr::SqlxError(SqlxError::Database(ref db_err))) = err {
+        if db_err.code().is_some_and(|code| code == "23000") {
+            return (StatusCode::UNPROCESSABLE_ENTITY, "account exists").into_response();
+        }
+    }
+    log::error!("error inserting new user: {err}");
+    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
 }

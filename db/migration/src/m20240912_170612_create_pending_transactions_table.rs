@@ -17,9 +17,9 @@ impl MigrationTrait for Migration {
                     .col(integer(PendingTransactions::UserId))
                     .col(binary_len(PendingTransactions::ApiKeyId, 32))
                     .col(boolean(PendingTransactions::IsSubKey))
-                    .col(unsigned(PendingTransactions::PromptTokens))
-                    .col(unsigned(PendingTransactions::CompletionTokens))
-                    .col(unsigned(PendingTransactions::DataUsage))
+                    .col(unsigned(PendingTransactions::PromptTokens).default(0))
+                    .col(unsigned(PendingTransactions::CompletionTokens).default(0))
+                    .col(unsigned(PendingTransactions::DataUsage).default(0))
                     .foreign_key(
                         ForeignKey::create()
                             .name("fk-pending_transactions-user_id")

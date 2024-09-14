@@ -2,8 +2,8 @@
 
 pub mod prelude;
 
+pub mod account;
 pub mod api_key;
-pub mod balance;
 pub mod model;
 pub mod pending_transactions;
 pub mod sub_api_key;

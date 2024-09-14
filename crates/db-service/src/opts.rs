@@ -27,7 +27,7 @@ pub struct Config {
 }
 
 fn default_sqlx_logging() -> bool {
-    false
+    true
 }
 
 fn default_workers() -> usize {

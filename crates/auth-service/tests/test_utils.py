@@ -47,7 +47,7 @@ def run_db_service(log_level: str = "info"):
         [
             "target/release/db-service",
             "-c",
-            "backend/db-service/configs/local.yaml"
+            "crates/db-service/configs/local.yaml"
         ],
         env={"RUST_LOG": log_level},
     )

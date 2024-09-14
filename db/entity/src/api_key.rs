@@ -11,14 +11,21 @@ pub struct Model {
     pub id: Vec<u8>,
     pub full_key: String,
     pub user_id: i32,
-    #[sea_orm(column_type = "custom(\"LONGTEXT\")")]
-    pub model_black_white_list: String,
-    pub name: String,
-    pub is_sub_key: i8,
+    #[sea_orm(column_type = "custom(\"LONGTEXT\")", nullable)]
+    pub model_black_white_list: Option<String>,
+    pub name: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
+    #[sea_orm(
+        belongs_to = "super::account::Entity",
+        from = "Column::UserId",
+        to = "super::account::Column::UserId",
+        on_update = "Cascade",
+        on_delete = "Cascade"
+    )]
+    Account,
     #[sea_orm(has_many = "super::pending_transactions::Entity")]
     PendingTransactions,
     #[sea_orm(has_one = "super::sub_api_key::Entity")]
@@ -31,6 +38,12 @@ pub enum Relation {
         on_delete = "Cascade"
     )]
     User,
+}
+
+impl Related<super::account::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Account.def()
+    }
 }
 
 impl Related<super::pending_transactions::Entity> for Entity {

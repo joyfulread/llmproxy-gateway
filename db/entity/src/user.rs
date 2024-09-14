@@ -16,25 +16,25 @@ pub struct Model {
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
 pub enum Relation {
+    #[sea_orm(has_one = "super::account::Entity")]
+    Account,
     #[sea_orm(has_many = "super::api_key::Entity")]
     ApiKey,
-    #[sea_orm(has_one = "super::balance::Entity")]
-    Balance,
     #[sea_orm(has_many = "super::pending_transactions::Entity")]
     PendingTransactions,
     #[sea_orm(has_many = "super::transacions::Entity")]
     Transacions,
 }
 
-impl Related<super::api_key::Entity> for Entity {
+impl Related<super::account::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::ApiKey.def()
+        Relation::Account.def()
     }
 }
 
-impl Related<super::balance::Entity> for Entity {
+impl Related<super::api_key::Entity> for Entity {
     fn to() -> RelationDef {
-        Relation::Balance.def()
+        Relation::ApiKey.def()
     }
 }
 

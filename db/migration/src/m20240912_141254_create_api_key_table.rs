@@ -1,6 +1,7 @@
 use sea_orm_migration::{prelude::*, schema::*};
 
 use crate::m20240912_095558_create_user_table::User;
+use crate::m20240912_114405_create_account_table::Account;
 
 #[derive(DeriveMigrationName)]
 pub struct Migration;
@@ -14,14 +15,21 @@ impl MigrationTrait for Migration {
                     .col(binary_len(ApiKey::Id, 32).primary_key())
                     .col(char_len(ApiKey::FullKey, 87))
                     .col(integer(ApiKey::UserId))
-                    .col(json(ApiKey::ModelBlackWhiteList))
-                    .col(string_len(ApiKey::Name, 64))
-                    .col(boolean(ApiKey::IsSubKey))
+                    .col(json_null(ApiKey::ModelBlackWhiteList))
+                    .col(string_len_null(ApiKey::Name, 64))
                     .foreign_key(
                         ForeignKey::create()
                             .name("fk-api_key-user_id")
                             .from(ApiKey::Table, ApiKey::UserId)
                             .to(User::Table, User::Id)
+                            .on_delete(ForeignKeyAction::Cascade)
+                            .on_update(ForeignKeyAction::Cascade),
+                    )
+                    .foreign_key(
+                        ForeignKey::create()
+                            .name("fk-api_key-account")
+                            .from(ApiKey::Table, ApiKey::UserId)
+                            .to(Account::Table, Account::UserId)
                             .on_delete(ForeignKeyAction::Cascade)
                             .on_update(ForeignKeyAction::Cascade),
                     )
@@ -34,8 +42,7 @@ impl MigrationTrait for Migration {
                         Index::create()
                             .name("idx-api_key-user_id-name")
                             .col(ApiKey::UserId)
-                            .col(ApiKey::Name)
-                            .unique(),
+                            .col(ApiKey::Name),
                     )
                     .to_owned(),
             )
@@ -59,5 +66,4 @@ pub enum ApiKey {
     UserId,
     ModelBlackWhiteList,
     Name,
-    IsSubKey,
 }
