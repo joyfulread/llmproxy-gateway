@@ -10,7 +10,7 @@ pub const CA_CERT: &str = "../../certs/ca.crt";
 pub static JWT: LazyLock<String> = LazyLock::new(gen_jwt);
 pub static REFRESH_TOKEN: LazyLock<String> = LazyLock::new(gen_refresh_token);
 
-const USER_ID: u64 = 666;
+const USER_ID: u32 = 666;
 const ENCODING_KEY: &str = "../../keys/eddsa_mock_private.pem";
 const ENCODING_KEY_REFRESH: &str = "../../keys/eddsa_mock-refresh_private.pem";
 
@@ -72,7 +72,7 @@ pub fn expired_jwt() -> String {
 
 #[derive(serde::Serialize)]
 struct NoExpClaim {
-    sub: u64,
+    sub: u32,
 }
 
 pub fn mal_formed_jwt() -> String {

@@ -6,7 +6,6 @@ pub struct Migration;
 const CREATE_PROCEDURE: &str = r#"
 CREATE OR REPLACE PROCEDURE delete_api_key(
     IN p_api_key_id BINARY(32),
-    IN p_user_id INT,
     OUT o_credit DECIMAL(20, 10)
 )
 BEGIN
@@ -23,10 +22,6 @@ BEGIN
     IF v_db_user_id IS NULL THEN
         SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'API key does not exist';
-    -- Check if the provided user_id matches the one in the table
-    ELSEIF v_db_user_id != p_user_id THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'User does not own the API key';
     ELSE
         -- Assign the credit to the OUT parameter
         SET o_credit = v_credit;

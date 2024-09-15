@@ -22,12 +22,14 @@ struct ApiKeyInfo {
     sub_api_key_accumulated_topup: Option<Decimal>,
 }
 
+/// This response is returned to the policy service to
+/// determine the limits of the apikey.
 #[derive(Serialize, Deserialize)]
 pub struct PendingTransactionResponse {
     /// The id used for tracking the transaction.
     transaction_id: u64,
     /// The id of the user who owns the api key.
-    user_id: u64,
+    user_id: u32,
     /// Historical accumulated topup of the user.
     accumulated_topup: Decimal,
     /// Historical accumulated topup of the sub api key.
@@ -41,7 +43,8 @@ pub async fn create_pending_transaction(
     let txn = begin_txn!(db);
 
     // lookup api key
-    let api_key_info = match ApiKey::find_by_id(api_key_id.to_vec())
+    let api_key_info = match ApiKey::find()
+        .filter(api_key::Column::Id.eq(api_key_id.as_ref()))
         .select_only()
         .column(api_key::Column::UserId)
         .column(account::Column::AccumulatedTopup)
@@ -67,7 +70,7 @@ pub async fn create_pending_transaction(
     // create pending transaction
     let pending_transaction = match create_pending_transaction_txn(
         &txn,
-        api_key_info.user_id as u64,
+        api_key_info.user_id as u32,
         api_key_id,
         api_key_info.sub_api_key_accumulated_topup.is_some(),
     )
@@ -86,7 +89,7 @@ pub async fn create_pending_transaction(
         StatusCode::CREATED,
         Json(PendingTransactionResponse {
             transaction_id: pending_transaction.id as u64,
-            user_id: api_key_info.user_id as u64,
+            user_id: api_key_info.user_id as u32,
             accumulated_topup: api_key_info.accumulated_topup,
             sub_api_key_accumulated_topup: api_key_info.sub_api_key_accumulated_topup,
         }),
@@ -96,7 +99,7 @@ pub async fn create_pending_transaction(
 
 async fn create_pending_transaction_txn<C: ConnectionTrait>(
     txn: &C,
-    user_id: u64,
+    user_id: u32,
     api_key_id: Bytes,
     is_sub_key: bool,
 ) -> Result<pending_transactions::Model, DbErr> {

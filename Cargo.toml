@@ -20,6 +20,7 @@ members = [
     "crates/db-service",
     "crates/endpoints",
     "crates/api-service",
+    "models_list",
 ]
 resolver = "2"
 
@@ -32,6 +33,7 @@ h2c-server = { path = "crates/h2c-server" }
 h2c-client = { path = "crates/h2c-client" }
 json-stream-writer = { path = "crates/json-stream-writer" }
 keystore = { path = "crates/keystore" }
+models_list = { path = "models_list" }
 net-parse = { path = "crates/net-parse" }
 quic-proxy = { path = "crates/quic-proxy" }
 tokio = { package = "tokio-runtime", path = "crates/tokio-runtime" }

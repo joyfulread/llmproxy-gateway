@@ -15,6 +15,7 @@ h2c-server.workspace = true
 h2c-client.workspace = true
 hyper.workspace = true
 log.workspace = true
+models_list.workspace = true
 mime.workspace = true
 net-parse.workspace = true
 rand.workspace = true

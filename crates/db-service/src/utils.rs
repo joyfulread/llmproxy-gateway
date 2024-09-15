@@ -5,12 +5,25 @@ use axum::{
 };
 use sea_orm::{DbErr, RuntimeErr, SqlxError};
 
-pub fn get_user_id_from_bytes(user_id: Bytes) -> Result<u64, Response> {
-    let user_id_be_bytes: Result<[u8; 8], _> = user_id.as_ref().try_into();
+use crate::apikey::ApiKeyId;
+
+pub fn get_user_id_from_bytes(user_id: Bytes) -> Result<u32, Response> {
+    let user_id_be_bytes: Result<[u8; 4], _> = user_id.as_ref().try_into();
     match user_id_be_bytes {
-        Ok(be) => Ok(u64::from_be_bytes(be)),
+        Ok(be) => Ok(u32::from_be_bytes(be)),
         Err(e) => {
             log::error!("error reading user_id: {}", e);
+            Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
+        }
+    }
+}
+
+pub fn get_api_key_id_from_bytes(user_id: Bytes) -> Result<ApiKeyId, Response> {
+    let api_key_id: Result<ApiKeyId, _> = user_id.as_ref().try_into();
+    match api_key_id {
+        Ok(api_key_id) => Ok(api_key_id),
+        Err(e) => {
+            log::error!("error reading api_key_id: {}", e);
             Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
         }
     }

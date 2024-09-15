@@ -58,7 +58,7 @@ pub async fn create_user(
         Err(e) => return handle_create_user_err(e),
     };
 
-    if let Err(e) = create_account_txn(&txn, new_user.id as u64).await {
+    if let Err(e) = create_account_txn(&txn, new_user.id as u32).await {
         log::error!("error creating account: {e}");
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }

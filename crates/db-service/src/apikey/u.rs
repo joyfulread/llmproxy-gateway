@@ -1,6 +1,9 @@
 use axum::extract::{Json, State};
-use axum::response::Response;
-use sea_orm::{prelude::*, ExecResult, Statement};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use entity::api_key;
+use entity::prelude::ApiKey;
+use sea_orm::{prelude::*, ExecResult, Statement, UpdateResult};
 use serde::Deserialize;
 
 use crate::account::deduct_credit_txn;
@@ -11,7 +14,7 @@ use super::ApiKeyId;
 
 #[derive(Deserialize)]
 pub struct TopupSubApiKey {
-    user_id: u64,
+    user_id: u32,
     api_key_id: ApiKeyId,
     amount: Decimal,
 }
@@ -28,9 +31,7 @@ pub async fn topup_sub_api_key(
 
     // TODO: record this in some consumption transaction.
 
-    if let Err(ref e) =
-        topup_sub_api_key_txn(&txn, &topup.api_key_id, topup.user_id, topup.amount).await
-    {
+    if let Err(ref e) = topup_sub_api_key_txn(&txn, &topup.api_key_id, topup.amount).await {
         return handle_sql_error(e, StatusCode::BAD_REQUEST);
     }
 
@@ -42,17 +43,43 @@ pub async fn topup_sub_api_key(
 async fn topup_sub_api_key_txn<C: ConnectionTrait>(
     txn: &C,
     api_key_id: &ApiKeyId,
-    user_id: u64,
     amount: Decimal,
 ) -> Result<ExecResult, DbErr> {
     let stmt = Statement::from_sql_and_values(
         txn.get_database_backend(),
-        r#"CALL topup_sub_api_key(?, ?, ?)"#,
-        [
-            api_key_id.as_ref().into(),
-            (user_id as i32).into(),
-            amount.into(),
-        ],
+        r#"CALL topup_sub_api_key(?, ?)"#,
+        [api_key_id.as_ref().into(), amount.into()],
     );
     txn.execute(stmt).await
+}
+
+#[derive(Deserialize)]
+pub struct UpdateApiKeyDetails {
+    id: ApiKeyId,
+    model_black_white_list: Option<String>,
+    tag: Option<String>,
+}
+
+pub async fn update_api_key_details(
+    State(db): State<DatabaseConnection>,
+    Json(update): Json<UpdateApiKeyDetails>,
+) -> impl IntoResponse {
+    match ApiKey::update_many()
+        .filter(api_key::Column::Id.eq(update.id.as_ref()))
+        .col_expr(api_key::Column::Tag, update.tag.into())
+        .col_expr(
+            api_key::Column::ModelBlackWhiteList,
+            update.model_black_white_list.into(),
+        )
+        .col_expr(api_key::Column::UpdatedAt, Expr::current_timestamp().into())
+        .exec(&db)
+        .await
+    {
+        Ok(UpdateResult { rows_affected: 0 }) => StatusCode::NOT_FOUND,
+        Ok(_) => StatusCode::OK,
+        Err(e) => {
+            log::error!("error response {}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
+    }
 }

@@ -6,7 +6,6 @@ pub struct Migration;
 const CREATE_PROCEDURE: &str = r#"
 CREATE OR REPLACE PROCEDURE topup_sub_api_key(
     IN p_api_key_id BINARY(32),
-    IN p_user_id INT,
     IN p_topup_amount DECIMAL(20, 10)
 )
 BEGIN
@@ -24,10 +23,6 @@ BEGIN
     IF v_db_user_id IS NULL THEN
         SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'API key does not exist';
-    -- Check if the provided user_id matches the one in the table
-    ELSEIF v_db_user_id != p_user_id THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'User does not own the API key';
     -- Check if the API key is a main key with null credit and accumulated_topup
     ELSEIF v_credit IS NULL OR v_accumulated_topup IS NULL THEN
         SIGNAL SQLSTATE '45000'

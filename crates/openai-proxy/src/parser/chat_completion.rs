@@ -2,6 +2,7 @@ use std::{fmt::Display, task::Poll};
 
 use actson::{feeder::JsonFeeder, JsonEvent, JsonParser};
 use json_stream_writer::AsyncJsonStreamWriter;
+use models_list::GPT_MODELS;
 use tokio::io::AsyncWrite;
 
 use crate::{
@@ -175,6 +176,9 @@ impl PushEventNotify for ChatCompletionField {
             ChatCompletionField::Model => {
                 let event = ignore_fill_input!(event);
                 let model = string!(writer, parser, event);
+                if !GPT_MODELS.contains(&model) {
+                    return Err(json_parse_error("invalid model name"));
+                }
                 if ctx.model.replace(model.to_string()).is_some() {
                     return Err(json_parse_error("duplicate model field"));
                 }

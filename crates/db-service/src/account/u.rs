@@ -3,7 +3,7 @@ use sea_orm::{prelude::*, ExecResult, Statement, UpdateResult};
 
 pub async fn refund_credit_txn<C: ConnectionTrait>(
     txn: &C,
-    user_id: u64,
+    user_id: u32,
     amount: Decimal,
 ) -> Result<UpdateResult, DbErr> {
     Account::update_many()
@@ -19,7 +19,7 @@ pub async fn refund_credit_txn<C: ConnectionTrait>(
 
 async fn _add_credit_txn<C: ConnectionTrait>(
     txn: &C,
-    user_id: u64,
+    user_id: u32,
     amount: Decimal,
 ) -> Result<UpdateResult, DbErr> {
     Account::update_many()
@@ -38,7 +38,7 @@ async fn _add_credit_txn<C: ConnectionTrait>(
 
 pub async fn deduct_credit_txn<C: ConnectionTrait>(
     txn: &C,
-    user_id: u64,
+    user_id: u32,
     amount: Decimal,
 ) -> Result<ExecResult, DbErr> {
     let stmt = Statement::from_sql_and_values(

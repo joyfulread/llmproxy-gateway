@@ -37,9 +37,10 @@ pub async fn get_account(State(db): State<DatabaseConnection>, user_id: Bytes) -
 
 async fn get_account_txn<C: ConnectionTrait>(
     txn: &C,
-    user_id: u64,
+    user_id: u32,
 ) -> Result<Option<GetAccountResponse>, DbErr> {
-    Account::find_by_id(user_id as i32)
+    Account::find()
+        .filter(account::Column::UserId.eq(user_id as i32))
         .select_only()
         .columns([
             account::Column::CreatedAt,

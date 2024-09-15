@@ -173,6 +173,7 @@ dependencies = [
  "hyper 1.4.1",
  "log",
  "mime",
+ "models_list",
  "net-parse",
  "rand",
  "rust_decimal",
@@ -2427,6 +2428,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "models_list"
+version = "0.1.0"
+
+[[package]]
 name = "msal-rs"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2591,6 +2596,7 @@ dependencies = [
  "json-stream-writer",
  "log",
  "mime",
+ "models_list",
  "net-parse",
  "quic-proxy",
  "reqwest 0.12.7",

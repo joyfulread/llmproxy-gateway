@@ -11,7 +11,7 @@ pub struct AuthApp {
 }
 
 impl AuthApp {
-    pub async fn new_refresh_token(&self, sub: u64) -> Option<String> {
+    pub async fn new_refresh_token(&self, sub: u32) -> Option<String> {
         let gen_result = new_refresh_token(sub, &mut rand::thread_rng());
         match gen_result {
             Ok((token, claims, jti_bytes)) => {

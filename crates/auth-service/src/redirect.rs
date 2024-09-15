@@ -68,18 +68,18 @@ impl AppState {
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
             };
             let mut rsp = collected.aggregate();
-            if rsp.remaining() != 8 {
+            if rsp.remaining() != u32::BITS as usize / 8 {
                 log::error!("error reading userid from db_user (not 8 bytes)");
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
             }
-            let user_id = rsp.get_u64();
+            let user_id = rsp.get_u32();
             self.redirect_to_auth(user_id, redirect_url).await
         } else {
             rsp.into_response()
         }
     }
 
-    pub(crate) async fn redirect_to_auth(&self, user_id: u64, uri: &Uri) -> Response {
+    pub(crate) async fn redirect_to_auth(&self, user_id: u32, uri: &Uri) -> Response {
         // generate sign in challenge token valid
         let (claims, code) = SigninChallengeToken::new(
             user_id,

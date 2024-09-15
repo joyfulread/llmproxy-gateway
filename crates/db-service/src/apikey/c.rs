@@ -16,7 +16,7 @@ use super::ApiKeyId;
 pub struct CreateApiKey {
     id: ApiKeyId,
     full_key: String,
-    user_id: u64,
+    user_id: u32,
     model_black_white_list: Option<String>,
     tag: Option<String>,
 }
@@ -45,7 +45,7 @@ pub async fn create_main_api_key(
 pub struct CreateSubApiKey {
     id: ApiKeyId,
     full_key: String,
-    user_id: u64,
+    user_id: u32,
     model_black_white_list: Option<String>,
     tag: Option<String>,
     initial_credit: Decimal,
@@ -91,7 +91,7 @@ async fn create_api_key_txn<C: ConnectionTrait>(
     txn: &C,
     id: &ApiKeyId,
     full_key: String,
-    user_id: u64,
+    user_id: u32,
     model_black_white_list: Option<String>,
     tag: Option<String>,
 ) -> Result<api_key::Model, DbErr> {
@@ -111,7 +111,7 @@ async fn create_sub_api_key_txn<C: ConnectionTrait>(
     txn: &C,
     id: &ApiKeyId,
     full_key: String,
-    user_id: u64,
+    user_id: u32,
     model_black_white_list: Option<String>,
     tag: Option<String>,
     initial_credit: Decimal,

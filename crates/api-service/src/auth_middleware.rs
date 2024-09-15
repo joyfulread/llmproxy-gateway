@@ -7,7 +7,7 @@ use axum::{
 };
 
 #[derive(Clone, Copy)]
-pub struct UserId(pub u64);
+pub struct UserId(pub u32);
 
 #[async_trait::async_trait]
 impl<S> FromRequestParts<S> for UserId

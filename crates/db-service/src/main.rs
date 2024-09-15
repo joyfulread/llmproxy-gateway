@@ -46,6 +46,14 @@ fn main() -> std::io::Result<()> {
                 post(apikey::create_sub_api_key),
             )
             .route(DB_LIST_API_KEY.path(), get(apikey::list_api_keys))
+            .route(
+                DB_GET_API_KEY_DETAILS.path(),
+                get(apikey::get_api_key_details),
+            )
+            .route(
+                DB_UPDATE_API_KEY_DETAILS.path(),
+                get(apikey::update_api_key_details),
+            )
             .route(DB_TOPUP_SUB_API_KEY.path(), put(apikey::topup_sub_api_key))
             .route(DB_DELETE_API_KEY.path(), delete(apikey::delete_api_key))
             // PROXY endpoints
