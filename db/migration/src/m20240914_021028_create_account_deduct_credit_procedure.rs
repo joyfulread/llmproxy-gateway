@@ -22,7 +22,8 @@ BEGIN
     ELSE
         -- Deduct the credit
         UPDATE account
-        SET credit = credit - p_amount
+        SET credit = credit - p_amount,
+            updated_at = CURRENT_TIMESTAMP
         WHERE user_id = p_user_id;
     END IF;
 END;

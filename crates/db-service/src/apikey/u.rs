@@ -1,10 +1,10 @@
 use axum::extract::{Json, State};
-use axum::http::StatusCode;
-use axum::response::{IntoResponse as _, Response};
+use axum::response::Response;
 use sea_orm::{prelude::*, ExecResult, Statement};
 use serde::Deserialize;
 
-use crate::account::{deduct_credit_txn, handle_deduct_credit_error};
+use crate::account::deduct_credit_txn;
+use crate::utils::handle_sql_error;
 use crate::{begin_txn, commit_txn};
 
 use super::ApiKeyId;
@@ -22,12 +22,16 @@ pub async fn topup_sub_api_key(
 ) -> Response {
     let txn = begin_txn!(db);
 
-    if let Err(e) = deduct_credit_txn(&txn, topup.user_id, topup.amount).await {
-        return handle_deduct_credit_error(e);
+    if let Err(ref e) = deduct_credit_txn(&txn, topup.user_id, topup.amount).await {
+        return handle_sql_error(e, StatusCode::PAYMENT_REQUIRED);
     }
 
-    if let Err(e) = topup_sub_api_key_txn(&txn, topup.api_key_id, topup.amount).await {
-        return handle_topup_sub_api_key_error(e);
+    // TODO: record this in some consumption transaction.
+
+    if let Err(ref e) =
+        topup_sub_api_key_txn(&txn, &topup.api_key_id, topup.user_id, topup.amount).await
+    {
+        return handle_sql_error(e, StatusCode::BAD_REQUEST);
     }
 
     commit_txn!(txn);
@@ -37,27 +41,18 @@ pub async fn topup_sub_api_key(
 
 async fn topup_sub_api_key_txn<C: ConnectionTrait>(
     txn: &C,
-    api_key_id: ApiKeyId,
+    api_key_id: &ApiKeyId,
+    user_id: u64,
     amount: Decimal,
 ) -> Result<ExecResult, DbErr> {
     let stmt = Statement::from_sql_and_values(
         txn.get_database_backend(),
-        r#"CALL topup_sub_api_key(?, ?)"#,
-        [api_key_id.as_ref().into(), amount.into()],
+        r#"CALL topup_sub_api_key(?, ?, ?)"#,
+        [
+            api_key_id.as_ref().into(),
+            (user_id as i32).into(),
+            amount.into(),
+        ],
     );
     txn.execute(stmt).await
-}
-
-fn handle_topup_sub_api_key_error(e: DbErr) -> Response {
-    if let DbErr::Exec(RuntimeErr::SqlxError(SqlxError::Database(ref db_err))) = e {
-        if db_err.code().is_some_and(|code| code == "45000") {
-            return (StatusCode::BAD_REQUEST, db_err.message().to_string()).into_response();
-        }
-    }
-    log::error!("error creating new api key: {e}");
-    (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        "failed to create api key",
-    )
-        .into_response()
 }

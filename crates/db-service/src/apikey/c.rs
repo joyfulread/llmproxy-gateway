@@ -8,10 +8,7 @@ use entity::api_key;
 use sea_orm::{prelude::*, Set};
 use serde::Deserialize;
 
-use crate::{
-    account::{deduct_credit_txn, handle_deduct_credit_error},
-    begin_txn, commit_txn,
-};
+use crate::{account::deduct_credit_txn, begin_txn, commit_txn, utils::handle_sql_error};
 
 use super::ApiKeyId;
 
@@ -29,9 +26,9 @@ pub async fn create_main_api_key(
     State(db): State<DatabaseConnection>,
     Json(create): Json<CreateApiKey>,
 ) -> Response {
-    if let Err(e) = create_api_key_txn(
+    if let Err(ref e) = create_api_key_txn(
         &db,
-        create.id,
+        &create.id,
         create.full_key,
         create.user_id,
         create.model_black_white_list,
@@ -39,7 +36,7 @@ pub async fn create_main_api_key(
     )
     .await
     {
-        return handle_create_api_key_error(e);
+        return handle_sql_error(e, StatusCode::PAYMENT_REQUIRED);
     }
     StatusCode::CREATED.into_response()
 }
@@ -66,14 +63,14 @@ pub async fn create_sub_api_key(
     }
 
     // deduct credit from account
-    if let Err(e) = deduct_credit_txn(&txn, create.user_id, create.initial_credit).await {
-        return handle_deduct_credit_error(e);
+    if let Err(ref e) = deduct_credit_txn(&txn, create.user_id, create.initial_credit).await {
+        return handle_sql_error(e, StatusCode::PAYMENT_REQUIRED);
     }
 
     // create api key (check api key limit)
-    if let Err(e) = create_sub_api_key_txn(
+    if let Err(ref e) = create_sub_api_key_txn(
         &txn,
-        create.id,
+        &create.id,
         create.full_key,
         create.user_id,
         create.model_black_white_list,
@@ -82,7 +79,7 @@ pub async fn create_sub_api_key(
     )
     .await
     {
-        return handle_create_api_key_error(e);
+        return handle_sql_error(e, StatusCode::PAYMENT_REQUIRED);
     };
 
     commit_txn!(txn);
@@ -92,7 +89,7 @@ pub async fn create_sub_api_key(
 
 async fn create_api_key_txn<C: ConnectionTrait>(
     txn: &C,
-    id: ApiKeyId,
+    id: &ApiKeyId,
     full_key: String,
     user_id: u64,
     model_black_white_list: Option<String>,
@@ -112,7 +109,7 @@ async fn create_api_key_txn<C: ConnectionTrait>(
 
 async fn create_sub_api_key_txn<C: ConnectionTrait>(
     txn: &C,
-    id: ApiKeyId,
+    id: &ApiKeyId,
     full_key: String,
     user_id: u64,
     model_black_white_list: Option<String>,
@@ -131,19 +128,4 @@ async fn create_sub_api_key_txn<C: ConnectionTrait>(
     }
     .insert(txn)
     .await
-}
-
-fn handle_create_api_key_error(e: DbErr) -> Response {
-    if let DbErr::Exec(RuntimeErr::SqlxError(SqlxError::Database(ref db_err))) = e {
-        // exceed api key limit.
-        if db_err.code().is_some_and(|code| code == "45000") {
-            return (StatusCode::PAYMENT_REQUIRED, db_err.message().to_string()).into_response();
-        }
-    }
-    log::error!("error creating new api key: {e}");
-    (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        "failed to create api key",
-    )
-        .into_response()
 }

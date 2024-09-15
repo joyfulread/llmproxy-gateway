@@ -1,4 +1,4 @@
-use axum::routing::{get, post, put};
+use axum::routing::{delete, get, post, put};
 use clap::Parser as _;
 use endpoints::*;
 use h2c_server::run_server_h2c;
@@ -36,8 +36,10 @@ fn main() -> std::io::Result<()> {
         print_transaction_timeout(&db).await;
 
         let app = axum::Router::new()
+            // AUTH endpoints
             .route(DB_CHECK_EMAIL.path(), get(check_email_exist))
             .route(DB_USER.path(), post(create_user).get(check_user))
+            // APIKEY endpoints
             .route(DB_CREATE_API_KEY.path(), post(apikey::create_main_api_key))
             .route(
                 DB_CREATE_SUB_API_KEY.path(),
@@ -45,6 +47,8 @@ fn main() -> std::io::Result<()> {
             )
             .route(DB_LIST_API_KEY.path(), get(apikey::list_api_keys))
             .route(DB_TOPUP_SUB_API_KEY.path(), put(apikey::topup_sub_api_key))
+            .route(DB_DELETE_API_KEY.path(), delete(apikey::delete_api_key))
+            // PROXY endpoints
             .route(
                 DB_CREATE_PENDING_TRANSACTION.path(),
                 post(pending_transactions::create_pending_transaction),

@@ -9,6 +9,8 @@ use entity::{api_key, prelude::ApiKey};
 use sea_orm::{prelude::*, FromQueryResult, QuerySelect};
 use serde::Serialize;
 
+use crate::utils::get_user_id_from_bytes;
+
 #[derive(FromQueryResult, Serialize)]
 pub struct ApiKeyReturn {
     pub created_at: DateTimeUtc,
@@ -22,13 +24,9 @@ pub struct ApiKeyReturn {
 
 /// List api keys
 pub async fn list_api_keys(State(db): State<DatabaseConnection>, user_id: Bytes) -> Response {
-    let user_id_be_bytes: Result<[u8; 8], _> = user_id.as_ref().try_into();
-    let user_id = match user_id_be_bytes {
-        Ok(be) => u64::from_be_bytes(be),
-        Err(e) => {
-            log::error!("error reading user_id in `list_api_keys`: {}", e);
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
+    let user_id = match get_user_id_from_bytes(user_id) {
+        Err(rsp) => return rsp,
+        Ok(user_id) => user_id,
     };
     let api_keys = match list_api_keys_txn(&db, user_id).await {
         Ok(keys) => keys,
