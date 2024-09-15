@@ -1,7 +1,7 @@
 use entity::{account, prelude::Account};
 use sea_orm::{prelude::*, ExecResult, Statement, UpdateResult};
 
-pub async fn refund_credit_txn<C: ConnectionTrait>(
+pub(crate) async fn refund_credit_txn<C: ConnectionTrait>(
     txn: &C,
     user_id: u32,
     amount: Decimal,
@@ -36,7 +36,7 @@ async fn _add_credit_txn<C: ConnectionTrait>(
         .await
 }
 
-pub async fn deduct_credit_txn<C: ConnectionTrait>(
+pub(crate) async fn deduct_credit_txn<C: ConnectionTrait>(
     txn: &C,
     user_id: u32,
     amount: Decimal,

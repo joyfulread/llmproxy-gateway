@@ -4,13 +4,17 @@ use std::sync::{Arc, LazyLock};
 
 use auth::api_key::HMACKey;
 use auth_middleware::auth_middleware;
-use axum::{body::Body, middleware, routing::post};
+use axum::{
+    body::Body,
+    middleware,
+    routing::{get, post},
+};
 use clap::Parser as _;
 use h2c_client::H2cClient;
 use h2c_server::run_server_h2c;
 use handlers::{
-    create_api_key::create_api_key, delete_api_key::delete_api_key, read_api_key::get_api_key,
-    update_api_key::update_api_key,
+    create_api_key::create_api_key, delete_api_key::delete_api_key, get_account_info,
+    read_api_key::get_api_key, update_api_key::update_api_key,
 };
 use opts::{Config, Opts};
 
@@ -54,6 +58,7 @@ fn main() -> std::io::Result<()> {
                 .put(update_api_key)
                 .delete(delete_api_key),
         )
+        .route("/account", get(get_account_info))
         .layer(middleware::from_fn(auth_middleware));
 
     let app = axum::Router::new()

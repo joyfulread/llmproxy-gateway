@@ -1,3 +1,4 @@
+use account::get_account;
 use axum::routing::{delete, get, post, put};
 use clap::Parser as _;
 use endpoints::*;
@@ -56,6 +57,8 @@ fn main() -> std::io::Result<()> {
             )
             .route(DB_TOPUP_SUB_API_KEY.path(), put(apikey::topup_sub_api_key))
             .route(DB_DELETE_API_KEY.path(), delete(apikey::delete_api_key))
+            // account
+            .route(DB_GET_ACCOUNT.path(), get(get_account))
             // PROXY endpoints
             .route(
                 DB_CREATE_PENDING_TRANSACTION.path(),
