@@ -10,6 +10,7 @@ use h2c_client::H2cClient;
 use h2c_server::run_server_h2c;
 use handlers::{
     create_api_key::create_api_key, delete_api_key::delete_api_key, read_api_key::get_api_key,
+    update_api_key::update_api_key,
 };
 use opts::{Config, Opts};
 
@@ -48,7 +49,10 @@ fn main() -> std::io::Result<()> {
     let protected_api = axum::Router::new()
         .route(
             "/api_key",
-            post(create_api_key).get(get_api_key).delete(delete_api_key),
+            post(create_api_key)
+                .get(get_api_key)
+                .put(update_api_key)
+                .delete(delete_api_key),
         )
         .layer(middleware::from_fn(auth_middleware));
 

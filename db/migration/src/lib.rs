@@ -15,7 +15,6 @@ impl MigratorTrait for Migrator {
             Box::new(m20240913_150941_create_check_api_key_limit_trigger::Migration),
             Box::new(m20240914_021028_create_account_deduct_credit_procedure::Migration),
             Box::new(m20240915_075759_create_topup_sub_api_key_procedure::Migration),
-            Box::new(m20240915_095842_create_delete_api_key_procedure::Migration),
         ]
     }
 }
@@ -29,4 +28,3 @@ mod m20240912_170619_create_transactions_table;
 mod m20240913_150941_create_check_api_key_limit_trigger;
 mod m20240914_021028_create_account_deduct_credit_procedure;
 mod m20240915_075759_create_topup_sub_api_key_procedure;
-mod m20240915_095842_create_delete_api_key_procedure;

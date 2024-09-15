@@ -65,7 +65,7 @@ pub async fn create_user(
 
     commit_txn!(txn);
 
-    (StatusCode::CREATED, (new_user.id as u64).to_be_bytes()).into_response()
+    (StatusCode::CREATED, (new_user.id as u32).to_be_bytes()).into_response()
 }
 
 /// GET /user, returns user_id
@@ -82,7 +82,7 @@ pub async fn check_user(
         .one(&db)
         .await;
     let (id, password_sha) = match id_password {
-        Ok(Some((id, passward_sha))) => (id as u64, passward_sha),
+        Ok(Some((id, passward_sha))) => (id as u32, passward_sha),
         Ok(None) => return StatusCode::UNAUTHORIZED.into_response(),
         Err(e) => {
             log::error!("error checking user: {e}");

@@ -1,7 +1,7 @@
 bind: "unix:/tmp/auth-server.sock"
 access_private_key: "keys/eddsa_mock_private.pem"
 refresh_private_key: "keys/eddsa_mock-refresh_private.pem"
-cookie_domain: "www.example.com"
+cookie_domain: "example.com"
 redis: "redis://127.0.0.1:6379"
 access_token_valid_for_secs: 900 # 15 minutes
 refresh_token_valid_for_secs: 1296000 # 15 days

@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::{auth_middleware::UserId, utils::make_db_request_json, AppState, API_KEY_SECRET};
 
-use super::{validate_model_black_white_list, ApiKeyQuery};
+use super::{validate_model_black_white_list, ApiKeyQuery, ModelBlackWhiteList};
 
 #[derive(Deserialize)]
 pub struct UpdateApiKeyDetailsRequest {
-    model_black_white_list: Option<String>,
+    model_black_white_list: Option<ModelBlackWhiteList>,
     tag: Option<String>,
 }
 
@@ -31,11 +31,15 @@ pub async fn update_api_key(
     Query(key): Query<ApiKeyQuery>,
     Json(req): Json<UpdateApiKeyDetailsRequest>,
 ) -> Response {
-    if let Some(ref model_black_white_list) = req.model_black_white_list {
-        if !validate_model_black_white_list(model_black_white_list) {
-            return StatusCode::BAD_REQUEST.into_response();
+    let model_black_white_list = match req.model_black_white_list {
+        Some(ref bwl) => {
+            let Some(bwl) = validate_model_black_white_list(bwl) else {
+                return StatusCode::BAD_REQUEST.into_response();
+            };
+            Some(bwl)
         }
-    }
+        None => None,
+    };
 
     let Some(full_key) = key.api_key else {
         return StatusCode::UNAUTHORIZED.into_response();
@@ -51,7 +55,7 @@ pub async fn update_api_key(
         &DB_DELETE_API_KEY,
         &UpdateApiKeyDetails {
             id: &api_key.key,
-            model_black_white_list: req.model_black_white_list.as_deref(),
+            model_black_white_list: model_black_white_list.as_deref(),
             tag: req.tag.as_deref(),
         },
     )

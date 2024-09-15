@@ -88,7 +88,7 @@ services:
               type: "bearer"
           - path: "/api/*"
             backend: "api_service"
-            methods_allowed: ["GET", "POST"]
+            methods_allowed: ["GET", "POST", "PUT", "DELETE"]
             ip_rate_limit:
               limit: 20
               duration: 60

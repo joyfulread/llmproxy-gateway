@@ -69,7 +69,7 @@ impl AppState {
             };
             let mut rsp = collected.aggregate();
             if rsp.remaining() != u32::BITS as usize / 8 {
-                log::error!("error reading userid from db_user (not 8 bytes)");
+                log::error!("error reading userid from db_user (not 4 bytes)");
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
             }
             let user_id = rsp.get_u32();

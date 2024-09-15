@@ -1,11 +1,11 @@
 use axum::response::Response;
 use axum::{extract::State, Json};
+use entity::{api_key, prelude::ApiKey};
 use sea_orm::sqlx::types::Decimal;
-use sea_orm::{prelude::*, Statement};
+use sea_orm::{prelude::*, QuerySelect};
 use serde::Deserialize;
 
 use crate::account::refund_credit_txn;
-use crate::utils::handle_sql_error;
 use crate::{begin_txn, commit_txn};
 
 use super::ApiKeyId;
@@ -25,7 +25,7 @@ pub async fn delete_api_key(
 
     let credit = match delete_api_key_txn(&txn, &delete.api_key_id).await {
         Err(ref e) => {
-            return handle_sql_error(e, StatusCode::BAD_REQUEST);
+            return (StatusCode::BAD_REQUEST, e.to_string()).into_response();
         }
         Ok(credit) => credit,
     };
@@ -45,27 +45,26 @@ pub async fn delete_api_key(
     StatusCode::OK.into_response()
 }
 
-const DELETE_API_SQL: &str = r#"
-SET @credit = NULL;
-
-CALL delete_api_key(?, @credit);
-
-SELECT @credit;
-"#;
-
 async fn delete_api_key_txn<C: ConnectionTrait>(
     txn: &C,
     api_key_id: &ApiKeyId,
 ) -> Result<Option<Decimal>, DbErr> {
-    let statement = Statement::from_sql_and_values(
-        sea_orm::DatabaseBackend::MySql,
-        DELETE_API_SQL,
-        [api_key_id.as_ref().into()],
-    );
+    let credit = ApiKey::find()
+        .filter(api_key::Column::Id.eq(api_key_id.as_ref()))
+        .select_only()
+        .column(api_key::Column::Credit)
+        .into_tuple::<Option<Decimal>>()
+        .one(txn)
+        .await?;
 
-    let Some(result) = txn.query_one(statement).await? else {
-        return Ok(None);
+    let Some(credit) = credit else {
+        return Err(DbErr::Custom("Apikey does not exist".into()));
     };
-    let result = result.try_get_by_index::<Decimal>(0)?;
-    Ok(Some(result))
+
+    ApiKey::delete_many()
+        .filter(api_key::Column::Id.eq(api_key_id.as_ref()))
+        .exec(txn)
+        .await?;
+
+    Ok(credit)
 }
