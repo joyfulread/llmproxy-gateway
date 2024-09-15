@@ -1,9 +1,6 @@
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use clap::Parser as _;
-use endpoints::{
-    DB_CHECK_EMAIL, DB_CREATE_API_KEY, DB_CREATE_PENDING_TRANSACTION, DB_CREATE_SUB_API_KEY,
-    DB_USER,
-};
+use endpoints::*;
 use h2c_server::run_server_h2c;
 use opts::{Config, Opts};
 use sea_orm::{ConnectOptions, Database, DatabaseConnection};
@@ -41,11 +38,13 @@ fn main() -> std::io::Result<()> {
         let app = axum::Router::new()
             .route(DB_CHECK_EMAIL.path(), get(check_email_exist))
             .route(DB_USER.path(), post(create_user).get(check_user))
-            .route(DB_CREATE_API_KEY.path(), post(apikey::create_main_apikey))
+            .route(DB_CREATE_API_KEY.path(), post(apikey::create_main_api_key))
             .route(
                 DB_CREATE_SUB_API_KEY.path(),
-                post(apikey::create_sub_apikey),
+                post(apikey::create_sub_api_key),
             )
+            .route(DB_LIST_API_KEY.path(), get(apikey::list_api_keys))
+            .route(DB_TOPUP_SUB_API_KEY.path(), put(apikey::topup_sub_api_key))
             .route(
                 DB_CREATE_PENDING_TRANSACTION.path(),
                 post(pending_transactions::create_pending_transaction),

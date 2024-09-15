@@ -4,7 +4,7 @@ use sea_orm_migration::prelude::*;
 pub struct Migration;
 
 const CREATE_TRIGGER: &str = r#"
-CREATE TRIGGER check_api_key_limit
+CREATE OR REPLACE TRIGGER check_api_key_limit
 BEFORE INSERT ON api_key
 FOR EACH ROW
 BEGIN

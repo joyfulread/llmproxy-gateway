@@ -13,7 +13,11 @@ pub struct Model {
     pub user_id: i32,
     #[sea_orm(column_type = "custom(\"LONGTEXT\")", nullable)]
     pub model_black_white_list: Option<String>,
-    pub name: Option<String>,
+    pub tag: Option<String>,
+    #[sea_orm(column_type = "Decimal(Some((20, 10)))", nullable)]
+    pub credit: Option<Decimal>,
+    #[sea_orm(column_type = "Decimal(Some((20, 10)))", nullable)]
+    pub accumulated_topup: Option<Decimal>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -28,8 +32,6 @@ pub enum Relation {
     Account,
     #[sea_orm(has_many = "super::pending_transactions::Entity")]
     PendingTransactions,
-    #[sea_orm(has_one = "super::sub_api_key::Entity")]
-    SubApiKey,
     #[sea_orm(
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
@@ -52,16 +54,21 @@ impl Related<super::pending_transactions::Entity> for Entity {
     }
 }
 
-impl Related<super::sub_api_key::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::SubApiKey.def()
-    }
-}
-
 impl Related<super::user::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::User.def()
     }
 }
 
-impl ActiveModelBehavior for ActiveModel {}
+#[async_trait::async_trait]
+impl ActiveModelBehavior for ActiveModel {
+    async fn before_save<C>(mut self, _db: &C, insert: bool) -> Result<Self, DbErr>
+    where
+        C: ConnectionTrait,
+    {
+        if !insert {
+            self.updated_at = sea_orm::ActiveValue::Set(sea_orm::sqlx::types::chrono::Utc::now());
+        }
+        Ok(self)
+    }
+}

@@ -16,7 +16,9 @@ impl MigrationTrait for Migration {
                     .col(char_len(ApiKey::FullKey, 87))
                     .col(integer(ApiKey::UserId))
                     .col(json_null(ApiKey::ModelBlackWhiteList))
-                    .col(string_len_null(ApiKey::Name, 64))
+                    .col(string_len_null(ApiKey::Tag, 62))
+                    .col(decimal_len_null(ApiKey::Credit, 20, 10))
+                    .col(decimal_len_null(ApiKey::AccumulatedTopup, 20, 10))
                     .foreign_key(
                         ForeignKey::create()
                             .name("fk-api_key-user_id")
@@ -37,12 +39,6 @@ impl MigrationTrait for Migration {
                         Index::create()
                             .name("idx-api_key-user_id")
                             .col(ApiKey::UserId),
-                    )
-                    .index(
-                        Index::create()
-                            .name("idx-api_key-user_id-name")
-                            .col(ApiKey::UserId)
-                            .col(ApiKey::Name),
                     )
                     .to_owned(),
             )
@@ -65,5 +61,7 @@ pub enum ApiKey {
     FullKey,
     UserId,
     ModelBlackWhiteList,
-    Name,
+    Tag,
+    Credit,
+    AccumulatedTopup,
 }

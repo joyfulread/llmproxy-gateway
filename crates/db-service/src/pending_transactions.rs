@@ -5,8 +5,7 @@ use axum::{
 };
 use entity::{
     account, api_key, pending_transactions,
-    prelude::{Account, ApiKey, SubApiKey},
-    sub_api_key,
+    prelude::{Account, ApiKey},
 };
 use sea_orm::{
     prelude::*, sqlx::types::Decimal, ConnectionTrait, DatabaseConnection, EntityTrait,
@@ -47,11 +46,10 @@ pub async fn create_pending_transaction(
         .column(api_key::Column::UserId)
         .column(account::Column::AccumulatedTopup)
         .column_as(
-            sub_api_key::Column::AccumulatedTopup,
+            api_key::Column::AccumulatedTopup,
             "sub_api_key_accumulated_topup",
         )
         .left_join(Account)
-        .left_join(SubApiKey)
         .into_model::<ApiKeyInfo>()
         .one(&txn)
         .await

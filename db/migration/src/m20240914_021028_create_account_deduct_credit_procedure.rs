@@ -4,9 +4,12 @@ use sea_orm_migration::prelude::*;
 pub struct Migration;
 
 const CREATE_PROCEDURE: &str = r#"
-CREATE PROCEDURE account_deduct_credit(IN p_user_id INT, IN p_amount DECIMAL(20, 10))
+CREATE OR REPLACE PROCEDURE account_deduct_credit(
+    IN p_user_id INT,
+    IN p_amount DECIMAL(20, 10)
+)
 BEGIN
-    DECLARE current_credit DECIMAL(20,10);
+    DECLARE current_credit DECIMAL(20, 10);
 
     -- Get the current credit
     SELECT credit INTO current_credit FROM account WHERE user_id = p_user_id;
@@ -32,7 +35,6 @@ DROP PROCEDURE IF EXISTS account_deduct_credit;
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        self.down(manager).await?;
         manager
             .get_connection()
             .execute_unprepared(CREATE_PROCEDURE)

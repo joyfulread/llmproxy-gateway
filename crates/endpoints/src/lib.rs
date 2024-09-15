@@ -10,6 +10,10 @@ pub static DB_CREATE_API_KEY: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/create_api_key"));
 pub static DB_CREATE_SUB_API_KEY: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/create_sub_api_key"));
+pub static DB_LIST_API_KEY: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/list_api_key"));
+pub static DB_TOPUP_SUB_API_KEY: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/topup_sub_api_key"));
 pub static DB_CREATE_PENDING_TRANSACTION: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/create_pending_transaction"));
 

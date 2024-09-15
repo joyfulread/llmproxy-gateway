@@ -47,9 +47,7 @@ pub async fn deduct_credit_txn<C: ConnectionTrait>(
         r#"CALL account_deduct_credit(?, ?)"#,
         [(user_id as i32).into(), amount.into()],
     );
-
-    let result = txn.execute(stmt).await?;
-    Ok(result)
+    txn.execute(stmt).await
 }
 
 pub fn handle_add_credit_result(res: Result<UpdateResult, DbErr>) -> Result<(), Response> {

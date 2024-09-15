@@ -8,7 +8,7 @@ use axum::{body::Body, middleware, routing::post};
 use clap::Parser as _;
 use h2c_client::H2cClient;
 use h2c_server::run_server_h2c;
-use handlers::api_key::create_api_key;
+use handlers::create_api_key::create_api_key;
 use opts::{Config, Opts};
 
 pub mod auth_middleware;
