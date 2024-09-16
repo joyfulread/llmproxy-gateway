@@ -12,14 +12,13 @@ use axum::{
 use futures::StreamExt as _;
 use h2c_server::{run_server_h2c, ServerConfig};
 use net_parse::SocketAddr;
-use rand::{rngs::StdRng, SeedableRng};
 use regex::Regex;
 use serde::Deserialize;
 use std::{
     collections::HashMap,
     env::args,
     fmt::Display,
-    sync::{atomic::AtomicU64, Arc, LazyLock, Mutex},
+    sync::{atomic::AtomicU32, Arc, LazyLock, Mutex},
     time::Duration,
 };
 
@@ -27,16 +26,15 @@ static EMAIL_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$").unwrap());
 
 struct AppState {
-    request_count: AtomicU64,
-    user_count: AtomicU64,
-    mock_accounts: Mutex<HashMap<String, (String, u64)>>,
-    passwords: Mutex<HashMap<u64, String>>,
-    mock_login_vaults: Mutex<HashMap<RandBytes, u64>>,
-    rng: Mutex<StdRng>,
+    request_count: AtomicU32,
+    user_count: AtomicU32,
+    mock_accounts: Mutex<HashMap<String, (String, u32)>>,
+    passwords: Mutex<HashMap<u32, String>>,
+    mock_login_vaults: Mutex<HashMap<RandBytes, u32>>,
 }
 
 impl AppState {
-    fn inc(&self) -> u64 {
+    fn inc(&self) -> u32 {
         self.request_count
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     }
@@ -62,7 +60,6 @@ fn main() -> std::io::Result<()> {
         mock_accounts: Default::default(),
         passwords: Default::default(),
         mock_login_vaults: Default::default(),
-        rng: Mutex::new(StdRng::from_entropy()),
     });
 
     let app = axum::Router::new()
@@ -213,13 +210,10 @@ static AUTH_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
     LazyLock::new(|| auth::load_encoding_key("./keys/eddsa_mock-auth_private.pem").unwrap());
 const SIGNIN_CHALLENGE_VALID_FOR: u64 = 10;
 
-fn redirect_to_auth(user_id: u64, state: Arc<AppState>, url: &url::Url) -> Response {
+fn redirect_to_auth(user_id: u32, state: Arc<AppState>, url: &url::Url) -> Response {
     // generate sign in challenge token valid
-    let (claims, code_bytes) = SigninChallengeToken::new(
-        user_id,
-        SIGNIN_CHALLENGE_VALID_FOR,
-        &mut *state.rng.lock().unwrap(),
-    );
+    let (claims, code_bytes) =
+        SigninChallengeToken::new(user_id, SIGNIN_CHALLENGE_VALID_FOR, &mut rand::thread_rng());
     let token = auth::encode_claims(&claims, &AUTH_PRIVATE_KEY).unwrap();
 
     // register challenge

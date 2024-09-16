@@ -81,14 +81,6 @@ services:
       - server_key
       - openai_apikey_0
 
-  mock-server:
-    build:
-      context: ..
-      dockerfile: dockerfiles/mock-server/Dockerfile
-    volumes:
-      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
-    pull_policy: never
-
   static-web-server:
     build:
       context: ..

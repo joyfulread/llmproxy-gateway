@@ -62,8 +62,8 @@ pub static BLOCKING_CLIENT: LazyLock<Client> = LazyLock::new(|| {
 
 #[derive(Clone)]
 pub struct AppState {
-    openai_client: Arc<OpenaiClient>,
-    h2c_client: Arc<H2cClient<Body>>,
+    openai_provider: Arc<OpenaiClient>,
+    manager_client: Arc<H2cClient<Body>>,
 }
 
 fn main() -> std::io::Result<()> {
@@ -99,9 +99,9 @@ fn main() -> std::io::Result<()> {
             let open_ai_client = OpenaiClient::new(http_client, openai_config);
 
             let state = AppState {
-                openai_client: Arc::new(open_ai_client),
-                h2c_client: Arc::new(
-                    h2c_client::client_h2c(CONF.upstream_addr.clone(), Default::default())
+                openai_provider: Arc::new(open_ai_client),
+                manager_client: Arc::new(
+                    h2c_client::client_h2c(CONF.manager_addr.clone(), Default::default())
                         .expect("failed to init h2c client"),
                 ),
             };

@@ -1,4 +1,4 @@
-use std::{ops::DerefMut, str::FromStr, sync::LazyLock};
+use std::{str::FromStr, sync::LazyLock};
 
 use crate::{
     captcha::read_token_from_body, is_valid::is_valid_pswd, redirect::AccountInfo, AppState, CONF,
@@ -16,10 +16,11 @@ use email_service::{
     lettre::{message::Mailbox, Address},
     Mail,
 };
+use endpoints::{DB_CHECK_EMAIL, MAIL_SEND_EMAIL};
 use hyper::{header::CONTENT_TYPE, Method, Request, StatusCode, Version};
 use mime::APPLICATION_JSON;
 use net_parse::LLMPROXY_GATEWAY_IP;
-use rand::{distributions::Alphanumeric, Rng};
+use rand::{distributions::Alphanumeric, Rng as _};
 use serde::Deserialize;
 
 const SIGNUP_PREFIX: &[u8] = b"sign-up:";
@@ -89,11 +90,7 @@ pub async fn email_signup(
     }
 
     // generate email verification code.
-    let code = state
-        .rng
-        .lock()
-        .unwrap()
-        .deref_mut()
+    let code = rand::thread_rng()
         .sample_iter(&Alphanumeric)
         .take(CONF.verification_code_length)
         .map(char::from)
@@ -152,12 +149,12 @@ pub async fn email_signup_verify(
     }
     state.key_store.del(key).await;
     state
-        .post_email_password_to_db(
+        .db_user(
+            Method::POST,
             &AccountInfo {
                 email: verify.username(),
                 password: verify.password(),
             },
-            &CONF.db_signup_email_password,
             &CONF.auth_signin,
         )
         .await
@@ -167,8 +164,8 @@ impl AppState {
     async fn query_account_exists(&self, username: &str) -> Result<bool, StatusCode> {
         let Ok(req) = Request::builder()
             .version(Version::HTTP_2)
-            .method(Method::POST)
-            .uri(&CONF.db_query_email)
+            .method(Method::GET)
+            .uri(&*DB_CHECK_EMAIL)
             .body(username.to_string().into())
         else {
             log::error!("failed to build check email existence");
@@ -199,7 +196,7 @@ impl AppState {
         let Ok(req) = Request::builder()
             .version(Version::HTTP_2)
             .method(Method::POST)
-            .uri(&CONF.email_service_uri)
+            .uri(&*MAIL_SEND_EMAIL)
             .header(
                 CONTENT_TYPE,
                 HeaderValue::from_static(APPLICATION_JSON.as_ref()),

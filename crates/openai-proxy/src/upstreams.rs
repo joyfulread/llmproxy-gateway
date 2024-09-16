@@ -3,29 +3,21 @@ use std::{sync::LazyLock, time::Duration};
 
 use async_openai::types::CompletionUsage;
 use axum::{body::Body, http::HeaderValue};
-use http_body_util::BodyExt as _;
 use hyper::{
-    body::Buf as _,
     header::{AUTHORIZATION, CONTENT_TYPE},
-    Method, Request, StatusCode, Uri, Version,
+    Method, Request, Uri, Version,
 };
 use mime::APPLICATION_JSON;
 use serde::Serialize;
 use tokio::time::sleep;
 
-use crate::{
-    handler::{CheckQuota, FreezeId},
-    parser::DataUsage,
-    AppState,
-};
+use crate::{handler::CheckQuota, parser::DataUsage, AppState};
 
 static CHECK_API_KEY_URI: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal/user/check_api_key"));
 // TODO:
 // static DEDUCT_DATA_USAGE_URI: LazyLock<Uri> =
 //     LazyLock::new(|| Uri::from_static("http://internal/user/deduct_data_usage"));
-static CHECK_AND_FREEZE_QUOTA_URI: LazyLock<Uri> =
-    LazyLock::new(|| Uri::from_static("http://internal/user/check_and_freeze_quota"));
 static DEDUCT_AND_UNFREEZE_URI: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal/user/deduct_and_unfreeze_quota"));
 const MAX_COMPLETION_USAGE: u32 = 4096;
@@ -34,7 +26,7 @@ impl AppState {
     /// This should return:
     /// 1. current balance
     /// 2. various limits
-    pub async fn check_api_key(&self, bearer: &str) -> bool {
+    pub async fn init_api_tx(&self, bearer: &str) -> bool {
         let req = match Request::builder()
             .version(Version::HTTP_2)
             .method(Method::GET)
@@ -48,7 +40,7 @@ impl AppState {
                 return false;
             }
         };
-        let rsp = match self.h2c_client.request(req).await {
+        let rsp = match self.manager_client.request(req).await {
             Ok(rsp) => rsp,
             Err(e) => {
                 log::error!("error makeing request to check_api_key: {}", e);
@@ -58,77 +50,83 @@ impl AppState {
         rsp.status().is_success()
     }
 
-    /// check credit and freeze credit
-    pub async fn check_and_freeze_quota(
+    pub async fn data_usage(&self, _txid: u64, _data_usage: DataUsage) {}
+
+    pub async fn freeze_credit(
         &self,
-        model_id: &str,
-        bearer: &str,
-        input_token_estimate: i32,
+        _model_id: &str,
+        _bearer: &str,
+        _input_token_estimate: i32,
     ) -> CheckQuota {
-        #[derive(Serialize)]
-        struct CreditCheck<'a> {
-            model_id: &'a str,
-            input_token_estimate: i32,
-        }
-
-        let Ok(json_value) = serde_json::to_string(&CreditCheck {
-            model_id,
-            input_token_estimate,
-        }) else {
-            return CheckQuota::InternalError;
-        };
-
-        let req = match Request::builder()
-            .version(Version::HTTP_2)
-            .method(Method::POST)
-            .uri(&*CHECK_AND_FREEZE_QUOTA_URI)
-            .header(AUTHORIZATION, format!("bearer {}", bearer))
-            .header(
-                CONTENT_TYPE,
-                HeaderValue::from_static(APPLICATION_JSON.as_ref()),
-            )
-            .body(json_value.into())
-        {
-            Ok(req) => req,
-            Err(e) => {
-                log::warn!("error building request to check_and_freeze_quota: {}", e);
-                return CheckQuota::InternalError;
-            }
-        };
-        let Ok(rsp) = self.h2c_client.request(req).await else {
-            log::error!("error calling check_and_freeze_quota");
-            return CheckQuota::InternalError;
-        };
-        match rsp.status() {
-            StatusCode::OK => {
-                let Ok(rsp) = rsp.into_body().collect().await else {
-                    return CheckQuota::InternalError;
-                };
-                let mut rsp = rsp.aggregate();
-                if rsp.remaining() != 8 {
-                    return CheckQuota::InternalError;
-                }
-                CheckQuota::Ok(rsp.get_u64())
-            }
-            StatusCode::UNAUTHORIZED => CheckQuota::InvalidApiKey,
-            StatusCode::TOO_MANY_REQUESTS => {
-                let Ok(rsp) = rsp.into_body().collect().await else {
-                    return CheckQuota::InternalError;
-                };
-                if rsp.to_bytes().starts_with(b"insufficient_quota") {
-                    CheckQuota::InsufficentBalance
-                } else {
-                    CheckQuota::RateLimit
-                }
-            }
-            _ => CheckQuota::InternalError,
-        }
+        todo!()
     }
 
-    pub async fn deduct_data_usage(&self, data_usage: DataUsage) {
-        // TODO: send this to deduct usage
-        log::info!("data usage: {}", data_usage.0)
-    }
+    /// check credit and freeze credit
+    // pub async fn check_and_freeze_quota(
+    //     &self,
+    //     model_id: &str,
+    //     bearer: &str,
+    //     input_token_estimate: i32,
+    // ) -> CheckQuota {
+    //     #[derive(Serialize)]
+    //     struct CreditCheck<'a> {
+    //         model_id: &'a str,
+    //         input_token_estimate: i32,
+    //     }
+
+    //     let Ok(json_value) = serde_json::to_string(&CreditCheck {
+    //         model_id,
+    //         input_token_estimate,
+    //     }) else {
+    //         return CheckQuota::InternalError;
+    //     };
+
+    //     let req = match Request::builder()
+    //         .version(Version::HTTP_2)
+    //         .method(Method::POST)
+    //         .uri(&*CHECK_AND_FREEZE_QUOTA_URI)
+    //         .header(AUTHORIZATION, format!("bearer {}", bearer))
+    //         .header(
+    //             CONTENT_TYPE,
+    //             HeaderValue::from_static(APPLICATION_JSON.as_ref()),
+    //         )
+    //         .body(json_value.into())
+    //     {
+    //         Ok(req) => req,
+    //         Err(e) => {
+    //             log::warn!("error building request to check_and_freeze_quota: {}", e);
+    //             return CheckQuota::InternalError;
+    //         }
+    //     };
+    //     let Ok(rsp) = self.manager_client.request(req).await else {
+    //         log::error!("error calling check_and_freeze_quota");
+    //         return CheckQuota::InternalError;
+    //     };
+    //     match rsp.status() {
+    //         StatusCode::OK => {
+    //             let Ok(rsp) = rsp.into_body().collect().await else {
+    //                 return CheckQuota::InternalError;
+    //             };
+    //             let mut rsp = rsp.aggregate();
+    //             if rsp.remaining() != 8 {
+    //                 return CheckQuota::InternalError;
+    //             }
+    //             CheckQuota::Ok(rsp.get_u64())
+    //         }
+    //         StatusCode::UNAUTHORIZED => CheckQuota::InvalidApiKey,
+    //         StatusCode::TOO_MANY_REQUESTS => {
+    //             let Ok(rsp) = rsp.into_body().collect().await else {
+    //                 return CheckQuota::InternalError;
+    //             };
+    //             if rsp.to_bytes().starts_with(b"insufficient_quota") {
+    //                 CheckQuota::InsufficentBalance
+    //             } else {
+    //                 CheckQuota::RateLimit
+    //             }
+    //         }
+    //         _ => CheckQuota::InternalError,
+    //     }
+    // }
 
     // Pass `usage: None` to use maximum token estimation.
     //
@@ -136,7 +134,7 @@ impl AppState {
     pub async fn unfreeze_and_deduct(
         &self,
         model_id: String,
-        freeze_id: FreezeId,
+        txid: u64,
         usage: Option<CompletionUsage>,
         prompt_token_estimate: i32,
     ) -> bool {
@@ -150,11 +148,11 @@ impl AppState {
             }
         }
         let usage = usage.unwrap_or_else(|| max_usage_estimation(prompt_token_estimate as u32));
-        log::info!("usage for freeze id {}: {:?}", freeze_id, usage);
+        log::info!("usage for txid {}: {:?}", txid, usage);
 
         let deduct_quota = DeductQuota {
             model_id: &model_id,
-            freeze_id,
+            txid,
             usage: &usage,
         };
 
@@ -167,12 +165,10 @@ impl AppState {
             }
             if retry < MAX_RETRY {
                 retry += 1;
-                log::error!(
-                    "will retry freeze_id={freeze_id} in {RETRY_GAP} sec ({retry}/{MAX_RETRY})"
-                );
+                log::error!("will retry txid={txid} in {RETRY_GAP} sec ({retry}/{MAX_RETRY})");
                 sleep(Duration::from_secs(RETRY_GAP)).await;
             } else {
-                log::error!("!! failed to deduct freeze_id={freeze_id}");
+                log::error!("!! failed to deduct txid={txid}");
             }
         }
     }
@@ -199,7 +195,7 @@ impl AppState {
                 return Some(false);
             }
         };
-        if let Ok(rsp) = self.h2c_client.request(req).await {
+        if let Ok(rsp) = self.manager_client.request(req).await {
             if rsp.status().is_success() {
                 return Some(true);
             }
@@ -212,6 +208,6 @@ impl AppState {
 #[derive(Serialize)]
 struct DeductQuota<'a> {
     model_id: &'a str,
-    freeze_id: FreezeId,
+    txid: u64,
     usage: &'a CompletionUsage,
 }

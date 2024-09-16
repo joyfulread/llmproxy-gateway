@@ -2,7 +2,6 @@
 members = [
     "crates/auth",
     "crates/mock-server",
-    "crates/mock-server-deploy",
     "crates/llmproxy-gateway",
     "crates/auth-server",
     "crates/h2c-server",
@@ -16,25 +15,36 @@ members = [
     "crates/tokio-runtime",
     "crates/static-web-server",
     "crates/json-stream-writer",
+    "db/migration",
+    "db/entity",
+    "crates/db-service",
+    "crates/endpoints",
+    "crates/api-service",
+    "models_list", "crates/openai-proxy-master", "crates/policy-service",
 ]
 resolver = "2"
 
 [workspace.dependencies]
 auth = { path = "crates/auth" }
+entity = { path = "db/entity" }
+endpoints = { path = "crates/endpoints" }
 email-service = { path = "crates/email-service" }
 h2c-server = { path = "crates/h2c-server" }
 h2c-client = { path = "crates/h2c-client" }
 json-stream-writer = { path = "crates/json-stream-writer" }
 keystore = { path = "crates/keystore" }
+models_list = { path = "models_list" }
 net-parse = { path = "crates/net-parse" }
 quic-proxy = { path = "crates/quic-proxy" }
 tokio = { package = "tokio-runtime", path = "crates/tokio-runtime" }
 
+async-trait = "0.1"
 axum = { version = "0.7", default-features = false, features = [
     "tokio",
     "http2",
     "json",
     "query",
+    "macros",
 ] }
 axum-extra = { version = "0.9", default-features = false, features = [
     "typed-header",
@@ -42,6 +52,7 @@ axum-extra = { version = "0.9", default-features = false, features = [
 base64 = "0.22"
 clap = { version = "4.5", features = ["derive"] }
 cookie = "0.18"
+rust_decimal = "1.36"
 env_logger = "0.11.5"
 eventsource-stream = "0.2.3"
 futures = { version = "0.3", default-features = false }
@@ -71,8 +82,10 @@ pingora-proxy = { git = "https://github.com/Congyuwang/pingora", rev = "3bd98b16
 quinn = "0.11.5"
 rand = "0.8"
 redis = { version = "0.26.1", features = ["tokio-comp"] }
+sea-orm = { version = "1", features = ["sqlx-dep"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["unbounded_depth"] }
+serde_with = "3.9"
 serde_yml = "0.0.11"
 tower = { version = "0.4", default-features = false }
 tokio-crate = { package = "tokio", version = "1", features = ["full"] }

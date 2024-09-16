@@ -1,3 +1,4 @@
+pub mod api_key;
 mod jwt_utils;
 pub mod redis;
 mod tokens;

@@ -20,22 +20,10 @@ pub struct Opts {
 pub struct Config {
     /// The binding address for auth-server.
     pub bind: SocketAddr,
-
     /// downstream db query
     pub db_query_addr: SocketAddr,
-    /// APIs to interact with db
-    #[serde(deserialize_with = "deserialize_uri")]
-    pub db_query_email: Uri,
-    #[serde(deserialize_with = "deserialize_uri")]
-    pub db_query_email_password: Uri,
-    #[serde(deserialize_with = "deserialize_uri")]
-    pub db_signup_email_password: Uri,
-
     /// email query
     pub email_service_addr: SocketAddr,
-    /// API to send email
-    #[serde(deserialize_with = "deserialize_uri")]
-    pub email_service_uri: Uri,
     /// format: Some Name <user@domain.tld>
     pub support_mailbox: Mailbox,
     /// verification code valid duration (seconds)

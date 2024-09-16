@@ -75,9 +75,9 @@ pub async fn run_server_h2c(
     // attempt to bind to address
 
     // shutdown signal
-    let shutdown_tx = shutdown_signal();
+    let shutdown_txn = shutdown_signal();
     // connection counter
-    let (close_tx, close_rx) = tokio::sync::watch::channel(());
+    let (close_txn, close_rx) = tokio::sync::watch::channel(());
     // server builder
     let mut server_builder = Builder::new(TokioExecutor::new());
     server_builder
@@ -93,7 +93,7 @@ pub async fn run_server_h2c(
     match bind {
         SocketAddr::Inet(addr) => {
             let tcp_listener = TcpListener::bind(addr).await?;
-            server_loop_h2c(&tcp_listener, &shutdown_tx, &close_rx, app, server_builder).await;
+            server_loop_h2c(&tcp_listener, &shutdown_txn, &close_rx, app, server_builder).await;
             // stop accepting new connections during shutdown periods
             drop(tcp_listener);
         }
@@ -113,7 +113,7 @@ pub async fn run_server_h2c(
                 std::fs::create_dir_all(parent)?;
             }
             let uds_listener = bind_unix_socket(addr)?;
-            server_loop_uds_h2c(&uds_listener, &shutdown_tx, &close_rx, app, server_builder).await;
+            server_loop_uds_h2c(&uds_listener, &shutdown_txn, &close_rx, app, server_builder).await;
             // stop accepting new connections during shutdown periods
             drop(uds_listener);
         }
@@ -126,12 +126,12 @@ pub async fn run_server_h2c(
     // wait for all connections to close
     log::info!(
         "waiting for {} task(s) to finish",
-        close_tx.receiver_count()
+        close_txn.receiver_count()
     );
     if let Some(grace_period) = config.graceful_shutdown {
-        let _ = timeout(grace_period, close_tx.closed()).await;
+        let _ = timeout(grace_period, close_txn.closed()).await;
     }
-    let remaining = close_tx.receiver_count();
+    let remaining = close_txn.receiver_count();
     if remaining > 0 {
         log::warn!("failed to close all connections, remaining {}", remaining);
     }
@@ -141,7 +141,7 @@ pub async fn run_server_h2c(
 /// run the server loop, no tls, handle shudown.
 async fn server_loop_h2c(
     tcp_listener: &TcpListener,
-    shutdown_tx: &tokio::sync::watch::Sender<()>,
+    shutdown_txn: &tokio::sync::watch::Sender<()>,
     close_rx: &tokio::sync::watch::Receiver<()>,
     app: &Router,
     server_builder: Builder<TokioExecutor>,
@@ -150,7 +150,7 @@ async fn server_loop_h2c(
         let new_conn = tokio::select! {
             biased;
             conn = tcp_listener.accept() => conn,
-            _ = shutdown_tx.closed() => break,
+            _ = shutdown_txn.closed() => break,
         };
 
         let (conn, addr) = match new_conn {
@@ -177,7 +177,7 @@ async fn server_loop_h2c(
 /// run the server loop, no tls, handle shudown.
 async fn server_loop_uds_h2c(
     unix_listener: &UnixListener,
-    shutdown_tx: &tokio::sync::watch::Sender<()>,
+    shutdown_txn: &tokio::sync::watch::Sender<()>,
     close_rx: &tokio::sync::watch::Receiver<()>,
     app: &Router,
     server_builder: Builder<TokioExecutor>,
@@ -186,7 +186,7 @@ async fn server_loop_uds_h2c(
         let new_conn = tokio::select! {
             biased;
             conn = unix_listener.accept() => conn,
-            _ = shutdown_tx.closed() => break,
+            _ = shutdown_txn.closed() => break,
         };
 
         let (conn, addr) = match new_conn {
@@ -252,7 +252,7 @@ async fn handle_conn_h2c<I: hyper::rt::Read + hyper::rt::Write + Unpin + Send + 
 
 /// listen to shutdown signals, get `sender.closed()` if signaled.
 fn shutdown_signal() -> tokio::sync::watch::Sender<()> {
-    let (signal_tx, signal_rx) = tokio::sync::watch::channel(());
+    let (signal_txn, signal_rx) = tokio::sync::watch::channel(());
     tokio::spawn(async move {
         let ctrl_c = async {
             tokio::signal::ctrl_c()
@@ -280,7 +280,7 @@ fn shutdown_signal() -> tokio::sync::watch::Sender<()> {
         log::info!("received graceful shutdown signal. Telling tasks to shutdown");
         drop(signal_rx);
     });
-    signal_tx
+    signal_txn
 }
 
 /// [From `hyper::Server` in 0.14](https://github.com/hyperium/hyper/blob/v0.14.27/src/server/tcp.rs#L186)

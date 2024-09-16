@@ -51,6 +51,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: binaries-linux-x86_64-${{ github.event.release.tag_name }}
+          retention-days: 3
           path: |
             target/release/llmproxy-gateway
             target/release/auth-server
@@ -59,6 +60,8 @@ jobs:
             target/release/auth-service
             target/release/email-service
             target/release/static-web-server
+            target/release/db-service
+            target/release/api-service
 
       - name: Run gateway tests
         run: |
@@ -95,3 +98,5 @@ jobs:
             target/release/auth-service
             target/release/email-service
             target/release/static-web-server
+            target/release/db-service
+            target/release/api-service

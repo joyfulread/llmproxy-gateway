@@ -18,6 +18,7 @@ hyper-util.workspace = true
 json-stream-writer.workspace = true
 log.workspace = true
 mime.workspace = true
+models_list.workspace = true
 net-parse.workspace = true
 quic-proxy.workspace = true
 serde.workspace = true

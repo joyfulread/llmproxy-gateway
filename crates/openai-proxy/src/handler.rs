@@ -28,10 +28,8 @@ use crate::{
     AppState, OpenaiClient,
 };
 
-pub type FreezeId = u64;
-
 pub enum CheckQuota {
-    Ok(FreezeId),
+    Ok,
     InvalidApiKey,
     RateLimit,
     InsufficentBalance,
@@ -47,7 +45,7 @@ pub async fn handle_chat_completion(
     // Concurrency limitation.
     let bearer = auth.token();
     // must ensure that api has a positive balance
-    if !app.check_api_key(bearer).await {
+    if !app.init_api_tx(bearer).await {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     log::debug!("received new chat completion request");
@@ -55,9 +53,9 @@ pub async fn handle_chat_completion(
     // Send user request to openai:
     // body -> parser -> openai_response
     // Account for request data usage.
-    let openai_client = app.openai_client.clone();
+    let openai_client = app.openai_provider.clone();
     let (parse_result, data_usage) = proxy_request(body, openai_client).await;
-    app.deduct_data_usage(data_usage).await;
+    app.data_usage(0, data_usage).await;
 
     let (openai_response, should_send, context) = match parse_result {
         Ok(next_step) => next_step,
@@ -68,7 +66,7 @@ pub async fn handle_chat_completion(
     let is_stream = matches!(context.stream, Some(true));
 
     // Ask upstream service whether the user has enough credit, before finishing request.
-    let validated = match validate_premission(&app, bearer, context).await {
+    let validated = match validate_premission(&app, 0, bearer, context).await {
         Ok(permissions) => permissions,
         Err(rsp) => return rsp,
     };
@@ -157,7 +155,7 @@ async fn proxy_request(
 }
 
 pub struct ValidatedInfo {
-    freeze_id: u64,
+    txid: u64,
     model: String,
     prompt_token_estimate: i32,
 }
@@ -166,7 +164,7 @@ impl ValidatedInfo {
     pub async fn unfreeze_and_deduct(self, app: &AppState, usage: CompletionUsage) -> bool {
         app.unfreeze_and_deduct(
             self.model,
-            self.freeze_id,
+            self.txid,
             Some(usage),
             self.prompt_token_estimate,
         )
@@ -175,7 +173,7 @@ impl ValidatedInfo {
 
     /// use token estimation for deduction.
     pub async fn estimate(self, app: &AppState) -> bool {
-        app.unfreeze_and_deduct(self.model, self.freeze_id, None, self.prompt_token_estimate)
+        app.unfreeze_and_deduct(self.model, self.txid, None, self.prompt_token_estimate)
             .await
     }
 
@@ -183,7 +181,7 @@ impl ValidatedInfo {
     pub async fn do_not_deduct(self, app: &AppState) -> bool {
         app.unfreeze_and_deduct(
             self.model,
-            self.freeze_id,
+            self.txid,
             Some(CompletionUsage {
                 prompt_tokens: 0,
                 completion_tokens: 0,
@@ -197,6 +195,7 @@ impl ValidatedInfo {
 
 async fn validate_premission(
     app: &AppState,
+    txid: u64,
     bearer: &str,
     context: ChatCompletionContext,
 ) -> Result<ValidatedInfo, Response> {
@@ -222,31 +221,27 @@ async fn validate_premission(
         }
     };
 
-    let freeze_id = match app
-        .check_and_freeze_quota(&model, bearer, prompt_token_estimate)
+    match app
+        .freeze_credit(&model, bearer, prompt_token_estimate)
         .await
     {
-        CheckQuota::Ok(chat_id) => chat_id,
+        CheckQuota::Ok => Ok(ValidatedInfo {
+            txid,
+            model,
+            prompt_token_estimate,
+        }),
         CheckQuota::InvalidApiKey => {
             let rsp = (StatusCode::UNAUTHORIZED, INVALID_API_KEY_ERR.as_str());
-            return Err(rsp.into_response());
+            Err(rsp.into_response())
         }
         CheckQuota::RateLimit => {
             let rsp = (StatusCode::TOO_MANY_REQUESTS, RATE_LIMIT_ERR.as_str());
-            return Err(rsp.into_response());
+            Err(rsp.into_response())
         }
         CheckQuota::InsufficentBalance => {
             let rsp = (StatusCode::TOO_MANY_REQUESTS, INSUFFICIENT_QUOTA.as_str());
-            return Err(rsp.into_response());
+            Err(rsp.into_response())
         }
-        CheckQuota::InternalError => {
-            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
-        }
-    };
-    log::info!("new chat request FreezeId={}", freeze_id);
-    Ok(ValidatedInfo {
-        freeze_id,
-        model,
-        prompt_token_estimate,
-    })
+        CheckQuota::InternalError => Err(StatusCode::INTERNAL_SERVER_ERROR.into_response()),
+    }
 }

@@ -4,6 +4,7 @@ use std::{collections::HashMap, sync::LazyLock, time::Duration};
 const REDIS_CONNECTION_TIMEOUT: Duration = Duration::from_secs(2);
 const REDIS_RESPONSE_TIMEOUT: Duration = Duration::from_secs(1);
 
+#[derive(Clone)]
 pub struct KeyStore {
     conn: MultiplexedConnection,
 }

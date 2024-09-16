@@ -1,5 +1,5 @@
 use clap::Parser;
-use net_parse::{Host, SocketAddr};
+use net_parse::SocketAddr;
 use serde::Deserialize;
 use std::path::PathBuf;
 
@@ -21,7 +21,7 @@ pub struct Config {
     /// Path to the refresh private key.
     pub refresh_private_key: PathBuf,
     /// The domain of this server, for cookies.
-    pub cookie_domain: Host,
+    pub cookie_domain: String,
     /// redis for k-v store.
     pub redis: String,
     /// The duration in seconds for which an access token is valid.

@@ -1,3 +1,0 @@
-bind: unix:/tmp/email-service.sock
-outgoing_server: smtp.office365.com:587
-credentials: crates/email-service/configs/exchange-secret.yaml

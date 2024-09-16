@@ -1,20 +1,17 @@
 use auth::redis::refresh_redis_key;
 use keystore::KeyStore;
-use rand::rngs::StdRng;
-use std::sync::{Arc, Mutex};
 
 use crate::tokens::new_refresh_token;
 use crate::CONF;
 
 #[derive(Clone)]
 pub struct AuthApp {
-    pub key_store: Arc<KeyStore>,
-    pub rng: Arc<Mutex<StdRng>>,
+    pub key_store: KeyStore,
 }
 
 impl AuthApp {
-    pub async fn new_refresh_token(&self, sub: u64) -> Option<String> {
-        let gen_result = new_refresh_token(sub, &mut self.rng.lock().unwrap());
+    pub async fn new_refresh_token(&self, sub: u32) -> Option<String> {
+        let gen_result = new_refresh_token(sub, &mut rand::thread_rng());
         match gen_result {
             Ok((token, claims, jti_bytes)) => {
                 // write new token to key store

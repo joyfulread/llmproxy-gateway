@@ -2,7 +2,7 @@ const REFRESH_PREFIX: [u8; 8] = *b"refresh:";
 const SIGNIN_PREFIX: [u8; 8] = *b"sign-in:";
 
 #[inline]
-pub fn refresh_redis_key(sub: u64) -> [u8; 16] {
+pub fn refresh_redis_key(sub: u32) -> [u8; 12] {
     let sub_bytes = sub.to_be_bytes();
     [
         REFRESH_PREFIX[0],
@@ -17,10 +17,6 @@ pub fn refresh_redis_key(sub: u64) -> [u8; 16] {
         sub_bytes[1],
         sub_bytes[2],
         sub_bytes[3],
-        sub_bytes[4],
-        sub_bytes[5],
-        sub_bytes[6],
-        sub_bytes[7],
     ]
 }
 

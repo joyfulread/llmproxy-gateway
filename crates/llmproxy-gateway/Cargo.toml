@@ -12,11 +12,10 @@ name = "llmproxy-gateway"
 path = "src/main.rs"
 
 [dependencies]
-async-trait = "0.1"
 prometheus = "0.13"
-serde_with = "3.9"
 bytes = "1.7.1"
 
+async-trait.workspace = true
 auth.workspace = true
 clap.workspace = true
 cookie.workspace = true
@@ -28,6 +27,7 @@ pingora-core.workspace = true
 pingora-load-balancing.workspace = true
 pingora-proxy.workspace = true
 serde.workspace = true
+serde_with.workspace = true
 serde_yml.workspace = true
 env_logger.workspace = true
 log.workspace = true

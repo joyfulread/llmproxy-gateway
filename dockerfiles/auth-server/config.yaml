@@ -1,7 +1,7 @@
 bind: "unix:/var/run/llm4free-sockets/auth-server.sock"
 access_private_key: "/run/secrets/access_private_key"
 refresh_private_key: "/run/secrets/refresh_private_key"
-cookie_domain: "www.llm4free.com"
+cookie_domain: ".llm4free.com"
 redis: "unix:/var/run/llm4free-sockets/kvrocks.sock"
 access_token_valid_for_secs: 900 # 15 minutes
 refresh_token_valid_for_secs: 1296000 # 15 days
