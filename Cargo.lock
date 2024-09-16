@@ -2614,6 +2614,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "openai-proxy-master"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "clap",
+ "endpoints",
+ "entity",
+ "env_logger",
+ "h2c-server",
+ "keystore",
+ "log",
+ "net-parse",
+ "rand",
+ "sea-orm",
+ "serde",
+ "serde_yml",
+ "tokio-runtime",
+ "url",
+]
+
+[[package]]
 name = "openssl"
 version = "0.10.66"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3046,6 +3067,10 @@ name = "pkg-config"
 version = "0.3.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d231b230927b5e4ad203db57bbcbee2802f6bce620b1e4a9024a07d94e2907ec"
+
+[[package]]
+name = "policy-service"
+version = "0.1.0"
 
 [[package]]
 name = "powerfmt"

@@ -1,13 +1,12 @@
 use auth::redis::refresh_redis_key;
 use keystore::KeyStore;
-use std::sync::Arc;
 
 use crate::tokens::new_refresh_token;
 use crate::CONF;
 
 #[derive(Clone)]
 pub struct AuthApp {
-    pub key_store: Arc<KeyStore>,
+    pub key_store: KeyStore,
 }
 
 impl AuthApp {

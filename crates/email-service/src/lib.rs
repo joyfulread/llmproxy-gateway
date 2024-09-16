@@ -13,7 +13,7 @@ pub struct Mail {
 #[cfg(test)]
 mod test_send_mail {
     use axum::{body::Body, http::HeaderValue};
-    use endpoints::SEND_EMAIL;
+    use endpoints::MAIL_SEND_EMAIL;
     use h2c_client::{client_h2c, H2cClient};
     use hyper::{header::CONTENT_TYPE, Method, Request, StatusCode, Version};
     use lettre::message::Mailbox;
@@ -42,7 +42,7 @@ mod test_send_mail {
         let req = Request::builder()
             .version(Version::HTTP_2)
             .method(Method::POST)
-            .uri(&*SEND_EMAIL)
+            .uri(&*MAIL_SEND_EMAIL)
             .header(
                 CONTENT_TYPE,
                 HeaderValue::from_static(APPLICATION_JSON.as_ref()),

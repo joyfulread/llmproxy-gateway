@@ -15,7 +15,7 @@ use axum::{
 };
 use clap::Parser as _;
 use email_service::Mail;
-use endpoints::SEND_EMAIL;
+use endpoints::MAIL_SEND_EMAIL;
 use exchange_oauth::{access_token_provider, mailer_from_access_token, spawn_mailer_update};
 use h2c_server::{run_server_h2c, ServerConfig};
 use hyper::StatusCode;
@@ -73,7 +73,7 @@ fn main() -> io::Result<()> {
         spawn_mailer_update(&mailer, access_token);
 
         let app = axum::Router::new()
-            .route(SEND_EMAIL.path(), post(send_email))
+            .route(MAIL_SEND_EMAIL.path(), post(send_email))
             .with_state(mailer);
 
         run_server_h2c(&app, &CONF.bind, ServerConfig::default()).await

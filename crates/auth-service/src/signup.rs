@@ -16,7 +16,7 @@ use email_service::{
     lettre::{message::Mailbox, Address},
     Mail,
 };
-use endpoints::{DB_CHECK_EMAIL, SEND_EMAIL};
+use endpoints::{DB_CHECK_EMAIL, MAIL_SEND_EMAIL};
 use hyper::{header::CONTENT_TYPE, Method, Request, StatusCode, Version};
 use mime::APPLICATION_JSON;
 use net_parse::LLMPROXY_GATEWAY_IP;
@@ -196,7 +196,7 @@ impl AppState {
         let Ok(req) = Request::builder()
             .version(Version::HTTP_2)
             .method(Method::POST)
-            .uri(&*SEND_EMAIL)
+            .uri(&*MAIL_SEND_EMAIL)
             .header(
                 CONTENT_TYPE,
                 HeaderValue::from_static(APPLICATION_JSON.as_ref()),

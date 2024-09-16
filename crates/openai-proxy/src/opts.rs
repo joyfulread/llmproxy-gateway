@@ -31,7 +31,7 @@ pub struct Config {
     pub openai_base: Option<Uri>,
     pub api_key_file: PathBuf,
     // upstream
-    pub upstream_addr: SocketAddr,
+    pub manager_addr: SocketAddr,
     // runtime.
     #[serde(default = "default_workers")]
     pub workers: usize,

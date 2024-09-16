@@ -26,5 +26,11 @@ pub static DB_CREATE_PENDING_TRANSACTION: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/create_pending_transaction"));
 
 // mail service
-pub static SEND_EMAIL: LazyLock<Uri> =
+pub static MAIL_SEND_EMAIL: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.email/send_email"));
+
+// openai proxy master
+pub static PROXY_INIT_TX: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.proxy-master/init_tx"));
+pub static PROXY_FINISH_TX: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.proxy-master/finish_tx"));

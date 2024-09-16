@@ -13,7 +13,11 @@ impl MigrationTrait for Migration {
         manager
             .create_table(
                 table_auto(PendingTransactions::Table)
-                    .col(pk_auto(PendingTransactions::Id))
+                    .col(
+                        big_unsigned(PendingTransactions::Id)
+                            .auto_increment()
+                            .primary_key(),
+                    )
                     .col(integer(PendingTransactions::UserId))
                     .col(binary_len(PendingTransactions::ApiKeyId, 32))
                     .col(boolean(PendingTransactions::IsSubKey))

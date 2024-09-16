@@ -35,7 +35,7 @@ const BODY_LIMIT: usize = CAPTCHA_MAX_LEN + 512;
 
 #[derive(Clone)]
 pub struct AppState {
-    pub key_store: Arc<KeyStore>,
+    pub key_store: KeyStore,
     pub db_client: Arc<H2cClient<Body>>,
     pub email_client: Arc<H2cClient<Body>>,
     pub outgoing_client: Arc<reqwest::Client>,
@@ -48,11 +48,9 @@ fn main() -> io::Result<()> {
     let rt = tokio::init_runtime(CONF.workers).expect("failed to start runtime");
 
     rt.block_on(async move {
-        let key_store = Arc::new(
-            KeyStore::new(&CONF.redis)
-                .await
-                .expect("Failed to connect to Redis"),
-        );
+        let key_store = KeyStore::new(&CONF.redis)
+            .await
+            .expect("Failed to connect to Redis");
 
         let db_client = client_h2c(CONF.db_query_addr.clone(), ClientConfig::default())
             .expect("failed to create h2c client");

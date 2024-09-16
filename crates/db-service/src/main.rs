@@ -4,7 +4,7 @@ use clap::Parser as _;
 use endpoints::*;
 use h2c_server::run_server_h2c;
 use opts::{Config, Opts};
-use sea_orm::{ConnectOptions, Database, DatabaseConnection};
+use sea_orm::{ConnectOptions, Database};
 use std::{sync::LazyLock, time::Duration};
 use user::{check_email_exist, check_user, create_user};
 
@@ -34,8 +34,6 @@ fn main() -> std::io::Result<()> {
             .await
             .expect("failed to conncet to database");
 
-        print_transaction_timeout(&db).await;
-
         let app = axum::Router::new()
             // AUTH endpoints
             .route(DB_CHECK_EMAIL.path(), get(check_email_exist))
@@ -57,7 +55,7 @@ fn main() -> std::io::Result<()> {
             )
             .route(DB_TOPUP_SUB_API_KEY.path(), put(apikey::topup_sub_api_key))
             .route(DB_DELETE_API_KEY.path(), delete(apikey::delete_api_key))
-            // account
+            // ACCOUNT endpoints
             .route(DB_GET_ACCOUNT.path(), get(get_account))
             // PROXY endpoints
             .route(
@@ -79,17 +77,4 @@ fn db_options() -> ConnectOptions {
         db_options.sqlx_logging_level(log::LevelFilter::Off);
     }
     db_options
-}
-
-async fn print_transaction_timeout(db: &DatabaseConnection) {
-    const SHOW_SESSION_VARIABLES: &str = "SHOW SESSION VARIABLES like '%transaction_timeout';";
-    log::info!("{}", SHOW_SESSION_VARIABLES);
-    let session_vars: Vec<(String, String)> = sea_orm::sqlx::query_as(SHOW_SESSION_VARIABLES)
-        .fetch_all(db.get_mysql_connection_pool())
-        .await
-        .expect("failed to query session varaibles");
-
-    for (name, value) in session_vars {
-        log::info!("{name}: {value}");
-    }
 }

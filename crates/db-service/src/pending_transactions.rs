@@ -88,7 +88,7 @@ pub async fn create_pending_transaction(
     (
         StatusCode::CREATED,
         Json(PendingTransactionResponse {
-            transaction_id: pending_transaction.id as u64,
+            transaction_id: pending_transaction.id,
             user_id: api_key_info.user_id as u32,
             accumulated_topup: api_key_info.accumulated_topup,
             sub_api_key_accumulated_topup: api_key_info.sub_api_key_accumulated_topup,

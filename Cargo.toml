@@ -20,7 +20,7 @@ members = [
     "crates/db-service",
     "crates/endpoints",
     "crates/api-service",
-    "models_list",
+    "models_list", "crates/openai-proxy-master", "crates/policy-service",
 ]
 resolver = "2"
 

@@ -11,7 +11,7 @@ impl MigrationTrait for Migration {
         manager
             .create_table(
                 table_auto(Transacions::Table)
-                    .col(pk_auto(Transacions::Id))
+                    .col(big_unsigned(Transacions::Id).auto_increment().primary_key())
                     .col(integer(Transacions::UserId))
                     .col(binary_len(Transacions::ApiKeyId, 32))
                     .col(unsigned(Transacions::PromptTokens))
