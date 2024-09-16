@@ -6,11 +6,52 @@ use entity::prelude::ApiKey;
 use sea_orm::{prelude::*, ExecResult, Statement, UpdateResult};
 use serde::Deserialize;
 
-use crate::account::deduct_credit_txn;
+use crate::account::deduct_account_txn;
 use crate::utils::handle_sql_error;
 use crate::{begin_txn, commit_txn};
 
 use super::ApiKeyId;
+
+#[derive(Deserialize)]
+pub struct SpendSubApiKey {
+    api_key_id: ApiKeyId,
+    amount: Decimal,
+}
+
+pub async fn spend_sub_api_key(
+    State(db): State<DatabaseConnection>,
+    Json(spend): Json<SpendSubApiKey>,
+) -> impl IntoResponse {
+    if spend.amount.is_sign_negative() {
+        return StatusCode::BAD_REQUEST;
+    }
+    if let Err(e) = add_to_sub_api_key_txn(&db, &spend.api_key_id, -spend.amount).await {
+        log::error!("error adding to sub api key {e}");
+        return StatusCode::INTERNAL_SERVER_ERROR;
+    }
+    StatusCode::OK
+}
+
+/*
+ADD: adjust only credit and NOT accumulated_topup.
+Use negative amount for subtraction.
+*/
+pub(crate) async fn add_to_sub_api_key_txn<C: ConnectionTrait>(
+    txn: &C,
+    api_key_id: &ApiKeyId,
+    amount: Decimal,
+) -> Result<ExecResult, DbErr> {
+    let stmt = Statement::from_sql_and_values(
+        txn.get_database_backend(),
+        r#"CALL add_to_sub_api_key(?, ?)"#,
+        [api_key_id.as_ref().into(), amount.into()],
+    );
+    txn.execute(stmt).await
+}
+
+/*
+TOPUP: increment both credit and accumulated_topup
+*/
 
 #[derive(Deserialize)]
 pub struct TopupSubApiKey {
@@ -25,11 +66,9 @@ pub async fn topup_sub_api_key(
 ) -> Response {
     let txn = begin_txn!(db);
 
-    if let Err(ref e) = deduct_credit_txn(&txn, topup.user_id, topup.amount).await {
+    if let Err(ref e) = deduct_account_txn(&txn, topup.user_id, topup.amount).await {
         return handle_sql_error(e, StatusCode::PAYMENT_REQUIRED);
     }
-
-    // TODO: record this in some consumption transaction.
 
     if let Err(ref e) = topup_sub_api_key_txn(&txn, &topup.api_key_id, topup.amount).await {
         return handle_sql_error(e, StatusCode::BAD_REQUEST);
@@ -45,6 +84,9 @@ async fn topup_sub_api_key_txn<C: ConnectionTrait>(
     api_key_id: &ApiKeyId,
     amount: Decimal,
 ) -> Result<ExecResult, DbErr> {
+    if amount.is_sign_negative() {
+        return Err(DbErr::Custom("Cannot topup netgative amount".to_string()));
+    }
     let stmt = Statement::from_sql_and_values(
         txn.get_database_backend(),
         r#"CALL topup_sub_api_key(?, ?)"#,
@@ -52,6 +94,10 @@ async fn topup_sub_api_key_txn<C: ConnectionTrait>(
     );
     txn.execute(stmt).await
 }
+
+/*
+UPDATE DETAILS
+*/
 
 #[derive(Deserialize)]
 pub struct UpdateApiKeyDetails {
@@ -82,4 +128,25 @@ pub async fn update_api_key_details(
             StatusCode::INTERNAL_SERVER_ERROR
         }
     }
+}
+
+/*
+DEDUCT
+*/
+
+/// Throws 45000 if credit insufficient.
+pub(crate) async fn deduct_sub_api_key_txn<C: ConnectionTrait>(
+    txn: &C,
+    id: ApiKeyId,
+    amount: Decimal,
+) -> Result<ExecResult, DbErr> {
+    if amount.is_sign_negative() {
+        return Err(DbErr::Custom("Cannot deduct negative amount".to_string()));
+    }
+    let stmt = Statement::from_sql_and_values(
+        txn.get_database_backend(),
+        r#"CALL deduct_sub_api_key(?, ?)"#,
+        [id.as_ref().into(), amount.into()],
+    );
+    txn.execute(stmt).await
 }

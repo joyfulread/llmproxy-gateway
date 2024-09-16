@@ -8,7 +8,7 @@ use entity::api_key;
 use sea_orm::{prelude::*, Set};
 use serde::Deserialize;
 
-use crate::{account::deduct_credit_txn, begin_txn, commit_txn, utils::handle_sql_error};
+use crate::{account::deduct_account_txn, begin_txn, commit_txn, utils::handle_sql_error};
 
 use super::ApiKeyId;
 
@@ -63,7 +63,7 @@ pub async fn create_sub_api_key(
     }
 
     // deduct credit from account
-    if let Err(ref e) = deduct_credit_txn(&txn, create.user_id, create.initial_credit).await {
+    if let Err(ref e) = deduct_account_txn(&txn, create.user_id, create.initial_credit).await {
         return handle_sql_error(e, StatusCode::PAYMENT_REQUIRED);
     }
 

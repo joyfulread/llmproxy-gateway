@@ -12,6 +12,8 @@ pub struct Model {
     #[sea_orm(column_type = "Decimal(Some((20, 10)))")]
     pub credit: Decimal,
     #[sea_orm(column_type = "Decimal(Some((20, 10)))")]
+    pub total_credit: Decimal,
+    #[sea_orm(column_type = "Decimal(Some((20, 10)))")]
     pub accumulated_topup: Decimal,
     pub api_key_limit: u8,
 }

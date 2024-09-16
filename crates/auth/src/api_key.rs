@@ -11,10 +11,17 @@ pub struct HMACKey(ring::hmac::Key);
 
 pub struct ApiKey {
     pub key: RandBytes,
+    pub user_id: u32,
+    pub is_sub_key: bool,
     pub full_key: String,
 }
 
 const U32_BYTES: usize = u32::BITS as usize / 8;
+const IS_SUB_KEY: u8 = 1 << 0;
+
+// API KEY STRUCTRE
+// [0  ..4] [ 4] [5..32]
+// |user_id|meta|key-id|
 
 impl HMACKey {
     pub fn from_base64(base64: &str) -> Result<Self, &'static str> {
@@ -28,13 +35,17 @@ impl HMACKey {
         Ok(Self(ring::hmac::Key::new(HMAC_SHA256, &key)))
     }
 
-    pub fn new_api_key<R: Rng>(&self, user_id: u32, rng: &mut R) -> ApiKey {
+    fn new_api_key<R: Rng>(&self, user_id: u32, is_sub_key: bool, rng: &mut R) -> ApiKey {
         let mut rand_bytes = [0u8; 32];
         let user_id_be = user_id.to_be_bytes();
         // the starting bytes are filled using user_id
         rand_bytes[..U32_BYTES].copy_from_slice(&user_id_be[..U32_BYTES]);
+        // write the meta byte
+        if is_sub_key {
+            rand_bytes[U32_BYTES] |= IS_SUB_KEY;
+        }
         // the ending bytes are filled with random bytes
-        rng.fill(&mut rand_bytes[U32_BYTES..]);
+        rng.fill(&mut rand_bytes[U32_BYTES + 1..]);
         let sign: RandBytes = ring::hmac::sign(&self.0, &rand_bytes)
             .as_ref()
             .try_into()
@@ -42,15 +53,28 @@ impl HMACKey {
         let full_key = Self::full_key(&rand_bytes, &sign);
         ApiKey {
             key: rand_bytes,
+            user_id,
+            is_sub_key,
             full_key,
         }
     }
 
+    pub fn new_main_api_key<R: Rng>(&self, user_id: u32, rng: &mut R) -> ApiKey {
+        self.new_api_key(user_id, false, rng)
+    }
+
+    pub fn new_sub_api_key<R: Rng>(&self, user_id: u32, rng: &mut R) -> ApiKey {
+        self.new_api_key(user_id, true, rng)
+    }
+
+    #[inline]
     pub fn verify_without_check_user(&self, full_key: String) -> Result<ApiKey, &'static str> {
         let Some((key, sign)) = full_key.split_once('.') else {
             return Err("invalid full key, missing `.`");
         };
         let key = Self::bytes_32_from_base64(key)?;
+        let user_id = u32::from_be_bytes([key[0], key[1], key[2], key[3]]);
+        let is_sub_key = (key[4] & IS_SUB_KEY) != 0;
         let sign = Self::bytes_32_from_base64(sign)?;
         let verify_sign: RandBytes = ring::hmac::sign(&self.0, &key)
             .as_ref()
@@ -59,28 +83,22 @@ impl HMACKey {
         if verify_sign != sign {
             return Err("signature not match");
         }
-        Ok(ApiKey { key, full_key })
+        Ok(ApiKey {
+            key,
+            user_id,
+            is_sub_key,
+            full_key,
+        })
     }
 
     /// This not only verifies the signature, but also verifies that
     /// the api key belongs to a certain user id.
     pub fn verify(&self, user_id: u32, full_key: String) -> Result<ApiKey, &'static str> {
-        let Some((key, sign)) = full_key.split_once('.') else {
-            return Err("invalid full key, missing `.`");
-        };
-        let key = Self::bytes_32_from_base64(key)?;
-        if key[..U32_BYTES] != user_id.to_be_bytes() {
-            return Err("ApiKey does not belong to user");
+        let key = self.verify_without_check_user(full_key)?;
+        if key.user_id != user_id {
+            return Err("Api key does not belong to user");
         }
-        let sign = Self::bytes_32_from_base64(sign)?;
-        let verify_sign: RandBytes = ring::hmac::sign(&self.0, &key)
-            .as_ref()
-            .try_into()
-            .map_err(|_| "expect 32 bytes signature")?;
-        if verify_sign != sign {
-            return Err("signature not match");
-        }
-        Ok(ApiKey { key, full_key })
+        Ok(key)
     }
 
     #[inline]
@@ -116,13 +134,18 @@ mod tests {
 
     #[test]
     fn test_hmac_key() {
-        let base64_key = gen_random_base64_key();
-        let key = HMACKey::from_base64(&base64_key).unwrap();
-        let mut rng = rand::thread_rng();
-        let user_id: u32 = rng.gen();
-        let api_key = key.new_api_key(user_id, &mut rng);
-        let full_key = api_key.full_key.clone();
-        assert_eq!(full_key.len(), 87);
-        key.verify(user_id, full_key).unwrap();
+        for _ in 0..1000 {
+            let base64_key = gen_random_base64_key();
+            let key = HMACKey::from_base64(&base64_key).unwrap();
+            let mut rng = rand::thread_rng();
+            let is_sub_key = rng.gen();
+            let user_id: u32 = rng.gen();
+            let api_key = key.new_api_key(user_id, is_sub_key, &mut rng);
+            let full_key = api_key.full_key.clone();
+            assert_eq!(full_key.len(), 87);
+            let api_key = key.verify(user_id, full_key).unwrap();
+            assert_eq!(api_key.is_sub_key, is_sub_key);
+            assert_eq!(api_key.user_id, user_id);
+        }
     }
 }

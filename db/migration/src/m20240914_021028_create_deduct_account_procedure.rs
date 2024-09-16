@@ -4,7 +4,7 @@ use sea_orm_migration::prelude::*;
 pub struct Migration;
 
 const CREATE_PROCEDURE: &str = r#"
-CREATE OR REPLACE PROCEDURE account_deduct_credit(
+CREATE OR REPLACE PROCEDURE deduct_account(
     IN p_user_id INT,
     IN p_amount DECIMAL(20, 10)
 )
@@ -30,7 +30,7 @@ END;
 "#;
 
 const DROP_PROCEDURE: &str = r#"
-DROP PROCEDURE IF EXISTS account_deduct_credit;
+DROP PROCEDURE IF EXISTS deduct_account;
 "#;
 
 #[async_trait::async_trait]

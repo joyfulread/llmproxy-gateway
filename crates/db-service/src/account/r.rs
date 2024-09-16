@@ -16,6 +16,7 @@ struct GetAccountResponse {
     pub created_at: DateTimeUtc,
     pub updated_at: DateTimeUtc,
     pub credit: Decimal,
+    pub total_credit: Decimal,
     pub accumulated_topup: Decimal,
     pub api_key_limit: u8,
 }
@@ -46,6 +47,7 @@ async fn get_account_txn<C: ConnectionTrait>(
             account::Column::CreatedAt,
             account::Column::UpdatedAt,
             account::Column::Credit,
+            account::Column::TotalCredit,
             account::Column::AccumulatedTopup,
             account::Column::ApiKeyLimit,
         ])

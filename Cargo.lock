@@ -971,6 +971,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "bcrypt",
+ "chrono",
  "clap",
  "endpoints",
  "entity",
@@ -2584,6 +2585,7 @@ dependencies = [
  "clap",
  "data-url",
  "encoding_rs",
+ "endpoints",
  "env_logger",
  "eventsource-stream",
  "futures",

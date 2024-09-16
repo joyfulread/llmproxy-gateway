@@ -49,7 +49,6 @@ pub async fn create_api_key(
     UserId(user_id): UserId,
     Json(params): Json<CreateApiKeyParams>,
 ) -> Response {
-    let api_key = API_KEY_SECRET.new_api_key(user_id, &mut rand::thread_rng());
     let model_black_white_list = match params.model_black_white_list {
         Some(ref bwl) => {
             let Some(bwl) = validate_model_black_white_list(bwl) else {
@@ -63,6 +62,7 @@ pub async fn create_api_key(
         if initial_credit.is_sign_negative() {
             return StatusCode::BAD_REQUEST.into_response();
         }
+        let api_key = API_KEY_SECRET.new_sub_api_key(user_id, &mut rand::thread_rng());
         make_db_request_json(
             &app,
             Method::POST,
@@ -78,6 +78,7 @@ pub async fn create_api_key(
         )
         .await
     } else {
+        let api_key = API_KEY_SECRET.new_main_api_key(user_id, &mut rand::thread_rng());
         make_db_request_json(
             &app,
             Method::POST,

@@ -76,7 +76,7 @@ pub async fn handle_chat_completion(
 
     // Await for openai response.
     let Ok(response) = openai_response.await else {
-        // TODO: freezeID table should have a timeout (to clean some rare garbage).
+        // TODO: pending transaction table should have a timeout (to clean some rare garbage).
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
 

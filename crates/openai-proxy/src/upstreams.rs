@@ -3,6 +3,7 @@ use std::{sync::LazyLock, time::Duration};
 
 use async_openai::types::CompletionUsage;
 use axum::{body::Body, http::HeaderValue};
+use endpoints::PROXY_INIT_TX;
 use hyper::{
     header::{AUTHORIZATION, CONTENT_TYPE},
     Method, Request, Uri, Version,
@@ -13,11 +14,6 @@ use tokio::time::sleep;
 
 use crate::{handler::CheckQuota, parser::DataUsage, AppState};
 
-static CHECK_API_KEY_URI: LazyLock<Uri> =
-    LazyLock::new(|| Uri::from_static("http://internal/user/check_api_key"));
-// TODO:
-// static DEDUCT_DATA_USAGE_URI: LazyLock<Uri> =
-//     LazyLock::new(|| Uri::from_static("http://internal/user/deduct_data_usage"));
 static DEDUCT_AND_UNFREEZE_URI: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal/user/deduct_and_unfreeze_quota"));
 const MAX_COMPLETION_USAGE: u32 = 4096;
@@ -30,13 +26,13 @@ impl AppState {
         let req = match Request::builder()
             .version(Version::HTTP_2)
             .method(Method::GET)
-            .uri(&*CHECK_API_KEY_URI)
+            .uri(&*PROXY_INIT_TX)
             .header(AUTHORIZATION, format!("bearer {}", bearer))
             .body(Body::empty())
         {
             Ok(req) => req,
             Err(e) => {
-                log::warn!("error building request to check_api_key: {}", e);
+                log::error!("error building request {}", e);
                 return false;
             }
         };

@@ -18,7 +18,9 @@ use crate::{begin_txn, commit_txn};
 #[derive(FromQueryResult)]
 struct ApiKeyInfo {
     user_id: i32,
+    credit: Decimal,
     accumulated_topup: Decimal,
+    sub_api_key_credit: Option<Decimal>,
     sub_api_key_accumulated_topup: Option<Decimal>,
 }
 
@@ -28,8 +30,6 @@ struct ApiKeyInfo {
 pub struct PendingTransactionResponse {
     /// The id used for tracking the transaction.
     transaction_id: u64,
-    /// The id of the user who owns the api key.
-    user_id: u32,
     /// Historical accumulated topup of the user.
     accumulated_topup: Decimal,
     /// Historical accumulated topup of the sub api key.
@@ -42,12 +42,14 @@ pub async fn create_pending_transaction(
 ) -> Response {
     let txn = begin_txn!(db);
 
-    // lookup api key
+    // Lookup api key.
     let api_key_info = match ApiKey::find()
         .filter(api_key::Column::Id.eq(api_key_id.as_ref()))
         .select_only()
         .column(api_key::Column::UserId)
+        .column(account::Column::Credit)
         .column(account::Column::AccumulatedTopup)
+        .column_as(api_key::Column::Credit, "sub_api_key_credit")
         .column_as(
             api_key::Column::AccumulatedTopup,
             "sub_api_key_accumulated_topup",
@@ -67,21 +69,23 @@ pub async fn create_pending_transaction(
         }
     };
 
+    // If the credit is not positive, prevent creation of new pending transaction.
+    let credit = api_key_info
+        .sub_api_key_credit
+        .unwrap_or(api_key_info.credit);
+    if credit.is_zero() || credit.is_sign_negative() {
+        return StatusCode::PAYMENT_REQUIRED.into_response();
+    }
+
     // create pending transaction
-    let pending_transaction = match create_pending_transaction_txn(
-        &txn,
-        api_key_info.user_id as u32,
-        api_key_id,
-        api_key_info.sub_api_key_accumulated_topup.is_some(),
-    )
-    .await
-    {
-        Ok(p) => p,
-        Err(e) => {
-            log::error!("error creating pending transaction: {e}");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-    };
+    let pending_transaction =
+        match create_pending_transaction_txn(&txn, api_key_info.user_id as u32, api_key_id).await {
+            Ok(p) => p,
+            Err(e) => {
+                log::error!("error creating pending transaction: {e}");
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            }
+        };
 
     commit_txn!(txn);
 
@@ -89,7 +93,6 @@ pub async fn create_pending_transaction(
         StatusCode::CREATED,
         Json(PendingTransactionResponse {
             transaction_id: pending_transaction.id,
-            user_id: api_key_info.user_id as u32,
             accumulated_topup: api_key_info.accumulated_topup,
             sub_api_key_accumulated_topup: api_key_info.sub_api_key_accumulated_topup,
         }),
@@ -101,12 +104,10 @@ async fn create_pending_transaction_txn<C: ConnectionTrait>(
     txn: &C,
     user_id: u32,
     api_key_id: Bytes,
-    is_sub_key: bool,
 ) -> Result<pending_transactions::Model, DbErr> {
     pending_transactions::ActiveModel {
         user_id: Set(user_id as i32),
         api_key_id: Set(api_key_id.to_vec()),
-        is_sub_key: Set(is_sub_key as i8),
         ..Default::default()
     }
     .insert(txn)
