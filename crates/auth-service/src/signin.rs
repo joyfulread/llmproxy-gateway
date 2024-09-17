@@ -2,6 +2,7 @@ use std::str::FromStr as _;
 
 use crate::{
     captcha::read_token_from_body, is_valid::is_valid_pswd, redirect::AccountInfo, AppState, CONF,
+    EXPECTED_HOST_NAME,
 };
 use axum::{
     extract::{self, State},
@@ -47,7 +48,7 @@ pub async fn signin_email_password(
         .verify_captcha_token(
             &captcha_token,
             SIGNIN_ACTION,
-            &CONF.captcha_expected_hostnames,
+            &EXPECTED_HOST_NAME,
             remote_ip,
         )
         .await

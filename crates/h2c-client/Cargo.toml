@@ -9,3 +9,13 @@ tower.workspace = true
 net-parse.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
+
+axum = { workspace = true, optional = true }
+log = { workspace = true, optional = true }
+mime = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+[features]
+default = ["axum-utils"]
+axum-utils = ["log", "serde", "serde_json", "axum", "mime"]

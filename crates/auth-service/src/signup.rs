@@ -2,10 +2,11 @@ use std::{str::FromStr, sync::LazyLock};
 
 use crate::{
     captcha::read_token_from_body, is_valid::is_valid_pswd, redirect::AccountInfo, AppState, CONF,
+    EXPECTED_HOST_NAME,
 };
 use axum::{
+    body::Bytes,
     extract::{self, Query, State},
-    http::HeaderValue,
     response::{IntoResponse, Response},
 };
 use axum_extra::{
@@ -17,8 +18,8 @@ use email_service::{
     Mail,
 };
 use endpoints::{DB_CHECK_EMAIL, MAIL_SEND_EMAIL};
-use hyper::{header::CONTENT_TYPE, Method, Request, StatusCode, Version};
-use mime::APPLICATION_JSON;
+use h2c_client::utils::AxumHttpClient as _;
+use hyper::{Method, StatusCode};
 use net_parse::LLMPROXY_GATEWAY_IP;
 use rand::{distributions::Alphanumeric, Rng as _};
 use serde::Deserialize;
@@ -72,7 +73,7 @@ pub async fn email_signup(
         .verify_captcha_token(
             &captcha_token,
             SIGNUP_ACTION,
-            &CONF.captcha_expected_hostnames,
+            &EXPECTED_HOST_NAME,
             remote_ip,
         )
         .await
@@ -162,19 +163,14 @@ pub async fn email_signup_verify(
 
 impl AppState {
     async fn query_account_exists(&self, username: &str) -> Result<bool, StatusCode> {
-        let Ok(req) = Request::builder()
-            .version(Version::HTTP_2)
-            .method(Method::GET)
-            .uri(&*DB_CHECK_EMAIL)
-            .body(username.to_string().into())
-        else {
-            log::error!("failed to build check email existence");
-            return Err(StatusCode::INTERNAL_SERVER_ERROR);
-        };
-        let Ok(rsp) = self.db_client.request(req).await else {
-            log::error!("failed to check email existence");
-            return Err(StatusCode::INTERNAL_SERVER_ERROR);
-        };
+        let rsp = self
+            .db_client
+            .request_bytes(
+                Method::GET,
+                &DB_CHECK_EMAIL,
+                Bytes::copy_from_slice(username.as_bytes()),
+            )
+            .await;
         match rsp.status() {
             StatusCode::OK => Ok(true),
             StatusCode::NOT_FOUND => Ok(false),
@@ -183,35 +179,20 @@ impl AppState {
     }
 
     async fn send_verification_email(&self, to_mail: Address, code: &str) -> Result<(), ()> {
-        // prepare mail.
-        let Ok(mail) = serde_json::to_string(&Mail {
-            from: CONF.support_mailbox.clone(),
-            to: Mailbox::new(None, to_mail),
-            subject: SUBJECT.into(),
-            body: signup_mail_body(code),
-        }) else {
-            log::error!("failed to serialize mail");
-            return Err(());
-        };
-        let Ok(req) = Request::builder()
-            .version(Version::HTTP_2)
-            .method(Method::POST)
-            .uri(&*MAIL_SEND_EMAIL)
-            .header(
-                CONTENT_TYPE,
-                HeaderValue::from_static(APPLICATION_JSON.as_ref()),
+        let rsp = self
+            .db_client
+            .request_json(
+                Method::POST,
+                &MAIL_SEND_EMAIL,
+                &Mail {
+                    from: CONF.support_mailbox.clone(),
+                    to: Mailbox::new(None, to_mail),
+                    subject: SUBJECT.into(),
+                    body: signup_mail_body(code),
+                },
             )
-            .body(mail.into())
-        else {
-            log::error!("failed to build send mail request");
-            return Err(());
-        };
+            .await;
 
-        // send mail.
-        let Ok(rsp) = self.email_client.request(req).await else {
-            log::error!("failed to contact mail service");
-            return Err(());
-        };
         if !rsp.status().is_success() {
             log::error!("failed to send mail to user, code: {}", rsp.status());
             return Err(());

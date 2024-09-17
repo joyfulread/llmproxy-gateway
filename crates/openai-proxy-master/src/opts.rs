@@ -16,8 +16,8 @@ pub struct Opts {
 pub struct Config {
     /// The binding address for auth-server.
     pub bind: SocketAddr,
-    /// DB connection string
-    pub db_conn: String,
+    /// downstream db query
+    pub db_query_addr: SocketAddr,
     /// redis for k-v store.
     pub redis: String,
     /// log sqlx

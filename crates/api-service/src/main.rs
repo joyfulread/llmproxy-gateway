@@ -21,7 +21,6 @@ use opts::{Config, Opts};
 pub mod auth_middleware;
 pub mod handlers;
 pub mod opts;
-pub mod utils;
 
 pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let opts = Opts::parse();
