@@ -1,6 +1,5 @@
 use clap::Parser;
-use hyper::Uri;
-use net_parse::{deserialize_uri_option, Host, SocketAddr};
+use net_parse::{Host, SocketAddr};
 use serde::Deserialize;
 use std::{path::PathBuf, thread::available_parallelism};
 
@@ -26,9 +25,6 @@ pub struct Config {
     pub target_host: Host,
     pub target_port: u16,
     // openai settings
-    #[serde(default)]
-    #[serde(deserialize_with = "deserialize_uri_option")]
-    pub openai_base: Option<Uri>,
     pub api_key_file: PathBuf,
     // upstream
     pub manager_addr: SocketAddr,

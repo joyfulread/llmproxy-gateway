@@ -39,34 +39,10 @@ pub trait PushEventNotify {
     ) -> Result<Poll<()>, std::io::Error>;
 }
 
-pub struct ShouldSend<W> {
-    output_writer: AsyncJsonStreamWriter<W>,
-}
-
-impl<W> ShouldSend<W>
-where
-    W: AsyncWrite + Unpin + Send,
-{
-    /// Calling confirm finishes request.
-    /// Otherwise, cancel request. TODO: test this.
-    pub async fn confirm(mut self, is_stream: bool) -> std::io::Result<()> {
-        if is_stream {
-            // write stream options to obtain usage.
-            self.output_writer.name("stream_options").await?;
-            self.output_writer.begin_object().await?;
-            self.output_writer.name("include_usage").await?;
-            self.output_writer.bool_value(true).await?;
-            self.output_writer.end_object().await?;
-        }
-        self.output_writer.end_object().await?;
-        self.output_writer.finish_document().await?;
-        Ok(())
-    }
-}
-
 #[derive(Debug)]
 pub struct DataUsage(pub usize);
 
+/// This is the entry API for the parser module.
 pub async fn parse_chat_completion<R, W>(
     reader: R,
     writer: W,
@@ -108,7 +84,32 @@ where
     (result, data_usage)
 }
 
-pub async fn parse_loop<R, W>(
+pub struct ShouldSend<W> {
+    output_writer: AsyncJsonStreamWriter<W>,
+}
+
+impl<W> ShouldSend<W>
+where
+    W: AsyncWrite + Unpin + Send,
+{
+    /// Calling confirm finishes request.
+    /// Otherwise, cancel request. TODO: test this.
+    pub async fn confirm(mut self, is_stream: bool) -> std::io::Result<()> {
+        if is_stream {
+            // write stream options to obtain usage.
+            self.output_writer.name("stream_options").await?;
+            self.output_writer.begin_object().await?;
+            self.output_writer.name("include_usage").await?;
+            self.output_writer.bool_value(true).await?;
+            self.output_writer.end_object().await?;
+        }
+        self.output_writer.end_object().await?;
+        self.output_writer.finish_document().await?;
+        Ok(())
+    }
+}
+
+async fn parse_loop<R, W>(
     parser_context: &mut ChatCompletionContext,
     json_parser: &mut JsonParser<AsyncBufReaderJsonFeeder<R>>,
     parser_state: &mut ChatCompletionState,

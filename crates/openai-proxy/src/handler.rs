@@ -1,6 +1,5 @@
 use std::{io, sync::Arc};
 
-use async_openai::types::CompletionUsage;
 use axum::{
     body::Body,
     extract::State,
@@ -17,15 +16,17 @@ use tokio_util::compat::FuturesAsyncReadCompatExt;
 
 use crate::{
     error_responses::*,
-    openai::{chat::Chat, error::OpenAIError},
-    openai_chat::{handle_openai_response_header, process_response_body},
+    openai::{
+        error::OpenAIError, handle_openai_response_header, process_response_body,
+        types::CompletionUsage,
+    },
     parser::{
         chat_completion::ChatCompletionContext,
         io::{new_body, RequestWriter},
         parse_chat_completion, DataUsage, ShouldSend,
     },
     tokenizer::get_token_counter,
-    AppState, OpenaiClient,
+    AppState, OpenaiClient, API_KEY,
 };
 
 pub enum CheckQuota {
@@ -44,7 +45,7 @@ pub async fn handle_chat_completion(
     // Check whether the API is active.
     // Concurrency limitation.
     let bearer = auth.token();
-    // must ensure that api has a positive balance
+    // TODO: get txid back here
     if !app.init_api_tx(bearer).await {
         return StatusCode::UNAUTHORIZED.into_response();
     }
@@ -55,6 +56,8 @@ pub async fn handle_chat_completion(
     // Account for request data usage.
     let openai_client = app.openai_provider.clone();
     let (parse_result, data_usage) = proxy_request(body, openai_client).await;
+    // spend based on data usage here
+    // (no need to retry just here, this is not a lot money, just let the master service retry)
     app.data_usage(0, data_usage).await;
 
     let (openai_response, should_send, context) = match parse_result {
@@ -114,8 +117,11 @@ async fn proxy_request(
     let (outbound_writer, request_body) = new_body(RING_BUF_SIZE);
 
     // send request to openai, for this to happen concurrently, must spawn
-    let openai_response =
-        tokio::spawn(async move { Chat::new(&openai_client).create_raw(request_body).await });
+    let openai_response = tokio::spawn(async move {
+        openai_client
+            .chat_completion(request_body, &API_KEY, None, None)
+            .await
+    });
 
     // user request -> bytes chunk -> async-read -> bufreader -> json-parser
     let inbound_reader = body

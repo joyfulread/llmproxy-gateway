@@ -1,10 +1,20 @@
 #![allow(dead_code)]
 use std::borrow::Cow;
 
-use async_openai::types::{ChatCompletionToolType, ImageDetail};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-/// [`openai::types::ChatCompletionRequestMessage`]
+/// [`async_openai::types::CompletionUsage`]
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct CompletionUsage {
+    /// Number of tokens in the prompt.
+    pub prompt_tokens: u32,
+    /// Number of tokens in the generated completion.
+    pub completion_tokens: u32,
+    /// Total number of tokens used in the request (prompt + completion).
+    pub total_tokens: u32,
+}
+
+/// [`async_openai::types::ChatCompletionRequestMessage`]
 #[derive(Debug, Deserialize)]
 #[serde(tag = "role")]
 #[serde(rename_all = "lowercase")]
@@ -25,7 +35,7 @@ pub enum ChatCompletionRequestMessage<'a> {
 ChatCompletionRequestSystemMessage
 */
 
-/// [`openai::types::ChatCompletionRequestSystemMessage`]
+/// [`async_openai::types::ChatCompletionRequestSystemMessage`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestSystemMessage<'a> {
     #[serde(borrow)]
@@ -35,7 +45,7 @@ pub struct ChatCompletionRequestSystemMessage<'a> {
     pub name: Option<Cow<'a, str>>,
 }
 
-/// [`openai::types::ChatCompletionRequestSystemMessageContent`]
+/// [`async_openai::types::ChatCompletionRequestSystemMessageContent`]
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 pub enum ChatCompletionRequestSystemMessageContent<'a> {
@@ -45,7 +55,7 @@ pub enum ChatCompletionRequestSystemMessageContent<'a> {
     Array(Vec<ChatCompletionRequestSystemMessageContentPart<'a>>),
 }
 
-/// [`openai::types::ChatCompletionRequestSystemMessageContentPart`]
+/// [`async_openai::types::ChatCompletionRequestSystemMessageContentPart`]
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type")]
 #[serde(rename_all = "snake_case")]
@@ -54,7 +64,7 @@ pub enum ChatCompletionRequestSystemMessageContentPart<'a> {
     Text(ChatCompletionRequestMessageContentPartText<'a>),
 }
 
-/// [`openai::types::ChatCompletionRequestMessageContentPartText`]
+/// [`async_openai::types::ChatCompletionRequestMessageContentPartText`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestMessageContentPartText<'a> {
     pub text: Cow<'a, str>,
@@ -64,7 +74,7 @@ pub struct ChatCompletionRequestMessageContentPartText<'a> {
 ChatCompletionRequestUserMessage
 */
 
-/// [`openai::types::ChatCompletionRequestUserMessage`]
+/// [`async_openai::types::ChatCompletionRequestUserMessage`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestUserMessage<'a> {
     #[serde(borrow)]
@@ -74,7 +84,7 @@ pub struct ChatCompletionRequestUserMessage<'a> {
     pub name: Option<Cow<'a, str>>,
 }
 
-/// [`openai::types::ChatCompletionRequestUserMessageContent`]
+/// [`async_openai::types::ChatCompletionRequestUserMessageContent`]
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 pub enum ChatCompletionRequestUserMessageContent<'a> {
@@ -84,7 +94,7 @@ pub enum ChatCompletionRequestUserMessageContent<'a> {
     Array(Vec<ChatCompletionRequestUserMessageContentPart<'a>>),
 }
 
-/// [`openai::types::ChatCompletionRequestUserMessageContentPart`]
+/// [`async_openai::types::ChatCompletionRequestUserMessageContentPart`]
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type")]
 #[serde(rename_all = "snake_case")]
@@ -95,14 +105,14 @@ pub enum ChatCompletionRequestUserMessageContentPart<'a> {
     ImageUrl(ChatCompletionRequestMessageContentPartImage<'a>),
 }
 
-/// [`openai::types::ChatCompletionRequestMessageContentPartImage`]
+/// [`async_openai::types::ChatCompletionRequestMessageContentPartImage`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestMessageContentPartImage<'a> {
     #[serde(borrow)]
     pub image_url: ImageUrl<'a>,
 }
 
-/// [`openai::types::ImageUrl`]
+/// [`async_openai::types::ImageUrl`]
 #[derive(Debug, Deserialize)]
 pub struct ImageUrl<'a> {
     #[serde(borrow)]
@@ -110,11 +120,20 @@ pub struct ImageUrl<'a> {
     pub detail: Option<ImageDetail>,
 }
 
+/// [`async_openai::types::ImageDetail`]
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ImageDetail {
+    Auto,
+    Low,
+    High,
+}
+
 /*
 ChatCompletionRequestAssistantMessage
 */
 
-/// [`openai::types::ChatCompletionRequestAssistantMessage`]
+/// [`async_openai::types::ChatCompletionRequestAssistantMessage`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestAssistantMessage<'a> {
     #[serde(borrow)]
@@ -133,7 +152,7 @@ pub struct ChatCompletionRequestAssistantMessage<'a> {
     pub function_call: Option<FunctionCall<'a>>,
 }
 
-/// [`openai::types::ChatCompletionRequestAssistantMessageContent`]
+/// [`async_openai::types::ChatCompletionRequestAssistantMessageContent`]
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 pub enum ChatCompletionRequestAssistantMessageContent<'a> {
@@ -143,7 +162,7 @@ pub enum ChatCompletionRequestAssistantMessageContent<'a> {
     Array(Vec<ChatCompletionRequestAssistantMessageContentPart<'a>>),
 }
 
-/// [`openai::types::ChatCompletionRequestAssistantMessageContentPart`]
+/// [`async_openai::types::ChatCompletionRequestAssistantMessageContentPart`]
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type")]
 #[serde(rename_all = "snake_case")]
@@ -154,13 +173,13 @@ pub enum ChatCompletionRequestAssistantMessageContentPart<'a> {
     Refusal(ChatCompletionRequestMessageContentPartRefusal<'a>),
 }
 
-/// [`openai::types::ChatCompletionRequestMessageContentPartRefusal`]
+/// [`async_openai::types::ChatCompletionRequestMessageContentPartRefusal`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestMessageContentPartRefusal<'a> {
     pub refusal: Cow<'a, str>,
 }
 
-/// [`openai::types::ChatCompletionMessageToolCall`]
+/// [`async_openai::types::ChatCompletionMessageToolCall`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionMessageToolCall<'a> {
     pub id: Cow<'a, str>,
@@ -169,7 +188,14 @@ pub struct ChatCompletionMessageToolCall<'a> {
     pub function: FunctionCall<'a>,
 }
 
-/// [`openai::types::FunctionCall`]
+/// [`async_openai::types::ChatCompletionToolType`]
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChatCompletionToolType {
+    Function,
+}
+
+/// [`async_openai::types::FunctionCall`]
 #[derive(Debug, Deserialize)]
 pub struct FunctionCall<'a> {
     pub name: Cow<'a, str>,
@@ -180,7 +206,7 @@ pub struct FunctionCall<'a> {
 ChatCompletionRequestToolMessage
 */
 
-/// [`openai::types::ChatCompletionRequestToolMessage`]
+/// [`async_openai::types::ChatCompletionRequestToolMessage`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestToolMessage<'a> {
     /// The contents of the tool message.
@@ -189,7 +215,7 @@ pub struct ChatCompletionRequestToolMessage<'a> {
     pub tool_call_id: Cow<'a, str>,
 }
 
-/// [`openai::types::ChatCompletionRequestToolMessageContent`]
+/// [`async_openai::types::ChatCompletionRequestToolMessageContent`]
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 pub enum ChatCompletionRequestToolMessageContent<'a> {
@@ -199,7 +225,7 @@ pub enum ChatCompletionRequestToolMessageContent<'a> {
     Array(Vec<ChatCompletionRequestToolMessageContentPart<'a>>),
 }
 
-/// [`openai::types::ChatCompletionRequestToolMessageContentPart`]
+/// [`async_openai::types::ChatCompletionRequestToolMessageContentPart`]
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type")]
 #[serde(rename_all = "snake_case")]
@@ -212,7 +238,7 @@ pub enum ChatCompletionRequestToolMessageContentPart<'a> {
 ChatCompletionRequestFunctionMessage
 */
 
-/// [`openai::types::ChatCompletionRequestFunctionMessage`]
+/// [`async_openai::types::ChatCompletionRequestFunctionMessage`]
 #[derive(Debug, Deserialize)]
 pub struct ChatCompletionRequestFunctionMessage<'a> {
     #[serde(borrow)]

@@ -27,12 +27,10 @@ serde_json.workspace = true
 serde_yml.workspace = true
 tokio.workspace = true
 tokio-stream.workspace = true
-url.workspace = true
 
 actson = { git = "https://github.com/Congyuwang/actson-rs", features = [
     "tokio",
 ], rev = "cbd5a8c6e0893445184b8290f576e838b79b11d2" }
-async-openai = { package = "async-openai-types", version = "0.24.0" }
 async-ringbuf = "0.3.1"
 bytes = "1.7.1"
 data-url = "0.3.1"
@@ -51,3 +49,4 @@ encoding_rs = "0.8.34"
 
 [dev-dependencies]
 serde_stacker = "0.1.11"
+async-openai = "0.24.0"

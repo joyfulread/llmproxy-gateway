@@ -7,10 +7,8 @@ use reqwest::Url;
 use std::{io, str::FromStr, sync::LazyLock};
 use tiktoken_rs::{cl100k_base, o200k_base, tokenizer::Tokenizer, CoreBPE};
 
-use crate::{
-    parser::{fields::proto::*, io::json_parse_error},
-    BLOCKING_CLIENT, TEXT_BYTES_CAP,
-};
+use crate::openai::types::*;
+use crate::{parser::io::json_parse_error, BLOCKING_CLIENT, TEXT_BYTES_CAP};
 use image::{ImagePricingInfo, PricingParams, MODEL_TO_IMAGE_PRICING_PARAM};
 use remote_image_size::remote_image_size;
 

@@ -1,7 +1,7 @@
 //! Contact various upstream services.
 use std::{sync::LazyLock, time::Duration};
 
-use async_openai::types::CompletionUsage;
+use crate::openai::types::CompletionUsage;
 use axum::{body::Body, http::HeaderValue};
 use endpoints::PROXY_INIT_TX;
 use hyper::{

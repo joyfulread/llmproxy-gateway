@@ -1,13 +1,11 @@
 mod error_responses;
 mod handler;
 mod openai;
-mod openai_chat;
 mod opts;
 mod parser;
 mod tokenizer;
 mod upstreams;
 
-use async_openai::config::OpenAIConfig;
 use axum::{body::Body, extract::DefaultBodyLimit, routing::post};
 use clap::Parser as _;
 use h2c_client::H2cClient;
@@ -31,7 +29,7 @@ use std::{
 };
 use tower_http::limit::RequestBodyLimitLayer;
 
-pub type OpenaiClient = openai::client::Client<RingBody, ProxyClient<RingBody>, OpenAIConfig>;
+pub type OpenaiClient = openai::client::Client<RingBody, ProxyClient<RingBody>>;
 pub const REQUEST_BODY_LIMIT: usize = 20 * 1024 * 1024; // 20MB
 pub const REQUEST_MAX_FRAME_SIZE: u32 = 64 * 1024; // 64KB
 pub const REQUEST_MAX_SEND_BUF_SIZE: usize = 128 * 1024; // 128KB
@@ -92,11 +90,7 @@ fn main() -> std::io::Result<()> {
                 .await
                 .expect("failed to init QUIC client");
 
-            let mut openai_config = OpenAIConfig::default().with_api_key(API_KEY.as_str());
-            if let Some(openai_base) = &CONF.openai_base {
-                openai_config = openai_config.with_api_base(openai_base.to_string());
-            }
-            let open_ai_client = OpenaiClient::new(http_client, openai_config);
+            let open_ai_client = OpenaiClient::new(http_client);
 
             let state = AppState {
                 openai_provider: Arc::new(open_ai_client),
@@ -107,7 +101,7 @@ fn main() -> std::io::Result<()> {
             };
 
             let app = axum::Router::new()
-                .route("/chat/completions", post(handle_chat_completion))
+                .route("/v1/chat/completions", post(handle_chat_completion))
                 .layer(DefaultBodyLimit::disable())
                 .layer(RequestBodyLimitLayer::new(REQUEST_BODY_LIMIT))
                 .with_state(state);
