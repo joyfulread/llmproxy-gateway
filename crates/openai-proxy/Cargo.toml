@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+auth.workspace = true
 axum.workspace = true
 axum-extra.workspace = true
 clap.workspace = true
@@ -17,11 +18,14 @@ http-body-util.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 json-stream-writer.workspace = true
+keystore.workspace = true
 log.workspace = true
 mime.workspace = true
 models_list.workspace = true
 net-parse.workspace = true
 quic-proxy.workspace = true
+redis.workspace = true
+rust_decimal.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_yml.workspace = true

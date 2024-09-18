@@ -46,7 +46,7 @@ pub async fn update_api_key(
         return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    let Ok(api_key) = API_KEY_SECRET.verify(user_id, full_key) else {
+    let Ok(api_key) = API_KEY_SECRET.verify(user_id, &full_key) else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
 

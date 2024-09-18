@@ -12,7 +12,7 @@ use tokio::{
     time::timeout,
 };
 
-use crate::{FILL_BUF_TIMEOUT, JSON_BUFFER_LIMIT, JSON_MAX_DEPTH};
+use crate::{tokenizer::TokenCountInfo, FILL_BUF_TIMEOUT, JSON_BUFFER_LIMIT, JSON_MAX_DEPTH};
 
 pub mod chat_completion;
 pub mod fields;
@@ -42,12 +42,18 @@ pub trait PushEventNotify {
 #[derive(Debug)]
 pub struct DataUsage(pub usize);
 
+pub struct RequestInfo {
+    pub model: String,
+    pub is_stream: bool,
+    pub token_count_info: Vec<TokenCountInfo>,
+}
+
 /// This is the entry API for the parser module.
 pub async fn parse_chat_completion<R, W>(
     reader: R,
     writer: W,
 ) -> (
-    Result<(ChatCompletionContext, ShouldSend<W>), std::io::Error>,
+    Result<(RequestInfo, ShouldSend<W>), std::io::Error>,
     DataUsage,
 )
 where
@@ -76,8 +82,18 @@ where
 
     let data_usage = DataUsage(json_parser.parsed_bytes());
 
+    let Some(model) = parser_context.model else {
+        return (Err(json_parse_error("`model` not provided")), data_usage);
+    };
+
+    let request_info = RequestInfo {
+        model,
+        is_stream: parser_context.stream.is_some_and(|s| s),
+        token_count_info: parser_context.token_count_info,
+    };
+
     let result = match output {
-        Ok(_) => Ok((parser_context, ShouldSend { output_writer })),
+        Ok(_) => Ok((request_info, ShouldSend { output_writer })),
         Err(e) => Err(e),
     };
 
@@ -165,10 +181,7 @@ mod test_chat_completion {
         let mut output = Vec::new();
         let (parse_result, _) = parse_chat_completion(json.as_slice(), &mut output).await;
         let (context, should_send) = parse_result.unwrap();
-        should_send
-            .confirm(context.stream.is_some_and(|o| o))
-            .await
-            .unwrap();
+        should_send.confirm(context.is_stream).await.unwrap();
         let messages: Result<CreateChatCompletionRequest, _> = serde_json::from_slice(&output);
         messages.unwrap()
     }
@@ -238,10 +251,7 @@ mod test_chat_completion {
         let mut output = Vec::new();
         let (parse_result, _) = parse_chat_completion(json.as_bytes(), &mut output).await;
         let (context, should_send) = parse_result.unwrap();
-        should_send
-            .confirm(context.stream.is_some_and(|o| o))
-            .await
-            .unwrap();
+        should_send.confirm(context.is_stream).await.unwrap();
         let output: CreateChatCompletionRequest = serde_json::from_slice(&output).unwrap();
         let expected: CreateChatCompletionRequest =
             serde_json::from_slice(json.as_bytes()).unwrap();

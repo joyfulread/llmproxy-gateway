@@ -179,4 +179,8 @@ impl KeyStore {
             }
         }
     }
+
+    pub fn inner(&self) -> &MultiplexedConnection {
+        &self.conn
+    }
 }

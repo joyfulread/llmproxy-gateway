@@ -11,7 +11,7 @@ use sea_orm::{
     prelude::*, sqlx::types::Decimal, ConnectionTrait, DatabaseConnection, EntityTrait,
     FromQueryResult, QuerySelect as _, Set,
 };
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use crate::{begin_txn, commit_txn};
 
@@ -26,7 +26,7 @@ struct ApiKeyInfo {
 
 /// This response is returned to the policy service to
 /// determine the limits of the apikey.
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize)]
 pub struct PendingTransactionResponse {
     /// The id used for tracking the transaction.
     transaction_id: u64,

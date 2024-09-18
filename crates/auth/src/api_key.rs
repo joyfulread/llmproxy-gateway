@@ -16,6 +16,12 @@ pub struct ApiKey {
     pub full_key: String,
 }
 
+pub struct ApiKeyInfo {
+    pub key: RandBytes,
+    pub user_id: u32,
+    pub is_sub_key: bool,
+}
+
 const U32_BYTES: usize = u32::BITS as usize / 8;
 const IS_SUB_KEY: u8 = 1 << 0;
 
@@ -68,7 +74,7 @@ impl HMACKey {
     }
 
     #[inline]
-    pub fn verify_without_check_user(&self, full_key: String) -> Result<ApiKey, &'static str> {
+    pub fn verify_without_check_user(&self, full_key: &str) -> Result<ApiKeyInfo, &'static str> {
         let Some((key, sign)) = full_key.split_once('.') else {
             return Err("invalid full key, missing `.`");
         };
@@ -83,17 +89,16 @@ impl HMACKey {
         if verify_sign != sign {
             return Err("signature not match");
         }
-        Ok(ApiKey {
+        Ok(ApiKeyInfo {
             key,
             user_id,
             is_sub_key,
-            full_key,
         })
     }
 
     /// This not only verifies the signature, but also verifies that
     /// the api key belongs to a certain user id.
-    pub fn verify(&self, user_id: u32, full_key: String) -> Result<ApiKey, &'static str> {
+    pub fn verify(&self, user_id: u32, full_key: &str) -> Result<ApiKeyInfo, &'static str> {
         let key = self.verify_without_check_user(full_key)?;
         if key.user_id != user_id {
             return Err("Api key does not belong to user");

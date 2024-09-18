@@ -5,14 +5,57 @@ pub const GPT_MODELS_STR: &str = include_str!("../gpt_model_ids_2024-09-15.txt")
 pub static GPT_MODELS: LazyLock<Vec<&str>> =
     LazyLock::new(|| GPT_MODELS_STR.trim().split('\n').collect());
 
+pub fn model_category(name: &str) -> Option<&'static str> {
+    if name.starts_with("gpt-4o-mini") {
+        return Some("gpt-4o-mini");
+    }
+    if name.starts_with("gpt-4-turbo") {
+        return Some("gpt-4-turbo");
+    }
+    if name.starts_with("gpt-3.5-turbo") {
+        return Some("gpt-3.5-turbo");
+    }
+    if name.starts_with("gpt-4o") {
+        return Some("gpt-4o");
+    }
+    if name.starts_with("gpt-4") {
+        return Some("gpt-4");
+    }
+    if name.starts_with("gpt-3.5") {
+        return Some("gpt-3.5");
+    }
+    None
+}
+
 #[cfg(test)]
 mod test_models {
-    use crate::GPT_MODELS;
+    use crate::model_category;
 
     #[test]
-    fn print_test() {
-        for models in GPT_MODELS.iter() {
-            println!("{}", models);
+    fn test_category() {
+        let expected = [
+            ("gpt-4-1106-preview", "gpt-4"),
+            ("gpt-4-turbo", "gpt-4-turbo"),
+            ("gpt-4-turbo-2024-04-09", "gpt-4-turbo"),
+            ("gpt-4-0125-preview", "gpt-4"),
+            ("gpt-3.5-turbo", "gpt-3.5-turbo"),
+            ("gpt-4-turbo-preview", "gpt-4-turbo"),
+            ("gpt-3.5-turbo-0125", "gpt-3.5-turbo"),
+            ("gpt-3.5-turbo-16k", "gpt-3.5-turbo"),
+            ("gpt-4o-2024-08-06", "gpt-4o"),
+            ("gpt-3.5-turbo-1106", "gpt-3.5-turbo"),
+            ("gpt-3.5-turbo-instruct-0914", "gpt-3.5-turbo"),
+            ("gpt-4", "gpt-4"),
+            ("gpt-4-0613", "gpt-4"),
+            ("gpt-3.5-turbo-instruct", "gpt-3.5-turbo"),
+            ("gpt-4o-mini-2024-07-18", "gpt-4o-mini"),
+            ("gpt-4o-mini", "gpt-4o-mini"),
+            ("gpt-4o", "gpt-4o"),
+            ("gpt-4o-2024-05-13", "gpt-4o"),
+        ];
+
+        for (name, category) in expected {
+            assert_eq!(model_category(name), Some(category));
         }
     }
 }

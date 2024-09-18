@@ -4,7 +4,6 @@ pub mod error;
 pub mod types;
 
 use crate::{
-    handler::ValidatedInfo,
     openai::error::{map_deserialization_error, OpenAIError},
     AppState,
 };
@@ -54,56 +53,47 @@ pub async fn handle_openai_response_header(
 pub async fn process_response_body(
     app: &AppState,
     incoming: Incoming,
-    validated: ValidatedInfo,
     is_stream: bool,
+    txid: u64,
 ) -> Response {
     if is_stream {
-        process_response_body_stream(app, incoming, validated)
+        process_response_body_stream(app, incoming, txid)
     } else {
-        process_response_body_non_stream(app, incoming, validated).await
+        process_response_body_non_stream(app, incoming, txid).await
     }
 }
 
 async fn process_response_body_non_stream(
     app: &AppState,
     incoming: Incoming,
-    validated: ValidatedInfo,
+    txid: u64,
 ) -> Response {
     let (usage, bytes) = match get_usage_from_response(incoming).await {
         Ok(rsp) => rsp,
         Err(e) => {
-            validated.estimate(app).await;
-            log::error!("error reading from openai {}", e);
+            app.on_completion_usage(txid, None).await;
+            log::error!("error deserializing usage: {e}");
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
-    if let Some(usage) = usage.usage {
-        validated.unfreeze_and_deduct(app, usage).await;
-    } else {
-        validated.estimate(app).await;
-    }
+    app.on_completion_usage(txid, usage.usage).await;
     (StatusCode::OK, bytes).into_response()
 }
 
 /// Streaming SSE from incoming response.
-fn process_response_body_stream(
-    app: &AppState,
-    incoming: Incoming,
-    validated: ValidatedInfo,
-) -> Response {
+fn process_response_body_stream(app: &AppState, incoming: Incoming, txid: u64) -> Response {
     let (s, r) = unbounded_channel();
 
     let app = app.clone();
+    let mut received_usage = false;
     tokio::spawn(async move {
         let mut event_source = incoming.into_data_stream().eventsource();
-        let mut validated = Some(validated);
         while let Some(ev) = event_source.next().await {
             match ev {
                 Err(e) => {
                     // on error, do not deduct
-                    if let Some(validated) = validated.take() {
-                        validated.do_not_deduct(&app).await;
-                    }
+                    app.on_completion_usage(txid, Some(Default::default()))
+                        .await;
                     let _ = s.send(Err(OpenAIError::StreamError(e.to_string())));
                     break;
                 }
@@ -112,8 +102,8 @@ fn process_response_body_stream(
                         let event = Event::default().event(ev.event).id(ev.id).data(ev.data);
                         let _ = s.send(Ok(event));
                         // if no usage is sent on `DONE`, use estimation.
-                        if let Some(validated) = validated.take() {
-                            validated.estimate(&app).await;
+                        if !received_usage {
+                            app.on_completion_usage(txid, None).await;
                         }
                         break;
                     }
@@ -121,9 +111,8 @@ fn process_response_body_stream(
                     let usage: ChatCompletionUsage = match serde_json::from_str(&ev.data) {
                         Err(e) => {
                             // on error (invalid response from openai), do not deduct
-                            if let Some(validated) = validated.take() {
-                                validated.do_not_deduct(&app).await;
-                            }
+                            app.on_completion_usage(txid, None).await;
+                            log::error!("error deserializing usage: {e}");
                             let _ = s.send(Err(map_deserialization_error(e, ev.data.as_bytes())));
                             break;
                         }
@@ -131,9 +120,8 @@ fn process_response_body_stream(
                     };
 
                     if let Some(usage) = usage.usage {
-                        if let Some(validated) = validated.take() {
-                            validated.unfreeze_and_deduct(&app, usage).await;
-                        }
+                        received_usage = true;
+                        app.on_completion_usage(txid, Some(usage)).await;
                     }
 
                     // do not break even if receiver dropped, to complete the request, and send event.

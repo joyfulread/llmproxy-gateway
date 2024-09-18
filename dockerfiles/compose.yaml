@@ -61,7 +61,7 @@ services:
     secrets:
       - email_credentials
 
-  openai-proxy:
+  openai-proxy-0:
     build:
       context: ..
       dockerfile: dockerfiles/openai-proxy/Dockerfile
@@ -75,11 +75,29 @@ services:
         max-file: "5"
     restart: unless-stopped
     configs:
-      - openai-proxy.conf
+      - openai-proxy-0.conf
     secrets:
       - server_cert
       - server_key
-      - openai_apikey_0
+
+  openai-proxy-1:
+    build:
+      context: ..
+      dockerfile: dockerfiles/openai-proxy/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
+    pull_policy: never
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+    configs:
+      - openai-proxy-1.conf
+    secrets:
+      - server_cert
+      - server_key
 
   static-web-server:
     build:
@@ -120,8 +138,10 @@ configs:
     file: ./auth-service/config.yaml
   email-service.conf:
     file: ./email-service/config.yaml
-  openai-proxy.conf:
-    file: ./openai-proxy/config.yaml
+  openai-proxy-0.conf:
+    file: ./openai-proxy/config-0.yaml
+  openai-proxy-1.conf:
+    file: ./openai-proxy/config-1.yaml
   static-web-server.conf:
     file: ./static-web-server/config.yaml
 
@@ -138,7 +158,5 @@ secrets:
     file: /root/.secrets/privkeys/eddsa_auth_private.pem
   email_credentials:
     file: /root/.secrets/email/credentials.conf
-  openai_apikey_0:
-    file: /root/.secrets/openai/api_secret_0
   captcha_secret_key:
     file: /root/.secrets/captcha/secret_key

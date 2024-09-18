@@ -21,7 +21,6 @@ members = [
     "crates/endpoints",
     "crates/api-service",
     "models_list",
-    "crates/openai-proxy-master",
     "crates/policy-service",
 ]
 resolver = "2"

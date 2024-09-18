@@ -2625,6 +2625,7 @@ dependencies = [
  "actson",
  "async-openai",
  "async-ringbuf",
+ "auth",
  "axum",
  "axum-extra",
  "bytes",
@@ -2642,12 +2643,15 @@ dependencies = [
  "hyper-util",
  "imagesize",
  "json-stream-writer",
+ "keystore",
  "log",
  "mime",
  "models_list",
  "net-parse",
  "quic-proxy",
+ "redis",
  "reqwest 0.12.7",
+ "rust_decimal",
  "serde",
  "serde_json",
  "serde_stacker",
@@ -2658,26 +2662,6 @@ dependencies = [
  "tokio-stream",
  "tokio-util",
  "tower-http",
-]
-
-[[package]]
-name = "openai-proxy-master"
-version = "0.1.0"
-dependencies = [
- "axum",
- "clap",
- "endpoints",
- "entity",
- "env_logger",
- "h2c-client",
- "h2c-server",
- "keystore",
- "log",
- "net-parse",
- "rand",
- "serde",
- "serde_yml",
- "tokio-runtime",
 ]
 
 [[package]]

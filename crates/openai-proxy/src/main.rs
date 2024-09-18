@@ -1,15 +1,16 @@
 mod error_responses;
 mod handler;
+mod lifecycle;
 mod openai;
 mod opts;
 mod parser;
 mod tokenizer;
-mod upstreams;
 
 use axum::{body::Body, extract::DefaultBodyLimit, routing::post};
 use clap::Parser as _;
 use h2c_client::H2cClient;
 use handler::handle_chat_completion;
+use keystore::KeyStore;
 use opts::{Config, Opts};
 use parser::io::RingBody;
 use quic_proxy::{
@@ -45,10 +46,6 @@ pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let conf_file = std::fs::read(opts.config_file).unwrap();
     serde_yml::from_slice(&conf_file).unwrap()
 });
-pub static API_KEY: LazyLock<String> = LazyLock::new(|| {
-    let api_key = std::fs::read_to_string(&CONF.api_key_file).unwrap();
-    api_key.trim().to_string()
-});
 pub static BLOCKING_CLIENT: LazyLock<Client> = LazyLock::new(|| {
     ClientBuilder::new()
         .timeout(IMAGE_URL_TIMEOUT)
@@ -61,7 +58,8 @@ pub static BLOCKING_CLIENT: LazyLock<Client> = LazyLock::new(|| {
 #[derive(Clone)]
 pub struct AppState {
     openai_provider: Arc<OpenaiClient>,
-    manager_client: Arc<H2cClient<Body>>,
+    key_store: KeyStore,
+    db: Arc<H2cClient<Body>>,
 }
 
 fn main() -> std::io::Result<()> {
@@ -94,10 +92,13 @@ fn main() -> std::io::Result<()> {
 
             let state = AppState {
                 openai_provider: Arc::new(open_ai_client),
-                manager_client: Arc::new(
-                    h2c_client::client_h2c(CONF.manager_addr.clone(), Default::default())
-                        .expect("failed to init h2c client"),
-                ),
+                key_store: KeyStore::new(&CONF.redis)
+                    .await
+                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::NotConnected, e))?,
+                db: Arc::new(h2c_client::client_h2c(
+                    CONF.db_query_addr.clone(),
+                    Default::default(),
+                )?),
             };
 
             let app = axum::Router::new()

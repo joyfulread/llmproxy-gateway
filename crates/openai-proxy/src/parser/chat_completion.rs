@@ -73,6 +73,9 @@ impl PushEventNotify for ChatCompletionState {
                         Ok(Poll::Pending)
                     }
                     JsonEvent::EndObject => {
+                        if ctx.model.is_none() {
+                            return Err(json_parse_error("missing `model` field"));
+                        }
                         *self = ChatCompletionState::Finished;
                         Ok(Poll::Ready(()))
                     }
