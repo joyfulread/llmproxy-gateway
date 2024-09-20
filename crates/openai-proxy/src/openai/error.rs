@@ -1,5 +1,5 @@
 //! Errors originating from API calls, parsing responses, and reading-or-writing to the file system.
-use hyper::{body::Bytes, StatusCode};
+use hyper::{body::Bytes, HeaderMap, StatusCode};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, thiserror::Error)]
@@ -17,6 +17,7 @@ pub enum OpenAIError {
     #[error("{error}")]
     ApiError {
         code: StatusCode,
+        headers: HeaderMap,
         response: Bytes,
         error: ApiError,
     },

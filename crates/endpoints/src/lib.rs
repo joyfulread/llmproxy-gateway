@@ -34,3 +34,9 @@ pub static DB_FINALIZE_TRANSACTION: LazyLock<Uri> =
 // mail service
 pub static MAIL_SEND_EMAIL: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.email/send_email"));
+
+// key manager
+pub static KEY_MANAGER_GET_API_KEY: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.key_manager/get_api_key"));
+pub static KEY_MANAGER_UPDATE_RATE_LIMIT: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.key_manager/update_rate_limit"));

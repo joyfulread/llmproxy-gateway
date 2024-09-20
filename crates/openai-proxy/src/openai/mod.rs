@@ -17,21 +17,29 @@ use hyper::{
     body::{Bytes, Incoming},
     StatusCode,
 };
+use openai_apikey_manager::OpenAiCredential;
 use serde::Deserialize;
 use tokio::sync::mpsc::unbounded_channel;
 use tokio_stream::StreamExt as _;
 use types::CompletionUsage;
 
 pub async fn handle_openai_response_header(
+    app: &AppState,
+    cred: OpenAiCredential,
     incoming: Result<Response<Incoming>, OpenAIError>,
 ) -> Result<Incoming, Response> {
-    let response = incoming.map_err(|e| {
-        match e {
+    let response = match incoming {
+        Ok(rsp) => rsp,
+        Err(e) => match e {
             OpenAIError::ApiError {
                 code,
+                headers,
                 response,
                 error,
             } => {
+                if let Some(rate_limit_info) = RateLimitInfo::from_header_map(cred, &headers) {
+                    let _ = app.manager_update_rate_limit(&rate_limit_info).await;
+                }
                 // API returns 429 also when:
                 // "You exceeded your current quota, please check your plan and billing details."
                 if code == StatusCode::TOO_MANY_REQUESTS
@@ -40,17 +48,21 @@ pub async fn handle_openai_response_header(
                     // TODO: notify key manager of rate limit.
                     log::error!("Rate limited: {}", error.message);
                 }
-                (code, response).into_response()
+                let mut rsp = (code, response).into_response();
+                rsp.headers_mut().extend(headers);
+                return Err(rsp);
             }
             e => {
                 log::error!("internal error {}", e);
-                StatusCode::INTERNAL_SERVER_ERROR.into_response()
+                return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
             }
-        }
-    })?;
+        },
+    };
 
     // send this to api key provider system
-    let rate_limit_info = RateLimitInfo::from_header_map(response.headers());
+    if let Some(rate_limit_info) = RateLimitInfo::from_header_map(cred, response.headers()) {
+        let _ = app.manager_update_rate_limit(&rate_limit_info).await;
+    }
 
     Ok(response.into_body())
 }

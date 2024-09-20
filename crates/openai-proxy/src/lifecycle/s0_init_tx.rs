@@ -3,7 +3,7 @@
 //! - gather transaction info
 use std::sync::LazyLock;
 
-use crate::{openai::client::OpenAiCredential, AppState, CONF, REQUEST_BODY_LIMIT};
+use crate::{AppState, CONF, REQUEST_BODY_LIMIT};
 use auth::{
     api_key::{ApiKeyInfo, HMACKey},
     RandBytes,
@@ -13,6 +13,7 @@ use endpoints::*;
 use h2c_client::utils::AxumHttpClient as _;
 use http_body_util::BodyExt;
 use hyper::{Method, StatusCode};
+use openai_apikey_manager::OpenAiCredential;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 

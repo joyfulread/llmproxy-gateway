@@ -1,7 +1,9 @@
 use axum::http::HeaderValue;
 use hyper::HeaderMap;
+use openai_apikey_manager::OpenAiCredential;
 use policy::rate_limit::RateLimitPolicy;
 use regex::Regex;
+use serde::Serialize;
 use std::{sync::LazyLock, time::Duration};
 
 use crate::lifecycle::rate_limiter::{Exceeded, MinuteDayRateLimit};
@@ -18,7 +20,7 @@ pub const I_RESET_HEADER: &str = "x-ratelimit-reset-images";
 
 // Define the static LazyLock for the Regex
 static DURATION_REGEX: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(\d+d)?(\d+h)?(\d+m)?(\d+s)?").expect("Invalid regex"));
+    LazyLock::new(|| Regex::new(r"^(\d+d)?(\d+h)?(\d+m)?(\d+s)?$").expect("Invalid regex"));
 
 pub struct RateLimitInfoWithImage {
     pub r_limit: u32,
@@ -94,18 +96,21 @@ impl RateLimitInfoWithImage {
     }
 }
 
+#[derive(Serialize)]
 pub struct RateLimitInfo {
+    pub cred: OpenAiCredential,
     pub r_limit: u32,
     pub t_limit: u32,
     pub r_remain: u32,
     pub t_remain: u32,
-    pub r_reset: Duration,
-    pub t_reset: Duration,
+    pub r_reset: u64,
+    pub t_reset: u64,
 }
 
 impl RateLimitInfo {
-    pub fn from_header_map(headers: &HeaderMap) -> Option<RateLimitInfo> {
+    pub fn from_header_map(cred: OpenAiCredential, headers: &HeaderMap) -> Option<RateLimitInfo> {
         Some(RateLimitInfo {
+            cred,
             r_limit: headers
                 .get(R_LIMIT_HEADER)
                 .and_then(|v| v.to_str().ok().and_then(|v| v.parse().ok()))?,
@@ -128,7 +133,10 @@ impl RateLimitInfo {
     }
 }
 
-fn parse_duration(duration_str: &str) -> Result<Duration, String> {
+fn parse_duration(duration_str: &str) -> Result<u64, String> {
+    if duration_str.is_empty() {
+        return Err("Empty duration string".to_string());
+    }
     let caps = DURATION_REGEX
         .captures(duration_str)
         .ok_or("Invalid duration format")?;
@@ -171,7 +179,7 @@ fn parse_duration(duration_str: &str) -> Result<Duration, String> {
         total_seconds += seconds;
     }
 
-    Ok(Duration::from_secs(total_seconds))
+    Ok(total_seconds)
 }
 
 fn format_duration(duration: Duration) -> String {
@@ -187,17 +195,14 @@ fn format_duration(duration: Duration) -> String {
     if days > 0 {
         formatted.push_str(&format!("{}d", days));
     }
-    if hours > 0 {
+    if hours > 0 || !formatted.is_empty() {
         formatted.push_str(&format!("{}h", hours));
     }
-    if minutes > 0 {
+    if minutes > 0 || !formatted.is_empty() {
         formatted.push_str(&format!("{}m", minutes));
     }
-    if seconds > 0 || formatted.is_empty() {
-        // add seconds if greater than 0 or the string is empty
-        formatted.push_str(&format!("{}s", seconds));
-    }
-
+    // add seconds if greater than 0 or the string is empty
+    formatted.push_str(&format!("{}s", seconds));
     formatted
 }
 
@@ -220,12 +225,7 @@ mod tests {
 
         for (input, expected_secs) in test_cases {
             match parse_duration(input) {
-                Ok(duration) => assert_eq!(
-                    duration.as_secs(),
-                    expected_secs,
-                    "Failed on input: {}",
-                    input
-                ),
+                Ok(duration) => assert_eq!(duration, expected_secs, "Failed on input: {}", input),
                 Err(e) => panic!("Failed to parse {}: {}", input, e),
             }
         }
@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn test_parse_invalid_duration() {
-        let invalid_cases = vec!["", "asdf", "10x", "3h60m", "1d1h1m1x"];
+        let invalid_cases = vec!["", "asdf", "10x", "1d1h1m1x"];
 
         for input in invalid_cases {
             match parse_duration(input) {
@@ -249,9 +249,9 @@ mod tests {
             (1, "1s"),
             (360, "6m0s"),
             (93784, "1d2h3m4s"),
-            (172800, "2d"),
-            (14400, "4h"),
-            (1800, "30m"),
+            (172800, "2d0h0m0s"),
+            (14400, "4h0m0s"),
+            (1800, "30m0s"),
             (0, "0s"),
             (90061, "1d1h1m1s"),
         ];

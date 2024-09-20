@@ -11,16 +11,14 @@ use axum_extra::{
 };
 use futures::TryStreamExt as _;
 use hyper::{body::Incoming, StatusCode};
+use openai_apikey_manager::OpenAiCredential;
 use tokio::task::JoinHandle;
 use tokio_util::compat::FuturesAsyncReadCompatExt;
 
 use crate::{
     error_responses::*,
     lifecycle::{Finalizable as _, TxInfoWithDataUsage},
-    openai::{
-        client::OpenAiCredential, error::OpenAIError, handle_openai_response_header,
-        process_response_body,
-    },
+    openai::{error::OpenAIError, handle_openai_response_header, process_response_body},
     parser::{
         io::{new_body, RequestWriter},
         parse_chat_completion, DataUsage, RequestInfo, ShouldSend,
@@ -44,8 +42,9 @@ pub async fn handle_chat_completion(
             return rsp;
         }
     };
+    let openai_cred = init_state.cred;
 
-    let (parse_result, data_usage) = app.proxy_request(body, init_state.cred).await;
+    let (parse_result, data_usage) = app.proxy_request(body, &openai_cred).await;
 
     let state_with_data_usage = TxInfoWithDataUsage {
         tx_info: init_state.tx_info,
@@ -96,11 +95,12 @@ pub async fn handle_chat_completion(
     let _ = should_send.confirm(info.is_stream).await;
 
     let Ok(response) = openai_response.await else {
+        // join handle error, should not happen
         state_with_rate_limit.only_data_usage().finalize(&app);
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
 
-    let incoming = match handle_openai_response_header(response).await {
+    let incoming = match handle_openai_response_header(&app, openai_cred, response).await {
         Ok(incoming) => incoming,
         Err(err_rsp) => {
             state_with_rate_limit.only_data_usage().finalize(&app);
@@ -115,7 +115,7 @@ impl AppState {
     async fn proxy_request(
         &self,
         body: Body,
-        cred: OpenAiCredential,
+        cred: &OpenAiCredential,
     ) -> (
         Result<
             (
@@ -134,6 +134,7 @@ impl AppState {
 
         // send request to openai, for this to happen concurrently, must spawn
         let openai_client = self.openai_provider.clone();
+        let cred = cred.clone();
         let openai_response =
             tokio::spawn(async move { openai_client.chat_completion(request_body, &cred).await });
 

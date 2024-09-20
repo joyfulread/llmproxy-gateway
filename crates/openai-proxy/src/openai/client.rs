@@ -9,21 +9,14 @@ use hyper::{
     body::{Body, Incoming},
     Request, Response,
 };
+use openai_apikey_manager::OpenAiCredential;
 use quic_proxy::HttpClient;
-use serde::Deserialize;
 
 /// Client is a container for config, and http_client
 /// used to make API calls.
 pub struct Client<B, H: HttpClient<B>> {
     http_client: H,
     body: PhantomData<B>,
-}
-
-#[derive(Deserialize)]
-pub struct OpenAiCredential {
-    api_key: String,
-    org_id: Option<String>,
-    project_id: Option<String>,
 }
 
 impl<B, H: HttpClient<B>> Client<B, H>
@@ -64,8 +57,8 @@ where
 
         // Deserialize response body from either error object or actual response object
         if !status.is_success() {
-            let bytes = response
-                .into_body()
+            let (headers, body) = response.into_parts();
+            let bytes = body
                 .collect()
                 .await
                 .map(|c| c.to_bytes())
@@ -76,6 +69,7 @@ where
 
             return Err(OpenAIError::ApiError {
                 code: status,
+                headers: headers.headers,
                 response: bytes,
                 error: wrapped_error.error,
             });

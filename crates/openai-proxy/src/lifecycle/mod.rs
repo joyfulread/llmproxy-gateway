@@ -2,11 +2,12 @@
 //! Contact various upstream services.
 
 use auth::api_key::ApiKeyInfo;
+use openai_apikey_manager::OpenAiCredential;
 use policy::pricing::ModelPricing;
 use s0_init_tx::PendingTransactionResponse;
 
 use crate::{
-    openai::{client::OpenAiCredential, headers::RateLimitInfoWithImage, types::CompletionUsage},
+    openai::{headers::RateLimitInfoWithImage, types::CompletionUsage},
     parser::DataUsage,
     tokenizer::TokenCount,
 };

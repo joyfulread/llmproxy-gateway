@@ -22,6 +22,7 @@ members = [
     "crates/api-service",
     "models_list",
     "crates/policy",
+    "crates/openai-apikey-manager",
 ]
 resolver = "2"
 
@@ -36,6 +37,7 @@ json-stream-writer = { path = "crates/json-stream-writer" }
 keystore = { path = "crates/keystore" }
 models_list = { path = "models_list" }
 net-parse = { path = "crates/net-parse" }
+openai-apikey-manager = { path = "crates/openai-apikey-manager" }
 policy = { path = "crates/policy" }
 quic-proxy = { path = "crates/quic-proxy" }
 tokio = { package = "tokio-runtime", path = "crates/tokio-runtime" }

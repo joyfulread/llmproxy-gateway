@@ -26,6 +26,8 @@ pub struct Config {
     pub target_port: u16,
     /// downstream db query
     pub db_query_addr: SocketAddr,
+    /// downstream manager
+    pub key_manager: SocketAddr,
     /// rate limit policy.
     pub rate_limit_policy: PathBuf,
     /// pricing policy.

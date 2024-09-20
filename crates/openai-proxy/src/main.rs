@@ -1,6 +1,7 @@
 mod error_responses;
 mod handler;
 mod lifecycle;
+mod manager;
 mod openai;
 mod opts;
 mod parser;
@@ -64,6 +65,7 @@ pub struct AppState {
     rate_limit_policy: Arc<RateLimitPolicyTiers>,
     pricing_policy: Arc<PricingPolicy>,
     db: Arc<H2cClient<Body>>,
+    manager: Arc<H2cClient<Body>>,
 }
 
 fn main() -> std::io::Result<()> {
@@ -111,6 +113,11 @@ fn main() -> std::io::Result<()> {
                 Default::default(),
             )?);
 
+            let manager = Arc::new(h2c_client::client_h2c(
+                CONF.key_manager.clone(),
+                Default::default(),
+            )?);
+
             let state = AppState {
                 openai_provider: Arc::new(open_ai_client),
                 key_store: KeyStore::new(&CONF.redis)
@@ -119,6 +126,7 @@ fn main() -> std::io::Result<()> {
                 pricing_policy,
                 rate_limit_policy,
                 db,
+                manager,
             };
 
             let app = axum::Router::new()

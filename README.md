@@ -11,7 +11,7 @@
 - [ ] health change observation
 
 ## Todo
-- [ ] multiple openai key
+- [x] multiple openai key
 - [ ] payment
 - [ ] admin management (system email notification)
 - [ ] service monitoring (e.g. prometheus)
