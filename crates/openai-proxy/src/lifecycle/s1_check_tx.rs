@@ -23,11 +23,11 @@ impl AppState {
         &self,
         info: TxInfoWithTokenEstimate,
     ) -> Result<TxInfoWithRateLimit, (TxInfoWithTokenEstimate, Response)> {
-        let policy = match step0_get_rate_limit_policy(&self, &info) {
+        let policy = match step0_get_rate_limit_policy(self, &info) {
             Ok(policy) => policy,
             Err(rsp) => return Err((info, rsp)),
         };
-        let rate_limit = match step1_execute_rate_limit(&self, policy, &info).await {
+        let rate_limit = match step1_execute_rate_limit(self, policy, &info).await {
             Ok(rate_limit) => rate_limit,
             Err(rsp) => return Err((info, rsp)),
         };
@@ -41,7 +41,7 @@ impl AppState {
             return Err((info, response));
         }
 
-        match step2_credit_freeze(&self, &info).await {
+        match step2_credit_freeze(self, &info).await {
             Ok(_) => (),
             Err(rsp) => return Err((info, rsp)),
         }

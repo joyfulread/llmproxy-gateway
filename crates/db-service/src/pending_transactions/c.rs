@@ -60,10 +60,8 @@ pub async fn create_pending_transaction(
         {
             return handle_sql_error(&e, StatusCode::PAYMENT_REQUIRED);
         }
-    } else {
-        if let Err(e) = deduct_account_txn(&txn, create.user_id, create.minimum_credit).await {
-            return handle_sql_error(&e, StatusCode::PAYMENT_REQUIRED);
-        }
+    } else if let Err(e) = deduct_account_txn(&txn, create.user_id, create.minimum_credit).await {
+        return handle_sql_error(&e, StatusCode::PAYMENT_REQUIRED);
     }
 
     // Gather api key info.

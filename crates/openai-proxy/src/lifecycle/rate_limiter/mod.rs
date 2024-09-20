@@ -38,8 +38,9 @@ impl MinuteDayRateLimiter<'_> {
     ) -> Result<MinuteDayRateLimit, String> {
         const LUA_SCRIPT: &str = include_str!("minute_day_rate_limiter.lua");
         static SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(LUA_SCRIPT));
+        type LimitKeyPolicyTokenImageCount = (i32, i32, i32, i32, i32, i32, i32, u32);
 
-        let result: Result<(i32, i32, i32, i32, i32, i32, i32, u32), _> = SCRIPT
+        let result: Result<LimitKeyPolicyTokenImageCount, _> = SCRIPT
             .key(limit_key)
             .arg(policy.rpm)
             .arg(policy.tpm)

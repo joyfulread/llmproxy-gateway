@@ -126,7 +126,9 @@ fn process_response_body_stream(
             match ev {
                 Err(e) => {
                     // on error, do not deduct
-                    state.take().map(|s| s.only_data_usage().finalize(&app));
+                    if let Some(s) = state.take() {
+                        s.only_data_usage().finalize(&app);
+                    }
                     let _ = s.send(Err(OpenAIError::StreamError(e.to_string())));
                     break;
                 }
@@ -135,14 +137,18 @@ fn process_response_body_stream(
                         let event = Event::default().event(ev.event).id(ev.id).data(ev.data);
                         let _ = s.send(Ok(event));
                         // if no usage is sent on `DONE`, use estimation.
-                        state.take().map(|s| s.finalize(&app));
+                        if let Some(s) = state.take() {
+                            s.finalize(&app);
+                        }
                         break;
                     }
 
                     let usage: ChatCompletionUsage = match serde_json::from_str(&ev.data) {
                         Err(e) => {
                             // on error (invalid response from openai), do not deduct
-                            state.take().map(|s| s.only_data_usage().finalize(&app));
+                            if let Some(s) = state.take() {
+                                s.only_data_usage().finalize(&app)
+                            }
                             log::error!("error deserializing usage: {e}");
                             let _ = s.send(Err(map_deserialization_error(e, ev.data.as_bytes())));
                             break;
@@ -151,9 +157,9 @@ fn process_response_body_stream(
                     };
 
                     if let Some(usage) = usage.usage {
-                        state
-                            .take()
-                            .map(|s| s.with_completion_usage(usage).finalize(&app));
+                        if let Some(s) = state.take() {
+                            s.with_completion_usage(usage).finalize(&app)
+                        }
                     }
 
                     // do not break even if receiver dropped, to complete the request, and send event.

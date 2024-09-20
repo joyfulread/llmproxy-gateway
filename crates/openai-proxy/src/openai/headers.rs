@@ -236,9 +236,8 @@ mod tests {
         let invalid_cases = vec!["", "asdf", "10x", "1d1h1m1x"];
 
         for input in invalid_cases {
-            match parse_duration(input) {
-                Ok(_) => panic!("Unexpected success on invalid input: {}", input),
-                Err(_) => (),
+            if parse_duration(input).is_ok() {
+                panic!("Unexpected success on invalid input: {}", input)
             }
         }
     }

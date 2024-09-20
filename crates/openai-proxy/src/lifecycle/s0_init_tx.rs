@@ -27,8 +27,8 @@ static API_KEY_SECRET: LazyLock<HMACKey> = LazyLock::new(|| {
 impl AppState {
     pub async fn init_tx(&self, bearer: &str) -> Result<TxInit, Response> {
         let api_key_info = step0_verify_api_key(bearer)?;
-        let tx_info = step1_create_pending_tx(&self, &api_key_info).await?;
-        let cred = step2_get_openai_api_key(&self)?;
+        let tx_info = step1_create_pending_tx(self, &api_key_info).await?;
+        let cred = step2_get_openai_api_key(self)?;
         Ok(TxInit {
             tx_info,
             api_key_info,
