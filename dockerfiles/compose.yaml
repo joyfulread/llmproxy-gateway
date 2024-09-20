@@ -46,7 +46,41 @@ services:
       - captcha_secret_key
 
   db-service:
-    # todo
+    build:
+      context: ..
+      dockerfile: dockerfiles/db-service/Dockerfile
+    volumes:
+      - /var/run/mysqld:/var/run/mysqld
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
+    pull_policy: never
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+    configs:
+      - db-service.conf
+
+  api-service:
+    build:
+      context: ..
+      dockerfile: dockerfiles/api-service/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
+    pull_policy: never
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+    depends_on:
+      - db-service
+    configs:
+      - api-service.conf
+    secrets:
+      - api_key_secret
 
   email-service:
     build:
@@ -66,6 +100,25 @@ services:
     secrets:
       - email_credentials
 
+  openai-apikey-manager:
+    build:
+      context: ..
+      dockerfile: dockerfiles/openai-apikey-manager/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
+    pull_policy: never
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+    configs:
+      - openai-apikey-manager.conf
+    secrets:
+      - email_credentials
+      - apikey_list
+
   openai-proxy-0:
     build:
       context: ..
@@ -82,11 +135,13 @@ services:
     depends_on:
       - kvrocks
       - db-service
+      - openai-apikey-manager
     configs:
       - openai-proxy-0.conf
     secrets:
       - server_cert
       - server_key
+      - api_key_secret
 
   openai-proxy-1:
     build:
@@ -104,11 +159,13 @@ services:
     depends_on:
       - kvrocks
       - db-service
+      - openai-apikey-manager
     configs:
       - openai-proxy-1.conf
     secrets:
       - server_cert
       - server_key
+      - api_key_secret
 
   static-web-server:
     build:
@@ -155,6 +212,14 @@ configs:
     file: ./openai-proxy/config-1.yaml
   static-web-server.conf:
     file: ./static-web-server/config.yaml
+  openai-apikey-manager.conf:
+    file: ./openai-apikey-manager/config.yaml
+  db-service.conf:
+    file: ./db-service/config.yaml
+  pricing-policy:
+    file: ./policy/pricing.yaml
+  rate-limit-policy:
+    file: ./policy/rate_limit.yaml
 
 secrets:
   server_cert:
@@ -171,3 +236,7 @@ secrets:
     file: /root/.secrets/email/credentials.conf
   captcha_secret_key:
     file: /root/.secrets/captcha/secret_key
+  api_key_secret:
+    file: /root/.secrets/privkeys/api_key_secret
+  apikey_list:
+    file: /root/.secrets/openai/apikey_list

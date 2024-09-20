@@ -5,4 +5,9 @@ proxy_server_addr: 209.38.173.12:443
 proxy_server_name: openai-node-0.llmproxy.co
 target_host: api.openai.com
 target_port: 443
-upstream_addr: unix:/var/run/llm4free-sockets/mock-server.sock
+db_query_addr: "unix:/var/run/llm4free-sockets/db-service.sock"
+key_manager: "unix:/var/run/llm4free-sockets/openai-apikey-manager.sock"
+rate_limit_policy: "/rate-limit-policy"
+pricing_policy: "/pricing-policy"
+api_key_secret: /run/secrets/api_key_secret
+redis: "unix:/var/run/llm4free-sockets/kvrocks.sock"

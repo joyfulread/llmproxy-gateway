@@ -10,7 +10,7 @@ use openai_apikey_manager::{OpenAiCredential, RateLimitInfo};
 use crate::API_KEY_LIST;
 
 const LEEWAY: Duration = Duration::from_secs(2);
-const RESET_PERIOD: Duration = Duration::from_secs(2);
+const RESET_PERIOD: Duration = Duration::from_secs(1);
 
 #[derive(Clone)]
 pub struct ApiKeyQueue {

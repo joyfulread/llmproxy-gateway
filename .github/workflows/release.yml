@@ -81,6 +81,7 @@ jobs:
             target/release/static-web-server
             target/release/db-service
             target/release/api-service
+            target/release/openai-apikey-manager
 
       - name: Run gateway tests
         run: |
@@ -121,3 +122,4 @@ jobs:
             target/release/static-web-server
             target/release/db-service
             target/release/api-service
+            target/release/openai-apikey-manager
