@@ -180,7 +180,7 @@ impl AppState {
 
     async fn send_verification_email(&self, to_mail: Address, code: &str) -> Result<(), ()> {
         let rsp = self
-            .db_client
+            .email_client
             .request_json(
                 Method::POST,
                 &MAIL_SEND_EMAIL,
