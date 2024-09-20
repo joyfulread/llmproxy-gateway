@@ -55,7 +55,6 @@ fn main() -> std::io::Result<()> {
                 get(apikey::update_api_key_details),
             )
             .route(DB_TOPUP_SUB_API_KEY.path(), put(apikey::topup_sub_api_key))
-            .route(DB_SPEND_SUB_API_KEY.path(), post(apikey::spend_sub_api_key))
             .route(DB_DELETE_API_KEY.path(), delete(apikey::delete_api_key))
             // ACCOUNT endpoints
             .route(DB_GET_ACCOUNT.path(), get(account::get_account))

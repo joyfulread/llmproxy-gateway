@@ -18,8 +18,6 @@ pub static DB_UPDATE_API_KEY_DETAILS: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/update_api_key_details"));
 pub static DB_TOPUP_SUB_API_KEY: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/topup_sub_api_key"));
-pub static DB_SPEND_SUB_API_KEY: LazyLock<Uri> =
-    LazyLock::new(|| Uri::from_static("http://internal.db/spend_sub_api_key"));
 pub static DB_DELETE_API_KEY: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/delete_api_key"));
 pub static DB_GET_ACCOUNT: LazyLock<Uri> =
