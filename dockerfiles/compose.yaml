@@ -80,7 +80,7 @@ services:
     configs:
       - api-service.conf
     secrets:
-      - api_key_secret
+      - apikey_base64key
 
   email-service:
     build:
@@ -137,11 +137,14 @@ services:
       - db-service
       - openai-apikey-manager
     configs:
-      - openai-proxy-0.conf
+      - source: openai-proxy-0.conf
+        target: /openai-proxy.conf
+      - pricing-policy
+      - rate-limit-policy
     secrets:
       - server_cert
       - server_key
-      - api_key_secret
+      - apikey_base64key
 
   openai-proxy-1:
     build:
@@ -161,11 +164,14 @@ services:
       - db-service
       - openai-apikey-manager
     configs:
-      - openai-proxy-1.conf
+      - source: openai-proxy-1.conf
+        target: /openai-proxy.conf
+      - pricing-policy
+      - rate-limit-policy
     secrets:
       - server_cert
       - server_key
-      - api_key_secret
+      - apikey_base64key
 
   static-web-server:
     build:
@@ -216,6 +222,8 @@ configs:
     file: ./openai-apikey-manager/config.yaml
   db-service.conf:
     file: ./db-service/config.yaml
+  api-service.conf:
+    file: ./api-service/config.yaml
   pricing-policy:
     file: ./policy/pricing.yaml
   rate-limit-policy:
@@ -236,7 +244,7 @@ secrets:
     file: /root/.secrets/email/credentials.conf
   captcha_secret_key:
     file: /root/.secrets/captcha/secret_key
-  api_key_secret:
-    file: /root/.secrets/privkeys/api_key_secret
+  apikey_base64key:
+    file: /root/.secrets/privkeys/apikey_base64key
   apikey_list:
     file: /root/.secrets/openai/apikey_list

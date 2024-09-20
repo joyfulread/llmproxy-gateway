@@ -84,6 +84,7 @@ jobs:
             target/release/db-service
             target/release/api-service
             target/release/openai-apikey-manager
+            target/release/migration
 
       - name: Run gateway tests
         run: |

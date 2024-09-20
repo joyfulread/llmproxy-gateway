@@ -3,89 +3,89 @@ model_pricing:
   gpt-3.5-turbo:
     input_cost_per_million_token: "2"
     output_cost_per_million_token: "2"
-    output_max_token: 4096
+    max_output_token: 4096
 
   gpt-3.5-turbo-0125:
     input_cost_per_million_token: "0.5"
     output_cost_per_million_token: "1.5"
-    output_max_token: 4096
+    max_output_token: 4096
 
   gpt-3.5-turbo-16k:
     input_cost_per_million_token: "3"
     output_cost_per_million_token: "4"
-    output_max_token: 16385
+    max_output_token: 16385
 
   gpt-3.5-turbo-1106:
     input_cost_per_million_token: "1"
     output_cost_per_million_token: "2"
-    output_max_token: 4096
+    max_output_token: 4096
 
   gpt-3.5-turbo-instruct-0914:
     input_cost_per_million_token: "1.5"
     output_cost_per_million_token: "2"
-    output_max_token: 4096
+    max_output_token: 4096
 
   gpt-3.5-turbo-instruct:
     input_cost_per_million_token: "1.5"
     output_cost_per_million_token: "2"
-    output_max_token: 4096
+    max_output_token: 4096
 
   gpt-4:
     input_cost_per_million_token: "30"
     output_cost_per_million_token: "60"
-    output_max_token: 8192
+    max_output_token: 8192
 
   gpt-4-0613:
     input_cost_per_million_token: "30"
     output_cost_per_million_token: "60"
-    output_max_token: 8192
+    max_output_token: 8192
 
   gpt-4-turbo:
     input_cost_per_million_token: "10"
     output_cost_per_million_token: "30"
-    output_max_token: 4096
+    max_output_token: 4096
 
   gpt-4-turbo-2024-04-09:
     input_cost_per_million_token: "10"
     output_cost_per_million_token: "30"
-    output_max_token: 4096
+    max_output_token: 4096
 
   gpt-4-0125-preview:
     input_cost_per_million_token: "10"
     output_cost_per_million_token: "30"
-    output_max_token: 4096
+    max_output_token: 4096
 
   gpt-4-turbo-preview:
     input_cost_per_million_token: "10"
     output_cost_per_million_token: "30"
-    output_max_token: 4096
+    max_output_token: 4096
 
   gpt-4o-2024-08-06:
     input_cost_per_million_token: "2.5"
     output_cost_per_million_token: "10"
-    output_max_token: 16384
+    max_output_token: 16384
 
   gpt-4o:
     input_cost_per_million_token: "5"
     output_cost_per_million_token: "15"
-    output_max_token: 4096
+    max_output_token: 4096
 
   gpt-4o-2024-05-13:
     input_cost_per_million_token: "5"
     output_cost_per_million_token: "15"
-    output_max_token: 4096
+    max_output_token: 4096
 
   gpt-4-1106-preview:
     input_cost_per_million_token: "10"
     output_cost_per_million_token: "30"
-    output_max_token: 4096
+    max_output_token: 4096
 
   gpt-4o-mini-2024-07-18:
     input_cost_per_million_token: "0.15"
     output_cost_per_million_token: "0.6"
-    output_max_token: 16384
+    max_output_token: 16384
 
   gpt-4o-mini:
     input_cost_per_million_token: "0.15"
     output_cost_per_million_token: "0.6"
-    output_max_token: 4096
+    max_output_token: 4096
