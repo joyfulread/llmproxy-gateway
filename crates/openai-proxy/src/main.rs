@@ -1,12 +1,13 @@
 mod error_responses;
 mod handler;
 mod lifecycle;
-mod manager;
 mod openai;
 mod opts;
 mod parser;
 mod tokenizer;
+mod upstream;
 
+use auth::api_key::HMACKey;
 use axum::{body::Body, extract::DefaultBodyLimit, routing::post};
 use clap::Parser as _;
 use h2c_client::H2cClient;
@@ -56,6 +57,10 @@ pub static BLOCKING_CLIENT: LazyLock<Client> = LazyLock::new(|| {
         .redirect(Policy::limited(5))
         .build()
         .expect("failed to build reqwest Client")
+});
+pub static API_KEY_SECRET: LazyLock<HMACKey> = LazyLock::new(|| {
+    let api_key_secret = std::fs::read_to_string(&CONF.api_key_secret).unwrap();
+    HMACKey::from_base64(api_key_secret.replace('\n', "").trim()).unwrap()
 });
 
 #[derive(Clone)]

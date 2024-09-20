@@ -79,7 +79,6 @@ jobs:
             target/release/openai-proxy
             target/release/auth-service
             target/release/email-service
-            target/release/mock-server
             target/release/static-web-server
             target/release/db-service
             target/release/api-service

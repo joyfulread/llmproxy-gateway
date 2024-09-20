@@ -3,30 +3,15 @@
 //! - complete the pending transaction
 use std::time::Duration;
 
-use auth::{api_key::ApiKeyInfo, RandBytes};
-use axum::response::Response;
-use endpoints::DB_FINALIZE_TRANSACTION;
-use h2c_client::utils::AxumHttpClient as _;
-use hyper::Method;
+use auth::api_key::ApiKeyInfo;
 use rust_decimal::Decimal;
-use serde::Serialize;
 
-use crate::AppState;
+use crate::{
+    upstream::{CreditType, Finalize},
+    AppState,
+};
 
 use super::{TxInfoWithCompletionUsage, TxInfoWithDataUsage, TxInfoWithRateLimit};
-
-#[derive(Serialize)]
-pub enum CreditType {
-    Main(u32),
-    SubApiKey(RandBytes),
-}
-
-#[derive(Serialize)]
-pub struct Finalize {
-    pub txid: u64,
-    pub credit_type: CreditType,
-    pub spend_amount: Decimal,
-}
 
 impl Finalizable for TxInfoWithDataUsage {
     fn spend_amount(&self, app: &AppState) -> Decimal {
@@ -84,27 +69,16 @@ fn exponential_backoff(retry: u64) -> Duration {
 pub fn finalize_tx(app: &AppState, finalize: Finalize) {
     let app = app.clone();
     tokio::spawn(async move {
-        let mut retry = 0;
-        loop {
-            let res = try_finalize_tx(&app, &finalize).await;
+        for retry in 0..MAX_RETRY {
+            let res = app.finalize_tx(&finalize).await;
             if res.status().is_success() {
-                break;
+                return;
             }
-            if retry >= MAX_RETRY {
-                log::error!("finalize tx failed after {} retries", retry);
-                break;
-            }
-            retry += 1;
             tokio::time::sleep(exponential_backoff(retry)).await;
             log::warn!("retrying finalize tx: {}", retry);
         }
+        log::error!("finalize tx failed after {} retries", MAX_RETRY);
     });
-}
-
-async fn try_finalize_tx(app: &AppState, finalize: &Finalize) -> Response {
-    app.db
-        .request_json(Method::POST, &DB_FINALIZE_TRANSACTION, finalize)
-        .await
 }
 
 // finalize transaction

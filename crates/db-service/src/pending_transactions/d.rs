@@ -10,7 +10,6 @@ use crate::{
 
 use super::{get_freeze_credit, CreditType};
 
-// TODO: give proxy a longer graceful period.
 #[derive(Deserialize)]
 pub struct Finalize {
     txid: u64,

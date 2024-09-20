@@ -3,18 +3,19 @@
 //! - credit freeze
 
 use axum::response::{IntoResponse, Response};
-use endpoints::DB_FREEZE_CREDIT;
-use h2c_client::utils::AxumHttpClient as _;
-use hyper::{Method, StatusCode};
+use hyper::StatusCode;
 use policy::rate_limit::RateLimitPolicy;
 use rust_decimal::Decimal;
-use serde::Serialize;
 
-use crate::{error_responses::RATE_LIMIT_ERR, openai::headers::RateLimitInfoWithImage, AppState};
+use crate::{
+    error_responses::RATE_LIMIT_ERR,
+    openai::headers::RateLimitInfoWithImage,
+    upstream::{CreditType, FreezeCredit},
+    AppState,
+};
 
 use super::{
     rate_limiter::{Exceeded, MinuteDayRateLimit, MinuteDayRateLimiter},
-    s2_finalize_tx::CreditType,
     TxInfoWithRateLimit, TxInfoWithTokenEstimate,
 };
 
@@ -112,13 +113,6 @@ async fn step1_execute_rate_limit<'a>(
     }
 }
 
-#[derive(Serialize)]
-pub struct FreezeCredit {
-    txid: u64,
-    credit_type: CreditType,
-    amount: Decimal,
-}
-
 async fn step2_credit_freeze(
     app: &AppState,
     info: &TxInfoWithTokenEstimate,
@@ -132,21 +126,10 @@ async fn step2_credit_freeze(
     } else {
         CreditType::Main(info.api_key_info.user_id)
     };
-    let rsp = app
-        .db
-        .request_json(
-            Method::POST,
-            &DB_FREEZE_CREDIT,
-            &FreezeCredit {
-                txid: info.tx_info.transaction_id,
-                credit_type,
-                amount,
-            },
-        )
-        .await;
-    if rsp.status().is_success() {
-        Ok(())
-    } else {
-        Err(rsp)
-    }
+    app.freeze_credit(&FreezeCredit {
+        txid: info.tx_info.transaction_id,
+        credit_type,
+        amount,
+    })
+    .await
 }

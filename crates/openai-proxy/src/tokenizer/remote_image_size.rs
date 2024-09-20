@@ -4,7 +4,6 @@ use reqwest::{blocking::Client, Url};
 
 use super::{image::ImagePricingInfo, ImageDetail};
 
-// TODO: optimize with dynamic reading with limit.
 const IMAGE_SIZE_LIMIT: usize = 16 * 1024;
 
 /// WARNING: BLOCKING!!!!

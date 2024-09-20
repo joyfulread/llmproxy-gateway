@@ -18,10 +18,6 @@ pub struct ApiKeyQueue {
     remaining_requests: Arc<Mutex<HashMap<OpenAiCredential, (u32, Instant)>>>,
 }
 
-// TODO:
-// 1. improve this sub-system later to allow for dynamic update of API keys
-//    without restarting the server.
-// 2. email monitoring API usages to admins.
 impl ApiKeyQueue {
     pub fn init() -> Self {
         let one_day_later = one_day_later();

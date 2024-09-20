@@ -45,7 +45,6 @@ pub async fn handle_openai_response_header(
                 if code == StatusCode::TOO_MANY_REQUESTS
                     && error.r#type != Some("insufficient_quota".to_string())
                 {
-                    // TODO: notify key manager of rate limit.
                     log::error!("Rate limited: {}", error.message);
                 }
                 let mut rsp = (code, response).into_response();

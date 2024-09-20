@@ -36,7 +36,7 @@ impl MinuteDayRateLimiter<'_> {
         token_count: u32,
         image_count: u32,
     ) -> Result<MinuteDayRateLimit, String> {
-        const LUA_SCRIPT: &str = include_str!("minute_day_rate_limiter.lua");
+        const LUA_SCRIPT: &str = include_str!("rate_limiter.lua");
         static SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(LUA_SCRIPT));
         type LimitKeyPolicyTokenImageCount = (i32, i32, i32, i32, i32, i32, i32, u32);
 

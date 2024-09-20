@@ -108,8 +108,6 @@ impl<W> ShouldSend<W>
 where
     W: AsyncWrite + Unpin + Send,
 {
-    /// Calling confirm finishes request.
-    /// Otherwise, cancel request. TODO: test this.
     pub async fn confirm(mut self, is_stream: bool) -> std::io::Result<()> {
         if is_stream {
             // write stream options to obtain usage.
