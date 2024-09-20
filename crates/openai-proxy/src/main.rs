@@ -13,6 +13,7 @@ use handler::handle_chat_completion;
 use keystore::KeyStore;
 use opts::{Config, Opts};
 use parser::io::RingBody;
+use policy::{pricing::PricingPolicy, rate_limit::RateLimitPolicyTiers};
 use quic_proxy::{
     client::{
         config::{ProxyClientConfig, ProxyConfig},
@@ -31,6 +32,7 @@ use std::{
 use tower_http::limit::RequestBodyLimitLayer;
 
 pub type OpenaiClient = openai::client::Client<RingBody, ProxyClient<RingBody>>;
+pub const GRACEFUL_PERIOD: Duration = Duration::from_secs(5 * 60); // 5 minutes
 pub const REQUEST_BODY_LIMIT: usize = 20 * 1024 * 1024; // 20MB
 pub const REQUEST_MAX_FRAME_SIZE: u32 = 64 * 1024; // 64KB
 pub const REQUEST_MAX_SEND_BUF_SIZE: usize = 128 * 1024; // 128KB
@@ -59,6 +61,8 @@ pub static BLOCKING_CLIENT: LazyLock<Client> = LazyLock::new(|| {
 pub struct AppState {
     openai_provider: Arc<OpenaiClient>,
     key_store: KeyStore,
+    rate_limit_policy: Arc<RateLimitPolicyTiers>,
+    pricing_policy: Arc<PricingPolicy>,
     db: Arc<H2cClient<Body>>,
 }
 
@@ -80,6 +84,18 @@ fn main() -> std::io::Result<()> {
         key: CONF.key.clone(),
         cert: CONF.cert.clone(),
     })?;
+    let rate_limit_policy = Arc::new(
+        RateLimitPolicyTiers::from_reader(
+            std::fs::File::open(&CONF.rate_limit_policy).expect("failed to open rate limit policy"),
+        )
+        .expect("failed to load rate limit policy"),
+    );
+    let pricing_policy = Arc::new(
+        PricingPolicy::from_reader(
+            std::fs::File::open(&CONF.pricing_policy).expect("failed to open pricing policy"),
+        )
+        .expect("failed to load pricing policy"),
+    );
 
     rt.block_on(async move {
         let endpoint = quinn_client()?;
@@ -90,15 +106,19 @@ fn main() -> std::io::Result<()> {
 
             let open_ai_client = OpenaiClient::new(http_client);
 
+            let db = Arc::new(h2c_client::client_h2c(
+                CONF.db_query_addr.clone(),
+                Default::default(),
+            )?);
+
             let state = AppState {
                 openai_provider: Arc::new(open_ai_client),
                 key_store: KeyStore::new(&CONF.redis)
                     .await
                     .map_err(|e| std::io::Error::new(std::io::ErrorKind::NotConnected, e))?,
-                db: Arc::new(h2c_client::client_h2c(
-                    CONF.db_query_addr.clone(),
-                    Default::default(),
-                )?),
+                pricing_policy,
+                rate_limit_policy,
+                db,
             };
 
             let app = axum::Router::new()
@@ -110,6 +130,7 @@ fn main() -> std::io::Result<()> {
             let server_config = h2c_server::ServerConfig {
                 max_frame_size: Some(REQUEST_MAX_FRAME_SIZE),
                 max_send_buf_size: REQUEST_MAX_SEND_BUF_SIZE,
+                graceful_shutdown: Some(GRACEFUL_PERIOD),
                 ..Default::default()
             };
             if let Err(e) = h2c_server::run_server_h2c(&app, &CONF.bind, server_config).await {

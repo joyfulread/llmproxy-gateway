@@ -1,0 +1,13 @@
+[package]
+name = "policy"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+log.workspace = true
+models_list.workspace = true
+rust_decimal.workspace = true
+serde.workspace = true
+serde_with.workspace = true
+serde_json.workspace = true
+serde_yml.workspace = true

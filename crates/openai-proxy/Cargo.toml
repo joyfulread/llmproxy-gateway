@@ -23,6 +23,7 @@ log.workspace = true
 mime.workspace = true
 models_list.workspace = true
 net-parse.workspace = true
+policy.workspace = true
 quic-proxy.workspace = true
 redis.workspace = true
 rust_decimal.workspace = true
@@ -39,6 +40,7 @@ async-ringbuf = "0.3.1"
 bytes = "1.7.1"
 data-url = "0.3.1"
 imagesize = "0.13.0"
+regex = "1.10"
 reqwest = { version = "0.12", default-features = false, features = [
     "http2",
     "json",

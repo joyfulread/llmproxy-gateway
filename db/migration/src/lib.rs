@@ -9,7 +9,6 @@ impl MigratorTrait for Migrator {
             Box::new(m20240912_095558_create_user_table::Migration),
             Box::new(m20240912_114405_create_account_table::Migration),
             Box::new(m20240912_141254_create_api_key_table::Migration),
-            Box::new(m20240912_153238_create_model_table::Migration),
             Box::new(m20240912_170612_create_pending_transactions_table::Migration),
             Box::new(m20240912_170619_create_transactions_table::Migration),
             Box::new(m20240913_150941_create_check_api_key_limit_trigger::Migration),
@@ -24,7 +23,6 @@ impl MigratorTrait for Migrator {
 mod m20240912_095558_create_user_table;
 mod m20240912_114405_create_account_table;
 mod m20240912_141254_create_api_key_table;
-mod m20240912_153238_create_model_table;
 mod m20240912_170612_create_pending_transactions_table;
 mod m20240912_170619_create_transactions_table;
 mod m20240913_150941_create_check_api_key_limit_trigger;

@@ -36,12 +36,17 @@ services:
         max-file: "5"
     restart: unless-stopped
     depends_on:
+      - email-service
+      - auth-server
       - kvrocks
     configs:
       - auth-service.conf
     secrets:
       - auth_private_key
       - captcha_secret_key
+
+  db-service:
+    # todo
 
   email-service:
     build:
@@ -74,6 +79,9 @@ services:
         max-size: "10m"
         max-file: "5"
     restart: unless-stopped
+    depends_on:
+      - kvrocks
+      - db-service
     configs:
       - openai-proxy-0.conf
     secrets:
@@ -93,6 +101,9 @@ services:
         max-size: "10m"
         max-file: "5"
     restart: unless-stopped
+    depends_on:
+      - kvrocks
+      - db-service
     configs:
       - openai-proxy-1.conf
     secrets:

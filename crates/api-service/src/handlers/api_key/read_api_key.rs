@@ -19,7 +19,7 @@ pub async fn get_api_key(
 ) -> Response {
     if let Some(full_key) = key.api_key {
         // get single api key details
-        let Ok(api_key) = API_KEY_SECRET.verify(user_id, full_key) else {
+        let Ok(api_key) = API_KEY_SECRET.verify(user_id, &full_key) else {
             return StatusCode::UNAUTHORIZED.into_response();
         };
         app.db_client

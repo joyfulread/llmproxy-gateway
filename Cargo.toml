@@ -21,7 +21,7 @@ members = [
     "crates/endpoints",
     "crates/api-service",
     "models_list",
-    "crates/policy-service",
+    "crates/policy",
 ]
 resolver = "2"
 
@@ -36,6 +36,7 @@ json-stream-writer = { path = "crates/json-stream-writer" }
 keystore = { path = "crates/keystore" }
 models_list = { path = "models_list" }
 net-parse = { path = "crates/net-parse" }
+policy = { path = "crates/policy" }
 quic-proxy = { path = "crates/quic-proxy" }
 tokio = { package = "tokio-runtime", path = "crates/tokio-runtime" }
 

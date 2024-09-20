@@ -1,9 +1,18 @@
-use std::sync::LazyLock;
+use std::{collections::BTreeSet, sync::LazyLock};
 
 pub const GPT_MODELS_STR: &str = include_str!("../gpt_model_ids_2024-09-15.txt");
 
 pub static GPT_MODELS: LazyLock<Vec<&str>> =
     LazyLock::new(|| GPT_MODELS_STR.trim().split('\n').collect());
+
+pub static GPT_MODELS_CATEGORIES: LazyLock<Vec<&str>> = LazyLock::new(|| {
+    GPT_MODELS
+        .iter()
+        .filter_map(|model| model_category(model))
+        .collect::<BTreeSet<&str>>()
+        .into_iter()
+        .collect()
+});
 
 pub fn model_category(name: &str) -> Option<&'static str> {
     if name.starts_with("gpt-4o-mini") {
@@ -29,7 +38,7 @@ pub fn model_category(name: &str) -> Option<&'static str> {
 
 #[cfg(test)]
 mod test_models {
-    use crate::model_category;
+    use crate::{model_category, GPT_MODELS_CATEGORIES};
 
     #[test]
     fn test_category() {
@@ -56,6 +65,23 @@ mod test_models {
 
         for (name, category) in expected {
             assert_eq!(model_category(name), Some(category));
+        }
+    }
+
+    #[test]
+    fn test_categories() {
+        let categories = [
+            "gpt-4",
+            "gpt-4-turbo",
+            "gpt-3.5-turbo",
+            "gpt-4o",
+            "gpt-4o-mini",
+        ];
+
+        assert_eq!(GPT_MODELS_CATEGORIES.len(), categories.len());
+
+        for category in categories.iter() {
+            assert!(GPT_MODELS_CATEGORIES.contains(category));
         }
     }
 }

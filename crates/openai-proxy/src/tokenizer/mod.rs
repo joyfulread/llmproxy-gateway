@@ -72,14 +72,20 @@ pub enum TokenCountInfo {
     TokenPerMessage,
 }
 
+pub struct TokenCount {
+    pub token_count: u32,
+    pub image_count: u32,
+}
+
 impl TokenCounter {
     pub async fn count_token(
         &self,
         token_count_info: &[TokenCountInfo],
-    ) -> Result<i32, &'static str> {
+    ) -> Result<TokenCount, &'static str> {
         // CPU intensive.
         tokio::task::block_in_place(|| {
             let mut token_count = 0i32;
+            let mut image_count = 0u32;
             for info in token_count_info {
                 match info {
                     TokenCountInfo::Text(text) => {
@@ -94,13 +100,17 @@ impl TokenCounter {
                                 "currently only gpt-4o and gpt-4o-mini support image input",
                             );
                         };
-                        token_count += pricing_info.compute_token(params) as i32
+                        token_count += pricing_info.compute_token(params) as i32;
+                        image_count += 1;
                     }
                     TokenCountInfo::TokenPerName => token_count += self.tokens_per_name,
                     TokenCountInfo::TokenPerMessage => token_count += self.tokens_per_message,
                 }
             }
-            Ok(token_count + self.extra)
+            Ok(TokenCount {
+                token_count: (token_count + self.extra) as u32,
+                image_count,
+            })
         })
     }
 }

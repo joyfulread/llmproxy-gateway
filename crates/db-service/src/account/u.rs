@@ -1,37 +1,13 @@
 //! The operations in this file are partial and cannot
 //! be used without proper combination with others in a transaction.
-use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
 use entity::{account, prelude::Account};
 use sea_orm::{prelude::*, ExecResult, Statement, UpdateResult};
-use serde::Deserialize;
 
 /*
 ADD: adjust only credits and NOT accumulated_topup.
 */
 
-#[derive(Deserialize)]
-pub struct ConsumeAccount {
-    user_id: u32,
-    amount: Decimal,
-}
-
-pub async fn spend_account(
-    State(db): State<DatabaseConnection>,
-    Json(consume): Json<ConsumeAccount>,
-) -> impl IntoResponse {
-    if consume.amount.is_sign_negative() {
-        return StatusCode::BAD_REQUEST;
-    }
-    if let Err(e) =
-        add_to_account_credits_txn(&db, consume.user_id, -consume.amount, -consume.amount).await
-    {
-        log::error!("error adding to account total credit {e}");
-        return StatusCode::INTERNAL_SERVER_ERROR;
-    }
-    StatusCode::OK
-}
-
-/// Adjust both credit and NOT accumulated_topup.
+/// Adjust both credit and total credit.
 /// Use negative amount for subtraction.
 /// Note that accumulated_topup is not affected.
 pub(crate) async fn add_to_account_credits_txn<C: ConnectionTrait>(

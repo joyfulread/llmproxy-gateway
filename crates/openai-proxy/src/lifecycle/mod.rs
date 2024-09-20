@@ -1,156 +1,117 @@
 //! This module manages openai request life cycle
 //! Contact various upstream services.
-mod init_tx;
+
+use auth::api_key::ApiKeyInfo;
+use policy::pricing::ModelPricing;
+use s0_init_tx::PendingTransactionResponse;
+
+use crate::{
+    openai::{client::OpenAiCredential, headers::RateLimitInfoWithImage, types::CompletionUsage},
+    parser::DataUsage,
+    tokenizer::TokenCount,
+};
 pub mod rate_limiter;
+mod s0_init_tx;
+mod s1_check_tx;
+mod s2_finalize_tx;
 
-use std::time::Duration;
+pub use s2_finalize_tx::Finalizable;
 
-use crate::openai::types::CompletionUsage;
-use axum::response::{IntoResponse, Response};
-use bytes::Bytes;
-use endpoints::*;
-use h2c_client::utils::AxumHttpClient as _;
-use http_body_util::BodyExt as _;
-use hyper::{Method, StatusCode};
-use serde::{Deserialize, Serialize};
-
-use crate::{parser::DataUsage, AppState};
-
-#[derive(Deserialize)]
-pub struct OpenAiCredential {
-    pub api_key: String,
-    pub org_id: Option<String>,
-    pub project_id: Option<String>,
-}
-
-#[derive(Deserialize)]
-pub struct InitApiTxResponse {
-    pub txid: u64,
+#[must_use]
+pub struct TxInit {
+    pub tx_info: PendingTransactionResponse,
+    pub api_key_info: ApiKeyInfo,
     pub cred: OpenAiCredential,
 }
 
-#[derive(Serialize)]
-struct OnDataUsage {
-    txid: u64,
-    data_usage: usize,
+#[must_use]
+pub struct TxInfoWithDataUsage {
+    pub tx_info: PendingTransactionResponse,
+    pub api_key_info: ApiKeyInfo,
+    pub data_usage: DataUsage,
 }
 
-#[derive(Serialize)]
-struct OnInputTokenEstimate {
-    txid: u64,
-    input_token_estimate: u32,
+impl TxInfoWithDataUsage {
+    pub fn with_estimate(
+        self,
+        model: String,
+        pricing: ModelPricing,
+        token_count: TokenCount,
+    ) -> TxInfoWithTokenEstimate {
+        TxInfoWithTokenEstimate {
+            tx_info: self.tx_info,
+            api_key_info: self.api_key_info,
+            data_usage: self.data_usage,
+            model,
+            pricing,
+            token_count,
+        }
+    }
 }
 
-#[derive(Serialize)]
-struct OnCompletionUsage<'a> {
-    txid: u64,
-    completion_usage: Option<&'a CompletionUsage>,
+#[must_use]
+pub struct TxInfoWithTokenEstimate {
+    pub tx_info: PendingTransactionResponse,
+    pub api_key_info: ApiKeyInfo,
+    pub data_usage: DataUsage,
+    pub model: String,
+    pub pricing: ModelPricing,
+    pub token_count: TokenCount,
 }
 
-// up to 10 retries, exponential backoff.
-const MAX_RETRY: usize = 10;
-
-#[inline]
-fn exponential_retry(n: usize) -> Duration {
-    Duration::from_secs(1 << n)
+impl TxInfoWithTokenEstimate {
+    pub fn only_data_usage(self) -> TxInfoWithDataUsage {
+        TxInfoWithDataUsage {
+            tx_info: self.tx_info,
+            api_key_info: self.api_key_info,
+            data_usage: self.data_usage,
+        }
+    }
 }
 
-impl AppState {
-    /// We don't retry this, as this usually is very small amount.
-    /// And failure should occur only when the service is down,
-    /// which is also rare.
-    pub async fn on_data_usage(&self, txid: u64, data_usage: DataUsage) -> Result<(), Response> {
-        let rsp = self
-            .manager_client
-            .request_json(
-                Method::POST,
-                &PROXY_ON_DATA_USAGE,
-                &OnDataUsage {
-                    txid,
-                    data_usage: data_usage.0,
-                },
-            )
-            .await;
+#[must_use]
+pub struct TxInfoWithRateLimit {
+    pub tx_info: PendingTransactionResponse,
+    pub api_key_info: ApiKeyInfo,
+    pub data_usage: DataUsage,
+    pub model: String,
+    pub pricing: ModelPricing,
+    pub token_count: TokenCount,
+    pub rate_limit_info: RateLimitInfoWithImage,
+}
 
-        if rsp.status().is_success() {
-            Ok(())
-        } else {
-            Err(rsp)
+impl TxInfoWithRateLimit {
+    pub fn only_data_usage(self) -> TxInfoWithDataUsage {
+        TxInfoWithDataUsage {
+            tx_info: self.tx_info,
+            api_key_info: self.api_key_info,
+            data_usage: self.data_usage,
         }
     }
 
-    pub async fn on_input_token_estimate(
-        &self,
-        txid: u64,
-        input_token_estimate: u32,
-    ) -> Result<(), Response> {
-        let rsp = self
-            .manager_client
-            .request_json(
-                Method::POST,
-                &PROXY_ON_INPUT_TOKEN_ESTIMATE,
-                &OnInputTokenEstimate {
-                    txid,
-                    input_token_estimate,
-                },
-            )
-            .await;
-
-        if rsp.status().is_success() {
-            Ok(())
-        } else {
-            Err(rsp)
+    pub fn with_completion_usage(
+        self,
+        completion_usage: CompletionUsage,
+    ) -> TxInfoWithCompletionUsage {
+        TxInfoWithCompletionUsage {
+            txid: self.tx_info.transaction_id,
+            api_key_info: self.api_key_info,
+            data_usage: self.data_usage,
+            model: self.model,
+            pricing: self.pricing,
+            rate_limit_info: self.rate_limit_info,
+            completion_usage,
         }
     }
+}
 
-    /// Only this comes with a retry mechanism
-    pub async fn on_completion_usage(&self, txid: u64, completion_usage: Option<CompletionUsage>) {
-        let app = self.clone();
-        tokio::spawn(async move {
-            for n in 0..MAX_RETRY {
-                let result = app
-                    .try_on_completion_usage(txid, completion_usage.as_ref())
-                    .await;
-                match result {
-                    Ok(_) => break,
-                    Err(e) => {
-                        log::warn!(
-                            "Failed to send completion usage (code: {}), retrying in {} sec",
-                            e.status(),
-                            exponential_retry(n).as_secs()
-                        );
-                    }
-                }
-                tokio::time::sleep(exponential_retry(n)).await;
-            }
-            log::error!(
-                "Failed to send completion usage after {} retries",
-                MAX_RETRY
-            );
-        });
-    }
-
-    async fn try_on_completion_usage(
-        &self,
-        txid: u64,
-        completion_usage: Option<&CompletionUsage>,
-    ) -> Result<(), Response> {
-        let rsp = self
-            .manager_client
-            .request_json(
-                Method::POST,
-                &PROXY_ON_COMPLETION_USAGE,
-                &OnCompletionUsage {
-                    txid,
-                    completion_usage,
-                },
-            )
-            .await;
-
-        if rsp.status().is_success() {
-            Ok(())
-        } else {
-            Err(rsp)
-        }
-    }
+#[must_use]
+pub struct TxInfoWithCompletionUsage {
+    pub txid: u64,
+    pub api_key_info: ApiKeyInfo,
+    pub data_usage: DataUsage,
+    pub model: String,
+    pub pricing: ModelPricing,
+    pub rate_limit_info: RateLimitInfoWithImage,
+    pub completion_usage: CompletionUsage,
 }

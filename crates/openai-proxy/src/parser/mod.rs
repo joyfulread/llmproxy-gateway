@@ -39,7 +39,7 @@ pub trait PushEventNotify {
     ) -> Result<Poll<()>, std::io::Error>;
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct DataUsage(pub usize);
 
 pub struct RequestInfo {

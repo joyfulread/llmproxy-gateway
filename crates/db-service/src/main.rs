@@ -33,7 +33,7 @@ fn main() -> std::io::Result<()> {
             .expect("failed to conncet to database");
 
         let app = axum::Router::new()
-            // AUTH endpoints
+            // USER endpoints
             .route(DB_CHECK_EMAIL.path(), get(user::check_email_exist))
             .route(
                 DB_USER.path(),
@@ -59,7 +59,6 @@ fn main() -> std::io::Result<()> {
             .route(DB_DELETE_API_KEY.path(), delete(apikey::delete_api_key))
             // ACCOUNT endpoints
             .route(DB_GET_ACCOUNT.path(), get(account::get_account))
-            .route(DB_SPEND_ACCOUNT.path(), post(account::spend_account))
             // PROXY endpoints
             .route(
                 DB_CREATE_PENDING_TRANSACTION.path(),

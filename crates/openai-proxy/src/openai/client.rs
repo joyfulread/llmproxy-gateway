@@ -10,12 +10,20 @@ use hyper::{
     Request, Response,
 };
 use quic_proxy::HttpClient;
+use serde::Deserialize;
 
 /// Client is a container for config, and http_client
 /// used to make API calls.
 pub struct Client<B, H: HttpClient<B>> {
     http_client: H,
     body: PhantomData<B>,
+}
+
+#[derive(Deserialize)]
+pub struct OpenAiCredential {
+    api_key: String,
+    org_id: Option<String>,
+    project_id: Option<String>,
 }
 
 impl<B, H: HttpClient<B>> Client<B, H>
@@ -32,11 +40,14 @@ where
     pub async fn chat_completion(
         &self,
         body: B,
-        api_key: &str,
-        org_id: Option<&str>,
-        project_id: Option<&str>,
+        cred: &OpenAiCredential,
     ) -> Result<Response<Incoming>, OpenAIError> {
-        let request = wrap_chat_completion_request_body(body, api_key, org_id, project_id)?;
+        let request = wrap_chat_completion_request_body(
+            body,
+            &cred.api_key,
+            cred.org_id.as_deref(),
+            cred.project_id.as_deref(),
+        )?;
         self.send_request(request).await
     }
 

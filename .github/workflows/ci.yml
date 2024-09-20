@@ -105,3 +105,5 @@ jobs:
       - name: Other tests
         run: |
           cargo test --release -p openai-proxy
+          cargo test --release -p policy
+          cargo test --release -p models_list

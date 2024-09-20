@@ -26,6 +26,10 @@ pub struct Config {
     pub target_port: u16,
     /// downstream db query
     pub db_query_addr: SocketAddr,
+    /// rate limit policy.
+    pub rate_limit_policy: PathBuf,
+    /// pricing policy.
+    pub pricing_policy: PathBuf,
     /// redis for k-v store.
     pub redis: String,
     /// api key secret.

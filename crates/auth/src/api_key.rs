@@ -16,6 +16,7 @@ pub struct ApiKey {
     pub full_key: String,
 }
 
+#[derive(Clone)]
 pub struct ApiKeyInfo {
     pub key: RandBytes,
     pub user_id: u32,
@@ -148,7 +149,7 @@ mod tests {
             let api_key = key.new_api_key(user_id, is_sub_key, &mut rng);
             let full_key = api_key.full_key.clone();
             assert_eq!(full_key.len(), 87);
-            let api_key = key.verify(user_id, full_key).unwrap();
+            let api_key = key.verify(user_id, &full_key).unwrap();
             assert_eq!(api_key.is_sub_key, is_sub_key);
             assert_eq!(api_key.user_id, user_id);
         }
