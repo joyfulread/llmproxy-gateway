@@ -9,6 +9,7 @@ use auth::{
     RandBytes,
 };
 use axum::response::{IntoResponse, Response};
+use bytes::Bytes;
 use endpoints::*;
 use h2c_client::utils::AxumHttpClient as _;
 use http_body_util::BodyExt;
@@ -28,7 +29,7 @@ impl AppState {
     pub async fn init_tx(&self, bearer: &str) -> Result<TxInit, Response> {
         let api_key_info = step0_verify_api_key(bearer)?;
         let tx_info = step1_create_pending_tx(self, &api_key_info).await?;
-        let cred = step2_get_openai_api_key(self)?;
+        let cred = step2_get_openai_api_key(self).await?;
         Ok(TxInit {
             tx_info,
             api_key_info,
@@ -98,6 +99,20 @@ async fn step1_create_pending_tx(
     }
 }
 
-fn step2_get_openai_api_key(_app: &AppState) -> Result<OpenAiCredential, Response> {
-    todo!()
+async fn step2_get_openai_api_key(app: &AppState) -> Result<OpenAiCredential, Response> {
+    let rsp = app
+        .manager
+        .request_bytes(Method::GET, &KEY_MANAGER_GET_API_KEY, Bytes::new())
+        .await;
+    if rsp.status().is_success() {
+        let Ok(bytes) = rsp.into_body().collect().await.map(|c| c.to_bytes()) else {
+            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+        };
+        serde_json::from_slice(bytes.as_ref()).map_err(|e| {
+            log::error!("Failed to parse OpenAiCredential from key manager: {}", e);
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        })
+    } else {
+        Err(rsp)
+    }
 }
