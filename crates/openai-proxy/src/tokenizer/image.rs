@@ -1,4 +1,4 @@
-use async_openai::types::ImageDetail;
+use crate::openai::types::ImageDetail;
 use data_url::DataUrl;
 use imagesize::ImageType;
 use std::num::NonZeroU32;
@@ -179,7 +179,7 @@ fn short_side_fit_768((w, h): (&mut u32, &mut u32)) {
 mod test_pricing {
     use std::num::NonZeroU32;
 
-    use async_openai::types::ImageDetail;
+    use super::ImageDetail;
 
     const GPT_4O_TEST_CASES: [(u32, u32, Option<ImageDetail>, u32); 16] = [
         (128, 128, None, 85),

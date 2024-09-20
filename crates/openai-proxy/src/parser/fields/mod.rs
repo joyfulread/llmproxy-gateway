@@ -1,5 +1,4 @@
 pub mod messages;
-pub mod proto;
 pub mod stream_options;
 pub mod utf8;
 pub mod value;

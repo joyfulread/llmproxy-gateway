@@ -18,19 +18,25 @@ pub static DB_UPDATE_API_KEY_DETAILS: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/update_api_key_details"));
 pub static DB_TOPUP_SUB_API_KEY: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/topup_sub_api_key"));
+pub static DB_SPEND_SUB_API_KEY: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/spend_sub_api_key"));
 pub static DB_DELETE_API_KEY: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/delete_api_key"));
 pub static DB_GET_ACCOUNT: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/get_account"));
 pub static DB_CREATE_PENDING_TRANSACTION: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/create_pending_transaction"));
+pub static DB_FREEZE_CREDIT: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/freeze_credit"));
+pub static DB_FINALIZE_TRANSACTION: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/finalize_transaction"));
 
 // mail service
 pub static MAIL_SEND_EMAIL: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.email/send_email"));
 
-// openai proxy master
-pub static PROXY_INIT_TX: LazyLock<Uri> =
-    LazyLock::new(|| Uri::from_static("http://internal.proxy-master/init_tx"));
-pub static PROXY_FINISH_TX: LazyLock<Uri> =
-    LazyLock::new(|| Uri::from_static("http://internal.proxy-master/finish_tx"));
+// key manager
+pub static KEY_MANAGER_GET_API_KEY: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.key_manager/get_api_key"));
+pub static KEY_MANAGER_UPDATE_RATE_LIMIT: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.key_manager/update_rate_limit"));

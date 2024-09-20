@@ -1,16 +1,9 @@
 use auth::{redis::signin_redis_key, SigninChallengeToken};
-use axum::{
-    http::HeaderValue,
-    response::{IntoResponse, Response},
-};
+use axum::response::{IntoResponse, Response};
 use endpoints::DB_USER;
+use h2c_client::utils::AxumHttpClient as _;
 use http_body_util::BodyExt as _;
-use hyper::{
-    body::Buf as _,
-    header::{CONTENT_TYPE, LOCATION},
-    Method, Request, StatusCode, Uri, Version,
-};
-use mime::APPLICATION_JSON;
+use hyper::{body::Buf as _, header::LOCATION, Method, StatusCode, Uri};
 use serde::Serialize;
 
 use crate::{AppState, AUTH_PRIVATE_KEY, CONF};
@@ -33,34 +26,10 @@ impl AppState {
         account: &AccountInfo<'_>,
         redirect_url: &Uri,
     ) -> Response {
-        let Ok(account) = serde_json::to_string(account) else {
-            log::error!("Error Json serializing AccountInfo");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        };
-        let req = match Request::builder()
-            .version(Version::HTTP_2)
-            .method(method)
-            .uri(&*DB_USER)
-            .header(
-                CONTENT_TYPE,
-                HeaderValue::from_static(APPLICATION_JSON.as_ref()),
-            )
-            .body(account.into())
-        {
-            Ok(req) => req,
-            Err(e) => {
-                log::error!("error building request to db_user: {}", e);
-                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-            }
-        };
-
-        let rsp = match self.db_client.request(req).await {
-            Ok(rsp) => rsp,
-            Err(e) => {
-                log::error!("error making request to db_user: {}", e);
-                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-            }
-        };
+        let rsp = self
+            .db_client
+            .request_json(method, &DB_USER, account)
+            .await;
 
         if rsp.status().is_success() {
             let Ok(collected) = rsp.into_body().collect().await else {

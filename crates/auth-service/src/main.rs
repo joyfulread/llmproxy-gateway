@@ -29,6 +29,12 @@ static CAPTCHA_SECRET: LazyLock<String> = LazyLock::new(|| {
     let captcha_secret = std::fs::read_to_string(&CONF.captcha_secret).unwrap();
     captcha_secret.trim().to_string()
 });
+static EXPECTED_HOST_NAME: LazyLock<Vec<&str>> = LazyLock::new(|| {
+    CONF.captcha_expected_hostnames
+        .iter()
+        .map(|n| n.as_str())
+        .collect()
+});
 static AUTH_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
     LazyLock::new(|| auth::load_encoding_key(&CONF.auth_private_key).unwrap());
 const BODY_LIMIT: usize = CAPTCHA_MAX_LEN + 512;

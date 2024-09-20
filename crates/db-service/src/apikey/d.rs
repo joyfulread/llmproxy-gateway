@@ -5,7 +5,7 @@ use sea_orm::sqlx::types::Decimal;
 use sea_orm::{prelude::*, QuerySelect};
 use serde::Deserialize;
 
-use crate::account::refund_credit_txn;
+use crate::account::add_to_account_credits_txn;
 use crate::{begin_txn, commit_txn};
 
 use super::ApiKeyId;
@@ -30,14 +30,14 @@ pub async fn delete_api_key(
         Ok(credit) => credit,
     };
 
-    // this is the sub api
     if let Some(credit) = credit {
-        if let Err(e) = refund_credit_txn(&txn, delete.user_id, credit).await {
+        // return the credit (or deficit) of apikey to main account
+        if let Err(e) =
+            add_to_account_credits_txn(&txn, delete.user_id, credit, Decimal::ZERO).await
+        {
             log::error!("Failed to refund credit on api deletion: {:?}", e);
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
-
-        // TODO: record this somewhere in some transaction table
     }
 
     commit_txn!(txn);

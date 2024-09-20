@@ -1,3 +1,4 @@
+use sea_orm::sqlx::types::Decimal;
 use sea_orm_migration::{prelude::*, schema::*};
 
 use crate::{
@@ -20,10 +21,10 @@ impl MigrationTrait for Migration {
                     )
                     .col(integer(PendingTransactions::UserId))
                     .col(binary_len(PendingTransactions::ApiKeyId, 32))
-                    .col(boolean(PendingTransactions::IsSubKey))
-                    .col(unsigned(PendingTransactions::PromptTokens).default(0))
-                    .col(unsigned(PendingTransactions::CompletionTokens).default(0))
-                    .col(unsigned(PendingTransactions::DataUsage).default(0))
+                    .col(
+                        decimal_len(PendingTransactions::FrozenCredit, 20, 10)
+                            .default(Decimal::ZERO),
+                    )
                     .foreign_key(
                         ForeignKey::create()
                             .name("fk-pending_transactions-user_id")
@@ -39,6 +40,11 @@ impl MigrationTrait for Migration {
                             .to(ApiKey::Table, ApiKey::Id)
                             .on_delete(ForeignKeyAction::Restrict)
                             .on_update(ForeignKeyAction::Restrict),
+                    )
+                    .index(
+                        Index::create()
+                            .name("idx-pending_transactions-created_at")
+                            .col(PendingTransactions::CreatedAt),
                     )
                     .to_owned(),
             )
@@ -57,10 +63,8 @@ impl MigrationTrait for Migration {
 enum PendingTransactions {
     Table,
     Id,
-    UserId,
-    ApiKeyId,
-    IsSubKey,
-    PromptTokens,
-    CompletionTokens,
-    DataUsage,
+    UserId,   // Foreign key restrict
+    ApiKeyId, // Foreign key restrict
+    FrozenCredit,
+    CreatedAt,
 }

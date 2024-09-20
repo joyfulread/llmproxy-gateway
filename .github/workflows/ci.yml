@@ -48,6 +48,25 @@ jobs:
       - name: Build
         run: cargo build --release --all-targets
 
+      - name: Delete Old Artifacts
+        uses: actions/github-script@v6
+        id: artifact
+        with:
+          script: |
+            const res = await github.rest.actions.listArtifactsForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+            })
+
+            res.data.artifacts
+              .forEach(({ id }) => {
+                github.rest.actions.deleteArtifact({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  artifact_id: id,
+                })
+              })
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -60,10 +79,11 @@ jobs:
             target/release/openai-proxy
             target/release/auth-service
             target/release/email-service
-            target/release/mock-server
             target/release/static-web-server
             target/release/db-service
             target/release/api-service
+            target/release/openai-apikey-manager
+            target/release/migration
 
       - name: Run gateway tests
         run: |
@@ -86,3 +106,5 @@ jobs:
       - name: Other tests
         run: |
           cargo test --release -p openai-proxy
+          cargo test --release -p policy
+          cargo test --release -p models_list

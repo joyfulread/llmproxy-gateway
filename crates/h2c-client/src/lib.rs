@@ -1,4 +1,6 @@
 mod connector;
+#[cfg(feature = "axum-utils")]
+pub mod utils;
 
 use connector::H2cConnector;
 use hyper::body::Body;

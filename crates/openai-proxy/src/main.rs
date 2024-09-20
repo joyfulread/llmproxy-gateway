@@ -1,19 +1,21 @@
 mod error_responses;
 mod handler;
+mod lifecycle;
 mod openai;
-mod openai_chat;
 mod opts;
 mod parser;
 mod tokenizer;
-mod upstreams;
+mod upstream;
 
-use async_openai::config::OpenAIConfig;
+use auth::api_key::HMACKey;
 use axum::{body::Body, extract::DefaultBodyLimit, routing::post};
 use clap::Parser as _;
 use h2c_client::H2cClient;
 use handler::handle_chat_completion;
+use keystore::KeyStore;
 use opts::{Config, Opts};
 use parser::io::RingBody;
+use policy::{pricing::PricingPolicy, rate_limit::RateLimitPolicyTiers};
 use quic_proxy::{
     client::{
         config::{ProxyClientConfig, ProxyConfig},
@@ -31,7 +33,8 @@ use std::{
 };
 use tower_http::limit::RequestBodyLimitLayer;
 
-pub type OpenaiClient = openai::client::Client<RingBody, ProxyClient<RingBody>, OpenAIConfig>;
+pub type OpenaiClient = openai::client::Client<RingBody, ProxyClient<RingBody>>;
+pub const GRACEFUL_PERIOD: Duration = Duration::from_secs(5 * 60); // 5 minutes
 pub const REQUEST_BODY_LIMIT: usize = 20 * 1024 * 1024; // 20MB
 pub const REQUEST_MAX_FRAME_SIZE: u32 = 64 * 1024; // 64KB
 pub const REQUEST_MAX_SEND_BUF_SIZE: usize = 128 * 1024; // 128KB
@@ -47,10 +50,6 @@ pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let conf_file = std::fs::read(opts.config_file).unwrap();
     serde_yml::from_slice(&conf_file).unwrap()
 });
-pub static API_KEY: LazyLock<String> = LazyLock::new(|| {
-    let api_key = std::fs::read_to_string(&CONF.api_key_file).unwrap();
-    api_key.trim().to_string()
-});
 pub static BLOCKING_CLIENT: LazyLock<Client> = LazyLock::new(|| {
     ClientBuilder::new()
         .timeout(IMAGE_URL_TIMEOUT)
@@ -59,11 +58,19 @@ pub static BLOCKING_CLIENT: LazyLock<Client> = LazyLock::new(|| {
         .build()
         .expect("failed to build reqwest Client")
 });
+pub static API_KEY_SECRET: LazyLock<HMACKey> = LazyLock::new(|| {
+    let api_key_secret = std::fs::read_to_string(&CONF.api_key_secret).unwrap();
+    HMACKey::from_base64(api_key_secret.replace('\n', "").trim()).unwrap()
+});
 
 #[derive(Clone)]
 pub struct AppState {
     openai_provider: Arc<OpenaiClient>,
-    manager_client: Arc<H2cClient<Body>>,
+    key_store: KeyStore,
+    rate_limit_policy: Arc<RateLimitPolicyTiers>,
+    pricing_policy: Arc<PricingPolicy>,
+    db: Arc<H2cClient<Body>>,
+    manager: Arc<H2cClient<Body>>,
 }
 
 fn main() -> std::io::Result<()> {
@@ -84,6 +91,18 @@ fn main() -> std::io::Result<()> {
         key: CONF.key.clone(),
         cert: CONF.cert.clone(),
     })?;
+    let rate_limit_policy = Arc::new(
+        RateLimitPolicyTiers::from_reader(
+            std::fs::File::open(&CONF.rate_limit_policy).expect("failed to open rate limit policy"),
+        )
+        .expect("failed to load rate limit policy"),
+    );
+    let pricing_policy = Arc::new(
+        PricingPolicy::from_reader(
+            std::fs::File::open(&CONF.pricing_policy).expect("failed to open pricing policy"),
+        )
+        .expect("failed to load pricing policy"),
+    );
 
     rt.block_on(async move {
         let endpoint = quinn_client()?;
@@ -92,22 +111,31 @@ fn main() -> std::io::Result<()> {
                 .await
                 .expect("failed to init QUIC client");
 
-            let mut openai_config = OpenAIConfig::default().with_api_key(API_KEY.as_str());
-            if let Some(openai_base) = &CONF.openai_base {
-                openai_config = openai_config.with_api_base(openai_base.to_string());
-            }
-            let open_ai_client = OpenaiClient::new(http_client, openai_config);
+            let open_ai_client = OpenaiClient::new(http_client);
+
+            let db = Arc::new(h2c_client::client_h2c(
+                CONF.db_query_addr.clone(),
+                Default::default(),
+            )?);
+
+            let manager = Arc::new(h2c_client::client_h2c(
+                CONF.key_manager.clone(),
+                Default::default(),
+            )?);
 
             let state = AppState {
                 openai_provider: Arc::new(open_ai_client),
-                manager_client: Arc::new(
-                    h2c_client::client_h2c(CONF.manager_addr.clone(), Default::default())
-                        .expect("failed to init h2c client"),
-                ),
+                key_store: KeyStore::new(&CONF.redis)
+                    .await
+                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::NotConnected, e))?,
+                pricing_policy,
+                rate_limit_policy,
+                db,
+                manager,
             };
 
             let app = axum::Router::new()
-                .route("/chat/completions", post(handle_chat_completion))
+                .route("/v1/chat/completions", post(handle_chat_completion))
                 .layer(DefaultBodyLimit::disable())
                 .layer(RequestBodyLimitLayer::new(REQUEST_BODY_LIMIT))
                 .with_state(state);
@@ -115,6 +143,7 @@ fn main() -> std::io::Result<()> {
             let server_config = h2c_server::ServerConfig {
                 max_frame_size: Some(REQUEST_MAX_FRAME_SIZE),
                 max_send_buf_size: REQUEST_MAX_SEND_BUF_SIZE,
+                graceful_shutdown: Some(GRACEFUL_PERIOD),
                 ..Default::default()
             };
             if let Err(e) = h2c_server::run_server_h2c(&app, &CONF.bind, server_config).await {

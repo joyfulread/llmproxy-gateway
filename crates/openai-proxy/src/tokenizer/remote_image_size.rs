@@ -1,11 +1,9 @@
 use std::io::Read;
 
-use async_openai::types::ImageDetail;
 use reqwest::{blocking::Client, Url};
 
-use super::image::ImagePricingInfo;
+use super::{image::ImagePricingInfo, ImageDetail};
 
-// TODO: optimize with dynamic reading with limit.
 const IMAGE_SIZE_LIMIT: usize = 16 * 1024;
 
 /// WARNING: BLOCKING!!!!
@@ -51,7 +49,6 @@ fn get_limited(client: &Client, url: Url) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod test_image_size {
     use super::*;
-    use async_openai::types::ImageDetail;
     use reqwest::Url;
 
     use crate::BLOCKING_CLIENT;

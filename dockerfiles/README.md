@@ -175,3 +175,9 @@ chmod +x /etc/letsencrypt/renewal-hooks/post/01_reload_openai_proxy.sh
 - `https://entra.microsoft.com` Identity -> Overview -> Properties -> Manage security defaults -> Disabled
 - `https://entra.microsoft.com` Applications -> App registrations -> Certificates & secrets -> New client secret
 - `https://admin.exchange.microsoft.com` Powershell -> `New-ServicePrincipal` -> `Add-MailboxPermission`
+
+## Database建表
+
+```sh
+./binaries-linux-x86_64/migration up -u mysql://root:password@127.0.0.1:3306/llm4free
+```

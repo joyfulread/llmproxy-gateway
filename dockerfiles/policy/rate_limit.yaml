@@ -1,0 +1,127 @@
+tiers:
+  - hi: "10.00"
+    policy:
+      gpt-3.5-turbo:
+        rpm: 6
+        tpm: 4096
+        ipm: 3
+        rpd: 12
+        tpd: 8192
+        ipd: 5
+
+      gpt-4:
+        rpm: 6
+        tpm: 4096
+        ipm: 3
+        rpd: 12
+        tpd: 8192
+        ipd: 5
+
+      gpt-4-turbo:
+        rpm: 6
+        tpm: 4096
+        ipm: 3
+        rpd: 12
+        tpd: 8192
+        ipd: 5
+
+      gpt-4o:
+        rpm: 6
+        tpm: 4096
+        ipm: 3
+        rpd: 12
+        tpd: 8192
+        ipd: 5
+
+      gpt-4o-mini:
+        rpm: 6
+        tpm: 4096
+        ipm: 3
+        rpd: 12
+        tpd: 8192
+        ipd: 5
+
+  - lo: "10.00"
+    hi: "50.00"
+    policy:
+      gpt-3.5-turbo:
+        rpm: 9
+        tpm: 8192
+        ipm: 6
+        rpd: 24
+        tpd: 16384
+        ipd: 12
+
+      gpt-4:
+        rpm: 9
+        tpm: 8192
+        ipm: 6
+        rpd: 24
+        tpd: 16384
+        ipd: 12
+
+      gpt-4-turbo:
+        rpm: 9
+        tpm: 8192
+        ipm: 6
+        rpd: 24
+        tpd: 16384
+        ipd: 12
+
+      gpt-4o:
+        rpm: 9
+        tpm: 8192
+        ipm: 6
+        rpd: 24
+        tpd: 16384
+        ipd: 12
+
+      gpt-4o-mini:
+        rpm: 9
+        tpm: 8192
+        ipm: 6
+        rpd: 24
+        tpd: 16384
+        ipd: 12
+
+  - lo: "100.00"
+    policy:
+      gpt-3.5-turbo:
+        rpm: 12
+        tpm: 16384
+        ipm: 10
+        rpd: 72
+        tpd: 16384
+        ipd: 30
+
+      gpt-4:
+        rpm: 12
+        tpm: 16384
+        ipm: 10
+        rpd: 72
+        tpd: 16384
+        ipd: 30
+
+      gpt-4-turbo:
+        rpm: 12
+        tpm: 16384
+        ipm: 10
+        rpd: 72
+        tpd: 16384
+        ipd: 30
+
+      gpt-4o:
+        rpm: 12
+        tpm: 16384
+        ipm: 10
+        rpd: 72
+        tpd: 16384
+        ipd: 30
+
+      gpt-4o-mini:
+        rpm: 12
+        tpm: 16384
+        ipm: 10
+        rpd: 72
+        tpd: 16384
+        ipd: 30

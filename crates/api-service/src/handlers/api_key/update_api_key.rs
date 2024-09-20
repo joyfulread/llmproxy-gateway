@@ -5,10 +5,11 @@ use axum::{
     Json,
 };
 use endpoints::DB_DELETE_API_KEY;
+use h2c_client::utils::AxumHttpClient;
 use hyper::{Method, StatusCode};
 use serde::{Deserialize, Serialize};
 
-use crate::{auth_middleware::UserId, utils::make_db_request_json, AppState, API_KEY_SECRET};
+use crate::{auth_middleware::UserId, AppState, API_KEY_SECRET};
 
 use super::{validate_model_black_white_list, ApiKeyQuery, ModelBlackWhiteList};
 
@@ -45,19 +46,19 @@ pub async fn update_api_key(
         return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    let Ok(api_key) = API_KEY_SECRET.verify(user_id, full_key) else {
+    let Ok(api_key) = API_KEY_SECRET.verify(user_id, &full_key) else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    make_db_request_json(
-        &app,
-        Method::DELETE,
-        &DB_DELETE_API_KEY,
-        &UpdateApiKeyDetails {
-            id: &api_key.key,
-            model_black_white_list: model_black_white_list.as_deref(),
-            tag: req.tag.as_deref(),
-        },
-    )
-    .await
+    app.db_client
+        .request_json(
+            Method::DELETE,
+            &DB_DELETE_API_KEY,
+            &UpdateApiKeyDetails {
+                id: &api_key.key,
+                model_black_white_list: model_black_white_list.as_deref(),
+                tag: req.tag.as_deref(),
+            },
+        )
+        .await
 }

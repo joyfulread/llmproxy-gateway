@@ -22,11 +22,38 @@ services:
       - node-cert
       - node-key
 
+  dev-node:
+    build:
+      context: .
+      dockerfile: ./quic-proxy/Dockerfile
+      args:
+        - CONFIG_FILE=/openai-node-dev.conf
+    pull_policy: never
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+    ports:
+      - "8080:8080/udp"
+    configs:
+      - openai-node-dev.conf
+    secrets:
+      - node-cert
+      - node-key
+
 configs:
   openai-node.conf:
     content: |
       bind: "0.0.0.0:443"
       client_sni: "llm4free.com"
+      key: /run/secrets/node-key
+      cert: /run/secrets/node-cert
+  openai-node-dev.conf:
+    content: |
+      bind: "0.0.0.0:8080"
+      client_sni: "dev.llm4free.com"
       key: /run/secrets/node-key
       cert: /run/secrets/node-cert
 

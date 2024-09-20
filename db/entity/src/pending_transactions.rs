@@ -12,10 +12,8 @@ pub struct Model {
     pub user_id: i32,
     #[sea_orm(column_type = "Binary(32)")]
     pub api_key_id: Vec<u8>,
-    pub is_sub_key: i8,
-    pub prompt_tokens: u32,
-    pub completion_tokens: u32,
-    pub data_usage: u32,
+    #[sea_orm(column_type = "Decimal(Some((20, 10)))")]
+    pub frozen_credit: Decimal,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

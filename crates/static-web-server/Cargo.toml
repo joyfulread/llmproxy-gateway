@@ -13,6 +13,5 @@ tokio.workspace = true
 log.workspace = true
 env_logger.workspace = true
 net-parse.workspace = true
-url.workspace = true
 mime.workspace = true
 tower-http = { version = "0.5", features = ["fs"] }

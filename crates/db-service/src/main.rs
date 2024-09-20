@@ -1,4 +1,3 @@
-use account::get_account;
 use axum::routing::{delete, get, post, put};
 use clap::Parser as _;
 use endpoints::*;
@@ -6,7 +5,6 @@ use h2c_server::run_server_h2c;
 use opts::{Config, Opts};
 use sea_orm::{ConnectOptions, Database};
 use std::{sync::LazyLock, time::Duration};
-use user::{check_email_exist, check_user, create_user};
 
 pub mod account;
 pub mod apikey;
@@ -35,9 +33,12 @@ fn main() -> std::io::Result<()> {
             .expect("failed to conncet to database");
 
         let app = axum::Router::new()
-            // AUTH endpoints
-            .route(DB_CHECK_EMAIL.path(), get(check_email_exist))
-            .route(DB_USER.path(), post(create_user).get(check_user))
+            // USER endpoints
+            .route(DB_CHECK_EMAIL.path(), get(user::check_email_exist))
+            .route(
+                DB_USER.path(),
+                post(user::create_user).get(user::check_user),
+            )
             // APIKEY endpoints
             .route(DB_CREATE_API_KEY.path(), post(apikey::create_main_api_key))
             .route(
@@ -54,13 +55,22 @@ fn main() -> std::io::Result<()> {
                 get(apikey::update_api_key_details),
             )
             .route(DB_TOPUP_SUB_API_KEY.path(), put(apikey::topup_sub_api_key))
+            .route(DB_SPEND_SUB_API_KEY.path(), post(apikey::spend_sub_api_key))
             .route(DB_DELETE_API_KEY.path(), delete(apikey::delete_api_key))
             // ACCOUNT endpoints
-            .route(DB_GET_ACCOUNT.path(), get(get_account))
+            .route(DB_GET_ACCOUNT.path(), get(account::get_account))
             // PROXY endpoints
             .route(
                 DB_CREATE_PENDING_TRANSACTION.path(),
                 post(pending_transactions::create_pending_transaction),
+            )
+            .route(
+                DB_FREEZE_CREDIT.path(),
+                post(pending_transactions::freeze_credit),
+            )
+            .route(
+                DB_FINALIZE_TRANSACTION.path(),
+                post(pending_transactions::finalize_transaction),
             )
             .with_state(db);
 

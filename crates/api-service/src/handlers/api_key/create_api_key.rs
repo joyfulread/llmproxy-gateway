@@ -6,10 +6,11 @@ use axum::{
     Json,
 };
 use endpoints::{DB_CREATE_API_KEY, DB_CREATE_SUB_API_KEY};
+use h2c_client::utils::AxumHttpClient as _;
 use hyper::{Method, StatusCode};
 use serde::{Deserialize, Serialize};
 
-use crate::{auth_middleware::UserId, utils::make_db_request_json, AppState, API_KEY_SECRET};
+use crate::{auth_middleware::UserId, AppState, API_KEY_SECRET};
 
 use super::{validate_model_black_white_list, ModelBlackWhiteList};
 
@@ -49,7 +50,6 @@ pub async fn create_api_key(
     UserId(user_id): UserId,
     Json(params): Json<CreateApiKeyParams>,
 ) -> Response {
-    let api_key = API_KEY_SECRET.new_api_key(user_id, &mut rand::thread_rng());
     let model_black_white_list = match params.model_black_white_list {
         Some(ref bwl) => {
             let Some(bwl) = validate_model_black_white_list(bwl) else {
@@ -63,33 +63,35 @@ pub async fn create_api_key(
         if initial_credit.is_sign_negative() {
             return StatusCode::BAD_REQUEST.into_response();
         }
-        make_db_request_json(
-            &app,
-            Method::POST,
-            &DB_CREATE_SUB_API_KEY,
-            &CreateSubApiKey {
-                id: &api_key.key,
-                full_key: &api_key.full_key,
-                user_id,
-                model_black_white_list: model_black_white_list.as_deref(),
-                tag: params.tag.as_deref(),
-                initial_credit,
-            },
-        )
-        .await
+        let api_key = API_KEY_SECRET.new_sub_api_key(user_id, &mut rand::thread_rng());
+        app.db_client
+            .request_json(
+                Method::POST,
+                &DB_CREATE_SUB_API_KEY,
+                &CreateSubApiKey {
+                    id: &api_key.key,
+                    full_key: &api_key.full_key,
+                    user_id,
+                    model_black_white_list: model_black_white_list.as_deref(),
+                    tag: params.tag.as_deref(),
+                    initial_credit,
+                },
+            )
+            .await
     } else {
-        make_db_request_json(
-            &app,
-            Method::POST,
-            &DB_CREATE_API_KEY,
-            &CreateApiKey {
-                id: &api_key.key,
-                full_key: &api_key.full_key,
-                user_id,
-                model_black_white_list: model_black_white_list.as_deref(),
-                tag: params.tag.as_deref(),
-            },
-        )
-        .await
+        let api_key = API_KEY_SECRET.new_main_api_key(user_id, &mut rand::thread_rng());
+        app.db_client
+            .request_json(
+                Method::POST,
+                &DB_CREATE_API_KEY,
+                &CreateApiKey {
+                    id: &api_key.key,
+                    full_key: &api_key.full_key,
+                    user_id,
+                    model_black_white_list: model_black_white_list.as_deref(),
+                    tag: params.tag.as_deref(),
+                },
+            )
+            .await
     }
 }

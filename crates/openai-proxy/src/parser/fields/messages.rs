@@ -1,8 +1,8 @@
 use crate::{
     expect_event, ignore_fill_input,
+    openai::types::ChatCompletionRequestMessage,
     parser::{
-        chat_completion::ChatCompletionContext, fields::proto::ChatCompletionRequestMessage,
-        io::json_parse_error, ParseEvent, PushEventNotify,
+        chat_completion::ChatCompletionContext, io::json_parse_error, ParseEvent, PushEventNotify,
     },
     tokenizer::token_count_info,
 };
@@ -152,7 +152,7 @@ mod test_messages {
     #[tokio::test]
     async fn test_real_message() {
         let data = tokio::fs::read("tests/test_chat.json").await.unwrap();
-        let messages: Result<crate::parser::fields::proto::ChatCompletionRequestMessage<'_>, _> =
+        let messages: Result<super::ChatCompletionRequestMessage<'_>, _> =
             serde_json::from_slice(&data);
         messages.unwrap();
     }

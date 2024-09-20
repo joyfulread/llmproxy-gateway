@@ -36,12 +36,51 @@ services:
         max-file: "5"
     restart: unless-stopped
     depends_on:
+      - email-service
+      - auth-server
       - kvrocks
     configs:
       - auth-service.conf
     secrets:
       - auth_private_key
       - captcha_secret_key
+
+  db-service:
+    build:
+      context: ..
+      dockerfile: dockerfiles/db-service/Dockerfile
+    volumes:
+      - /var/run/mysqld:/var/run/mysqld
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
+    pull_policy: never
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+    configs:
+      - db-service.conf
+
+  api-service:
+    build:
+      context: ..
+      dockerfile: dockerfiles/api-service/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
+    pull_policy: never
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+    depends_on:
+      - db-service
+    configs:
+      - api-service.conf
+    secrets:
+      - apikey_base64key
 
   email-service:
     build:
@@ -61,7 +100,26 @@ services:
     secrets:
       - email_credentials
 
-  openai-proxy:
+  openai-apikey-manager:
+    build:
+      context: ..
+      dockerfile: dockerfiles/openai-apikey-manager/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
+    pull_policy: never
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+    configs:
+      - openai-apikey-manager.conf
+    secrets:
+      - email_credentials
+      - apikey_list
+
+  openai-proxy-0:
     build:
       context: ..
       dockerfile: dockerfiles/openai-proxy/Dockerfile
@@ -74,12 +132,46 @@ services:
         max-size: "10m"
         max-file: "5"
     restart: unless-stopped
+    depends_on:
+      - kvrocks
+      - db-service
+      - openai-apikey-manager
     configs:
-      - openai-proxy.conf
+      - source: openai-proxy-0.conf
+        target: /openai-proxy.conf
+      - pricing-policy
+      - rate-limit-policy
     secrets:
       - server_cert
       - server_key
-      - openai_apikey_0
+      - apikey_base64key
+
+  openai-proxy-1:
+    build:
+      context: ..
+      dockerfile: dockerfiles/openai-proxy/Dockerfile
+    volumes:
+      - /var/run/llm4free-sockets:/var/run/llm4free-sockets
+    pull_policy: never
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+    depends_on:
+      - kvrocks
+      - db-service
+      - openai-apikey-manager
+    configs:
+      - source: openai-proxy-1.conf
+        target: /openai-proxy.conf
+      - pricing-policy
+      - rate-limit-policy
+    secrets:
+      - server_cert
+      - server_key
+      - apikey_base64key
 
   static-web-server:
     build:
@@ -120,10 +212,22 @@ configs:
     file: ./auth-service/config.yaml
   email-service.conf:
     file: ./email-service/config.yaml
-  openai-proxy.conf:
-    file: ./openai-proxy/config.yaml
+  openai-proxy-0.conf:
+    file: ./openai-proxy/config-0.yaml
+  openai-proxy-1.conf:
+    file: ./openai-proxy/config-1.yaml
   static-web-server.conf:
     file: ./static-web-server/config.yaml
+  openai-apikey-manager.conf:
+    file: ./openai-apikey-manager/config.yaml
+  db-service.conf:
+    file: ./db-service/config.yaml
+  api-service.conf:
+    file: ./api-service/config.yaml
+  pricing-policy:
+    file: ./policy/pricing.yaml
+  rate-limit-policy:
+    file: ./policy/rate_limit.yaml
 
 secrets:
   server_cert:
@@ -138,7 +242,9 @@ secrets:
     file: /root/.secrets/privkeys/eddsa_auth_private.pem
   email_credentials:
     file: /root/.secrets/email/credentials.conf
-  openai_apikey_0:
-    file: /root/.secrets/openai/api_secret_0
   captcha_secret_key:
     file: /root/.secrets/captcha/secret_key
+  apikey_base64key:
+    file: /root/.secrets/privkeys/apikey_base64key
+  apikey_list:
+    file: /root/.secrets/openai/apikey_list

@@ -56,7 +56,7 @@ services:
               type: "query"
               name: "code"
           - path: "/signin/email"
-            backend: "auth_front"
+            backend: "auth_service"
             methods_allowed: ["POST"]
             # A Turnstile token can have up to 2048 characters.
             body_size_limit: 2560
@@ -65,7 +65,7 @@ services:
               duration: 60
             auth: null
           - path: "/signup/email"
-            backend: "auth_front"
+            backend: "auth_service"
             methods_allowed: ["POST"]
             # A Turnstile token can have up to 2048 characters.
             body_size_limit: 2560
@@ -74,7 +74,7 @@ services:
               duration: 60
             auth: null
           - path: "/signup/verify_email"
-            backend: "auth_front"
+            backend: "auth_service"
             methods_allowed: ["POST"]
             ip_rate_limit:
               limit: 20
@@ -105,7 +105,7 @@ backends:
   auth_server:
     up_streams:
       - addr: "unix:/tmp/auth-server.sock"
-  auth_front:
+  auth_service:
     up_streams:
       - addr: "unix:/tmp/auth-service.sock"
   api_service:

@@ -16,6 +16,7 @@ impl MigrationTrait for Migration {
                 table_auto(Account::Table)
                     .col(integer(Account::UserId).primary_key())
                     .col(decimal_len(Account::Credit, 20, 10).default(Decimal::ZERO))
+                    .col(decimal_len(Account::TotalCredit, 20, 10).default(Decimal::ZERO))
                     .col(decimal_len(Account::AccumulatedTopup, 20, 10).default(Decimal::ZERO))
                     .col(tiny_unsigned(Account::ApiKeyLimit).default(INITIAL_API_KEY_LIMIT))
                     .foreign_key(
@@ -42,6 +43,7 @@ impl MigrationTrait for Migration {
 pub enum Account {
     Table,
     UserId,
+    TotalCredit, // Only change on topup and actual consumption
     Credit,
     AccumulatedTopup,
     ApiKeyLimit,

@@ -17,6 +17,9 @@ sea-orm.workspace = true
 serde.workspace = true
 serde_yml.workspace = true
 tokio.workspace = true
-url.workspace = true
 
 bcrypt = "0.15"
+chrono = { version = "0.4", default-features = false, features = [
+    "std",
+    "now",
+] }

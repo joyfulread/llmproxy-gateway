@@ -4,9 +4,11 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+auth.workspace = true
 axum.workspace = true
 axum-extra.workspace = true
 clap.workspace = true
+endpoints.workspace = true
 env_logger.workspace = true
 eventsource-stream.workspace = true
 futures.workspace = true
@@ -16,26 +18,30 @@ http-body-util.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 json-stream-writer.workspace = true
+keystore.workspace = true
 log.workspace = true
 mime.workspace = true
 models_list.workspace = true
 net-parse.workspace = true
+openai-apikey-manager.workspace = true
+policy.workspace = true
 quic-proxy.workspace = true
+redis.workspace = true
+rust_decimal.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_yml.workspace = true
 tokio.workspace = true
 tokio-stream.workspace = true
-url.workspace = true
 
 actson = { git = "https://github.com/Congyuwang/actson-rs", features = [
     "tokio",
 ], rev = "cbd5a8c6e0893445184b8290f576e838b79b11d2" }
-async-openai = { package = "async-openai-types", version = "0.24.0" }
 async-ringbuf = "0.3.1"
 bytes = "1.7.1"
 data-url = "0.3.1"
 imagesize = "0.13.0"
+regex = "1.10"
 reqwest = { version = "0.12", default-features = false, features = [
     "http2",
     "json",
@@ -50,3 +56,4 @@ encoding_rs = "0.8.34"
 
 [dev-dependencies]
 serde_stacker = "0.1.11"
+async-openai = "0.24.0"

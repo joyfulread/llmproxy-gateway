@@ -20,7 +20,9 @@ members = [
     "crates/db-service",
     "crates/endpoints",
     "crates/api-service",
-    "models_list", "crates/openai-proxy-master", "crates/policy-service",
+    "models_list",
+    "crates/policy",
+    "crates/openai-apikey-manager",
 ]
 resolver = "2"
 
@@ -35,6 +37,8 @@ json-stream-writer = { path = "crates/json-stream-writer" }
 keystore = { path = "crates/keystore" }
 models_list = { path = "models_list" }
 net-parse = { path = "crates/net-parse" }
+openai-apikey-manager = { path = "crates/openai-apikey-manager" }
+policy = { path = "crates/policy" }
 quic-proxy = { path = "crates/quic-proxy" }
 tokio = { package = "tokio-runtime", path = "crates/tokio-runtime" }
 
@@ -90,4 +94,3 @@ serde_yml = "0.0.11"
 tower = { version = "0.4", default-features = false }
 tokio-crate = { package = "tokio", version = "1", features = ["full"] }
 tokio-stream = { version = "0.1", default-features = false }
-url = { version = "2.5", features = ["serde"] }

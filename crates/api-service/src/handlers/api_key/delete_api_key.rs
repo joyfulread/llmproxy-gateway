@@ -4,10 +4,11 @@ use axum::{
     response::{IntoResponse as _, Response},
 };
 use endpoints::DB_DELETE_API_KEY;
+use h2c_client::utils::AxumHttpClient as _;
 use hyper::{Method, StatusCode};
 use serde::Serialize;
 
-use crate::{auth_middleware::UserId, utils::make_db_request_json, AppState, API_KEY_SECRET};
+use crate::{auth_middleware::UserId, AppState, API_KEY_SECRET};
 
 use super::ApiKeyQuery;
 
@@ -26,18 +27,18 @@ pub async fn delete_api_key(
         return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    let Ok(api_key) = API_KEY_SECRET.verify(user_id, full_key) else {
+    let Ok(api_key) = API_KEY_SECRET.verify(user_id, &full_key) else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
 
-    make_db_request_json(
-        &app,
-        Method::DELETE,
-        &DB_DELETE_API_KEY,
-        &DeleteApiKey {
-            user_id,
-            api_key_id: api_key.key,
-        },
-    )
-    .await
+    app.db_client
+        .request_json(
+            Method::DELETE,
+            &DB_DELETE_API_KEY,
+            &DeleteApiKey {
+                user_id,
+                api_key_id: api_key.key,
+            },
+        )
+        .await
 }

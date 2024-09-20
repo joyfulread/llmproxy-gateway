@@ -204,13 +204,12 @@ async fn wildcard_others(req: Request) -> impl IntoResponse {
     (StatusCode::OK, req.uri().path().to_string()).into_response()
 }
 
-static AUTH_SIGNIN: LazyLock<url::Url> =
-    LazyLock::new(|| url::Url::try_from("https://www.example.com:8443/auth/signin").unwrap());
+static AUTH_SIGNIN: &str = "https://www.example.com:8443/auth/signin";
 static AUTH_PRIVATE_KEY: LazyLock<auth::EncodingKey> =
     LazyLock::new(|| auth::load_encoding_key("./keys/eddsa_mock-auth_private.pem").unwrap());
 const SIGNIN_CHALLENGE_VALID_FOR: u64 = 10;
 
-fn redirect_to_auth(user_id: u32, state: Arc<AppState>, url: &url::Url) -> Response {
+fn redirect_to_auth(user_id: u32, state: Arc<AppState>, url: &str) -> Response {
     // generate sign in challenge token valid
     let (claims, code_bytes) =
         SigninChallengeToken::new(user_id, SIGNIN_CHALLENGE_VALID_FOR, &mut rand::thread_rng());
@@ -235,9 +234,11 @@ fn redirect_to_auth(user_id: u32, state: Arc<AppState>, url: &url::Url) -> Respo
     });
 
     // redirect to auth service for the user to finish signin.
-    let mut url = url.clone();
-    url.query_pairs_mut().append_pair("code", &token);
-    (StatusCode::SEE_OTHER, [(LOCATION, url.as_str())]).into_response()
+    (
+        StatusCode::SEE_OTHER,
+        [(LOCATION, format!("{url}?code={token}"))],
+    )
+        .into_response()
 }
 
 async fn db_signup(
@@ -337,7 +338,7 @@ async fn signup(
         .unwrap()
         .insert(user_id, password.clone());
 
-    redirect_to_auth(user_id, state, &AUTH_SIGNIN)
+    redirect_to_auth(user_id, state, AUTH_SIGNIN)
 }
 
 async fn signin(
@@ -351,7 +352,7 @@ async fn signin(
         }
     };
 
-    redirect_to_auth(user_id, state, &AUTH_SIGNIN)
+    redirect_to_auth(user_id, state, AUTH_SIGNIN)
 }
 
 fn is_valid_email(email: &str) -> bool {

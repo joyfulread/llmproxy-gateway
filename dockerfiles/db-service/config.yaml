@@ -1,0 +1,3 @@
+bind: "unix:/var/run/llm4free-sockets/db-service.sock"
+db_conn: mysql://root:password@localhost:3306/llm4free?socket=/var/run/mysqld/mysqld.sock
+sqlx_logging: true
