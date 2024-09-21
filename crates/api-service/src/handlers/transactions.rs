@@ -38,7 +38,7 @@ pub async fn get_transactions(
     UserId(user_id): UserId,
     req: Bytes,
 ) -> Response {
-    if let Some(params) = serde_json::from_slice::<IsByUserId>(req.as_ref()).ok() {
+    if let Ok(params) = serde_json::from_slice::<IsByUserId>(req.as_ref()) {
         if user_id != params.user_id {
             app.db_client
                 .request_bytes(Method::GET, &DB_GET_TRANSACTIONS_BY_USER_ID, req)
@@ -46,8 +46,7 @@ pub async fn get_transactions(
         } else {
             StatusCode::UNAUTHORIZED.into_response()
         }
-    } else if let Some(params) = serde_json::from_slice::<GetTransactionByApiKey>(req.as_ref()).ok()
-    {
+    } else if let Ok(params) = serde_json::from_slice::<GetTransactionByApiKey>(req.as_ref()) {
         if let Ok(api_key_info) = API_KEY_SECRET.verify(user_id, &params.api_key) {
             app.db_client
                 .request_json(

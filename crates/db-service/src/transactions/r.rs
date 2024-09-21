@@ -4,6 +4,7 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
+use chrono::Days;
 use entity::{prelude::Transactions, transactions};
 use sea_orm::{prelude::*, FromQueryResult, QueryOrder, QuerySelect};
 use serde::{Deserialize, Serialize};
@@ -102,12 +103,18 @@ pub(crate) async fn find_transactions_by_user_id_txn<C: ConnectionTrait>(
     id_less_than: Option<u64>,
     limit: u64,
 ) -> Result<Vec<TransactionInfo>, DbErr> {
+    let start_of_date = date.date();
+    let end_of_date = start_of_date + Days::new(1);
     let mut query_filter = Transactions::find()
         .select_only()
         .columns(TRNASCTION_COLS)
         .filter(transactions::Column::UserId.eq(user_id as i32))
         .filter(transactions::Column::IsSubKey.eq(is_sub_key))
-        .filter(transactions::Column::DateTime.eq(date));
+        .filter(
+            transactions::Column::DateTime
+                .gte(start_of_date)
+                .and(transactions::Column::DateTime.lt(end_of_date)),
+        );
 
     if let Some(id_less_than) = id_less_than {
         query_filter = query_filter.filter(transactions::Column::Id.lt(id_less_than));
@@ -128,11 +135,17 @@ pub(crate) async fn find_transactions_by_api_key_txn<C: ConnectionTrait>(
     id_less_than: Option<u64>,
     limit: u64,
 ) -> Result<Vec<TransactionInfo>, DbErr> {
+    let start_of_date = date.date();
+    let end_of_date = start_of_date + Days::new(1);
     let mut query_filter = Transactions::find()
         .select_only()
         .columns(TRNASCTION_COLS)
         .filter(transactions::Column::ApiKeyId.eq(api_key_id.as_ref()))
-        .filter(transactions::Column::DateTime.eq(date));
+        .filter(
+            transactions::Column::DateTime
+                .gte(start_of_date)
+                .and(transactions::Column::DateTime.lt(end_of_date)),
+        );
 
     if let Some(id_less_than) = id_less_than {
         query_filter = query_filter.filter(transactions::Column::Id.lt(id_less_than));
