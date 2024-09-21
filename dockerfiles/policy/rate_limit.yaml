@@ -84,7 +84,7 @@ tiers:
         tpd: 16384
         ipd: 12
 
-  - lo: "100.00"
+  - lo: "50.00"
     policy:
       gpt-3.5-turbo:
         rpm: 12

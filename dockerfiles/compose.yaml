@@ -231,9 +231,9 @@ configs:
 
 secrets:
   server_cert:
-    file: /etc/letsencrypt/live/llm4free.com/fullchain.pem
+    file: /etc/letsencrypt/live/dev-api.llm4free.com/fullchain.pem
   server_key:
-    file: /etc/letsencrypt/live/llm4free.com/privkey.pem
+    file: /etc/letsencrypt/live/dev-api.llm4free.com/privkey.pem
   access_private_key:
     file: /root/.secrets/privkeys/eddsa_access_private.pem
   refresh_private_key:
