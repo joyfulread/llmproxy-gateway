@@ -14,7 +14,7 @@ use crate::apikey::ApiKeyId;
 #[derive(Deserialize)]
 pub struct ListTransactionByUserId {
     user_id: u32,
-    is_sub_key: bool,
+    is_sub_key: Option<bool>,
     date: Option<NaiveDate>,
     id_less_than: Option<u64>,
     limit: u64,
@@ -78,7 +78,8 @@ pub async fn get_transactions_by_api_key(
 }
 
 const MAX_LIMIT: u64 = 128;
-const TRNASCTION_COLS: [transactions::Column; 8] = [
+const TRNASCTION_COLS: [transactions::Column; 9] = [
+    transactions::Column::Id,
     transactions::Column::DateTime,
     transactions::Column::IsSubKey,
     transactions::Column::Model,
@@ -91,6 +92,7 @@ const TRNASCTION_COLS: [transactions::Column; 8] = [
 
 #[derive(FromQueryResult, Serialize)]
 pub struct TransactionInfo {
+    pub id: u64,
     pub date_time: DateTime,
     pub is_sub_key: i8,
     pub model: String,
@@ -104,22 +106,26 @@ pub struct TransactionInfo {
 pub(crate) async fn find_transactions_by_user_id_txn<C: ConnectionTrait>(
     txn: &C,
     user_id: u32,
-    is_sub_key: bool,
+    is_sub_key: Option<bool>,
     date: NaiveDate,
     id_less_than: Option<u64>,
     limit: u64,
 ) -> Result<Vec<TransactionInfo>, DbErr> {
-    let end_of_date = date + Days::new(1);
+    let next_day = date + Days::new(1);
     let mut query_filter = Transactions::find()
         .select_only()
         .columns(TRNASCTION_COLS)
-        .filter(transactions::Column::UserId.eq(user_id as i32))
-        .filter(transactions::Column::IsSubKey.eq(is_sub_key))
-        .filter(
-            transactions::Column::DateTime
-                .gte(date)
-                .and(transactions::Column::DateTime.lt(end_of_date)),
-        );
+        .filter(transactions::Column::UserId.eq(user_id as i32));
+
+    if let Some(is_sub_key) = is_sub_key {
+        query_filter = query_filter.filter(transactions::Column::IsSubKey.eq(is_sub_key));
+    }
+
+    query_filter = query_filter.filter(
+        transactions::Column::DateTime
+            .gte(date)
+            .and(transactions::Column::DateTime.lt(next_day)),
+    );
 
     if let Some(id_less_than) = id_less_than {
         query_filter = query_filter.filter(transactions::Column::Id.lt(id_less_than));
@@ -140,7 +146,7 @@ pub(crate) async fn find_transactions_by_api_key_txn<C: ConnectionTrait>(
     id_less_than: Option<u64>,
     limit: u64,
 ) -> Result<Vec<TransactionInfo>, DbErr> {
-    let end_of_date = date + Days::new(1);
+    let next_day = date + Days::new(1);
     let mut query_filter = Transactions::find()
         .select_only()
         .columns(TRNASCTION_COLS)
@@ -148,7 +154,7 @@ pub(crate) async fn find_transactions_by_api_key_txn<C: ConnectionTrait>(
         .filter(
             transactions::Column::DateTime
                 .gte(date)
-                .and(transactions::Column::DateTime.lt(end_of_date)),
+                .and(transactions::Column::DateTime.lt(next_day)),
         );
 
     if let Some(id_less_than) = id_less_than {

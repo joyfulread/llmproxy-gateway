@@ -71,6 +71,13 @@ impl MigrationTrait for Migration {
                     )
                     .index(
                         Index::create()
+                            .name("idx-transactions-user_id-date_time-id")
+                            .col(Transactions::UserId)
+                            .col(Transactions::DateTime)
+                            .col(Transactions::Id),
+                    )
+                    .index(
+                        Index::create()
                             .name("idx-transactions-user_id-is_sub_key-date_time-id")
                             .col(Transactions::UserId)
                             .col(Transactions::IsSubKey)
