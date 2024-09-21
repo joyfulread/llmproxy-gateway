@@ -21,7 +21,7 @@ impl ConccurencyPolicyTiers {
     pub fn from_reader<R: std::io::Read>(rdr: R) -> Result<Self, &'static str> {
         let tiers: ConccurencyPolicyTiers = match serde_yml::from_reader(rdr) {
             Ok(tiers) => tiers,
-            Err(_) => return Err("failed to parse rate limit policy tiers"),
+            Err(_) => return Err("failed to parse concurrency policy tiers"),
         };
         tiers.validate()?;
         Ok(tiers)

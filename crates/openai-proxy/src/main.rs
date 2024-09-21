@@ -108,7 +108,8 @@ fn main() -> std::io::Result<()> {
     );
     let concurrency_policy = Arc::new(
         ConccurencyPolicyTiers::from_reader(
-            std::fs::File::open(&CONF.pricing_policy).expect("failed to open concurrency policy"),
+            std::fs::File::open(&CONF.concurrency_policy)
+                .expect("failed to open concurrency policy"),
         )
         .expect("failed to load concurrency policy"),
     );
