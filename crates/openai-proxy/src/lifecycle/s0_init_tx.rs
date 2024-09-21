@@ -12,23 +12,26 @@ use hyper::StatusCode;
 use openai_apikey_manager::OpenAiCredential;
 use rust_decimal::Decimal;
 
-use super::{TxInfo, TxInit};
+use super::{
+    concurrency::{ConcurrencyLimiter, DEFAULT_CONCURRENCY_TTL},
+    TxInfo, TxInit,
+};
 
 impl AppState {
     pub async fn init_tx(&self, bearer: &str) -> Result<TxInit, Response> {
         let api_key_info = step0_verify_api_key(bearer)?;
-        let pending_transaction_response = step1_create_pending_tx(self, &api_key_info).await?;
-        let cred = step2_get_openai_api_key(self).await?;
+        let tx_response = step1_create_pending_tx(self, &api_key_info).await?;
+        let cred = step3_get_openai_api_key(self).await?;
+        step2_concurrency_limit(self, &api_key_info, &tx_response).await?;
         Ok(TxInit {
             tx_info: TxInfo {
-                transaction_id: pending_transaction_response.transaction_id,
-                accumulated_topup: pending_transaction_response.accumulated_topup,
-                sub_api_key_accumulated_topup: pending_transaction_response
-                    .sub_api_key_accumulated_topup,
+                transaction_id: tx_response.transaction_id,
+                accumulated_topup: tx_response.accumulated_topup,
+                sub_api_key_accumulated_topup: tx_response.sub_api_key_accumulated_topup,
             },
             api_key_info,
             cred,
-            model_black_white_list: pending_transaction_response.model_black_white_list,
+            model_black_white_list: tx_response.model_black_white_list,
         })
     }
 }
@@ -55,6 +58,54 @@ async fn step1_create_pending_tx(
     .await
 }
 
-async fn step2_get_openai_api_key(app: &AppState) -> Result<OpenAiCredential, Response> {
+async fn step2_concurrency_limit(
+    app: &AppState,
+    api_key_info: &ApiKeyInfo,
+    tx_response: &PendingTransactionResponse,
+) -> Result<(), Response> {
+    let limit = app
+        .concurrency_policy
+        .get_policy(
+            tx_response
+                .sub_api_key_accumulated_topup
+                .as_ref()
+                .unwrap_or(&tx_response.accumulated_topup),
+        )
+        .map_or_else(
+            || {
+                log::error!("Concurrency limit not found for sub key");
+                Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
+            },
+            Ok,
+        )?;
+    let limit_result = if api_key_info.is_sub_key {
+        // sub key
+        ConcurrencyLimiter(&app.key_store)
+            .start(&api_key_info.key, limit.get(), DEFAULT_CONCURRENCY_TTL)
+            .await
+    } else {
+        // main key
+        ConcurrencyLimiter(&app.key_store)
+            .start(
+                &api_key_info.user_id.to_be_bytes(),
+                limit.get(),
+                DEFAULT_CONCURRENCY_TTL,
+            )
+            .await
+    };
+    match limit_result {
+        Ok(true) => Ok(()),
+        Ok(false) => {
+            log::error!("Concurrency limit reached");
+            Err(StatusCode::TOO_MANY_REQUESTS.into_response())
+        }
+        Err(_) => {
+            log::error!("Concurrency limit not found for sub key");
+            Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
+        }
+    }
+}
+
+async fn step3_get_openai_api_key(app: &AppState) -> Result<OpenAiCredential, Response> {
     app.get_openai_api_key().await
 }

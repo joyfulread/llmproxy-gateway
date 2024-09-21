@@ -28,7 +28,6 @@ pub struct MinuteDayRateLimit {
 }
 
 impl MinuteDayRateLimiter<'_> {
-    /// Creates a new minute day rate limiter.
     pub async fn observe(
         &self,
         limit_key: &[u8],

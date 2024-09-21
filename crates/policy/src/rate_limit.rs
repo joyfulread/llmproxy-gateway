@@ -79,8 +79,12 @@ impl RateLimitPolicyTiers {
                 // safe unwrap because prev_hi is Some, and therefore i != 0,
                 // and therefore rule.lo.is_none() is false, since otherwise
                 // we would have returned an error above.
-                if prev_hi > rule.lo.unwrap() {
+                let current_lo = rule.lo.unwrap();
+                if prev_hi > current_lo {
                     return Err("rate limit policy rule overlap");
+                }
+                if prev_hi < current_lo {
+                    return Err("rate limit policy rule has gap");
                 }
             }
             prev_hi = rule.hi;

@@ -8,7 +8,10 @@ use rust_decimal::Decimal;
 
 use crate::{upstream::Finalize, AppState};
 
-use super::{TxInfoWithCompletionUsage, TxInfoWithDataUsage, TxInfoWithRateLimit};
+use super::{
+    concurrency::ConcurrencyLimiter, TxInfoWithCompletionUsage, TxInfoWithDataUsage,
+    TxInfoWithRateLimit,
+};
 
 impl Finalizable for TxInfoWithDataUsage {
     fn txid(&self) -> u64 {
@@ -112,13 +115,31 @@ fn exponential_backoff(retry: u64) -> Duration {
     Duration::from_secs(1 << retry)
 }
 
+// deregister concurrency counter
+async fn deregister_concurrency(app: &AppState, finalize: &Finalize<'_>) {
+    let api_key_info = finalize.api_key_info;
+    let limiter = ConcurrencyLimiter(&app.key_store);
+    let end_result = if api_key_info.is_sub_key {
+        // sub key
+        limiter.end(&api_key_info.key).await
+    } else {
+        // main key
+        limiter.end(&api_key_info.user_id.to_be_bytes()).await
+    };
+    if let Err(e) = end_result {
+        log::error!("failed to deregister concurrency: {}", e);
+    }
+}
+
 // finalize transaction
 pub trait Finalizable: Sized + Send + 'static {
     fn finalize(self, app: &AppState) {
         let app = app.clone();
         tokio::spawn(async move {
+            let finalize = &self.as_finalize();
+            deregister_concurrency(&app, finalize).await;
             for retry in 0..MAX_RETRY {
-                let res = app.finalize_tx(&self.as_finalize()).await;
+                let res = app.finalize_tx(finalize).await;
                 if res.status().is_success() {
                     return;
                 }

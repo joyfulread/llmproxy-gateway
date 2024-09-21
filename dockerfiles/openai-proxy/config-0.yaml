@@ -9,5 +9,6 @@ db_query_addr: "unix:/var/run/llm4free-sockets/db-service.sock"
 key_manager: "unix:/var/run/llm4free-sockets/openai-apikey-manager.sock"
 rate_limit_policy: "/rate-limit-policy"
 pricing_policy: "/pricing-policy"
+concurrency_policy: "/concurrency-policy"
 api_key_secret: /run/secrets/apikey_base64key
 redis: "unix:/var/run/llm4free-sockets/kvrocks.sock"
