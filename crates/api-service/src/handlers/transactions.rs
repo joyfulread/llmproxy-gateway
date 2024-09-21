@@ -40,7 +40,7 @@ pub async fn get_transactions(
                     Method::GET,
                     &DB_GET_TRANSACTIONS_BY_API_KEY,
                     &ListTransactionByApiKeyId {
-                        api_key_id: api_key_info.key,
+                        api_key_id: &api_key_info.key,
                         date: params.date,
                         id_less_than: params.id_less_than,
                         limit: params.limit,
@@ -80,8 +80,8 @@ pub struct ListTransactionByUserId {
 }
 
 #[derive(Serialize)]
-struct ListTransactionByApiKeyId {
-    api_key_id: RandBytes,
+struct ListTransactionByApiKeyId<'a> {
+    api_key_id: &'a RandBytes,
     date: Option<NaiveDate>,
     id_less_than: Option<u64>,
     limit: u64,

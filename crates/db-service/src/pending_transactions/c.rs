@@ -26,6 +26,7 @@ struct ApiKeyInfo {
     accumulated_topup: Decimal,
     sub_api_key_credit: Option<Decimal>,
     sub_api_key_accumulated_topup: Option<Decimal>,
+    model_black_white_list: Option<String>,
 }
 
 /// This response is returned to the policy service to
@@ -38,6 +39,8 @@ pub struct PendingTransactionResponse {
     accumulated_topup: Decimal,
     /// Historical accumulated topup of the sub api key.
     sub_api_key_accumulated_topup: Option<Decimal>,
+    /// Blacklist and whitelist of the model.
+    model_black_white_list: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -69,6 +72,7 @@ pub async fn create_pending_transaction(
         .filter(api_key::Column::Id.eq(create.api_key_id.as_ref()))
         .select_only()
         .column(api_key::Column::UserId)
+        .column(api_key::Column::ModelBlackWhiteList)
         .column(account::Column::Credit)
         .column(account::Column::AccumulatedTopup)
         .column_as(api_key::Column::Credit, "sub_api_key_credit")
@@ -133,6 +137,7 @@ pub async fn create_pending_transaction(
             transaction_id: pending_transaction.id,
             accumulated_topup: api_key_info.accumulated_topup,
             sub_api_key_accumulated_topup: api_key_info.sub_api_key_accumulated_topup,
+            model_black_white_list: api_key_info.model_black_white_list,
         }),
     )
         .into_response()

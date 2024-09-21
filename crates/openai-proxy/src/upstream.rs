@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use crate::{openai::headers::RateLimitInfo, AppState};
 use auth::{api_key::ApiKeyInfo, RandBytes};
 use axum::response::{IntoResponse as _, Response};
@@ -19,10 +21,18 @@ pub struct CreatePendingTransactionRequest {
 }
 
 #[derive(Deserialize)]
+#[serde(tag = "t", content = "l")]
+pub enum ModelBlackWhiteList {
+    BlackList(HashSet<String>),
+    WhiteList(HashSet<String>),
+}
+
+#[derive(Deserialize)]
 pub struct PendingTransactionResponse {
     pub transaction_id: u64,
     pub accumulated_topup: Decimal,
     pub sub_api_key_accumulated_topup: Option<Decimal>,
+    pub model_black_white_list: Option<ModelBlackWhiteList>,
 }
 
 #[derive(Serialize)]

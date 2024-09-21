@@ -7,7 +7,7 @@ use tokio::io::AsyncWrite;
 
 use crate::{
     bool_value, expect_event, float, ignore_fill_input, int, nullable, string,
-    tokenizer::TokenCountInfo,
+    tokenizer::TokenCountInfo, upstream::ModelBlackWhiteList,
 };
 
 use super::{
@@ -36,6 +36,7 @@ pub struct ChatCompletionContext {
     pub stream: Option<bool>, // some and true
     pub messages_count: usize,
     pub token_count_info: Vec<TokenCountInfo>,
+    pub(super) model_black_white_list: Option<ModelBlackWhiteList>,
     pub(super) text_bytes: usize, // we limit maximum number of bytes for text
 }
 
@@ -181,6 +182,20 @@ impl PushEventNotify for ChatCompletionField {
                 let model = string!(writer, parser, event);
                 if !GPT_MODELS.contains(&model) {
                     return Err(json_parse_error("invalid model name"));
+                }
+                if let Some(bwl) = &ctx.model_black_white_list {
+                    match bwl {
+                        ModelBlackWhiteList::BlackList(bl) => {
+                            if bl.contains(model) {
+                                return Err(json_parse_error("model in black list"));
+                            }
+                        }
+                        ModelBlackWhiteList::WhiteList(wl) => {
+                            if !wl.contains(model) {
+                                return Err(json_parse_error("model not in white list"));
+                            }
+                        }
+                    }
                 }
                 if ctx.model.replace(model.to_string()).is_some() {
                     return Err(json_parse_error("duplicate model field"));

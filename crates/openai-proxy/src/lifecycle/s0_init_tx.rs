@@ -12,17 +12,23 @@ use hyper::StatusCode;
 use openai_apikey_manager::OpenAiCredential;
 use rust_decimal::Decimal;
 
-use super::TxInit;
+use super::{TxInfo, TxInit};
 
 impl AppState {
     pub async fn init_tx(&self, bearer: &str) -> Result<TxInit, Response> {
         let api_key_info = step0_verify_api_key(bearer)?;
-        let tx_info = step1_create_pending_tx(self, &api_key_info).await?;
+        let pending_transaction_response = step1_create_pending_tx(self, &api_key_info).await?;
         let cred = step2_get_openai_api_key(self).await?;
         Ok(TxInit {
-            tx_info,
+            tx_info: TxInfo {
+                transaction_id: pending_transaction_response.transaction_id,
+                accumulated_topup: pending_transaction_response.accumulated_topup,
+                sub_api_key_accumulated_topup: pending_transaction_response
+                    .sub_api_key_accumulated_topup,
+            },
             api_key_info,
             cred,
+            model_black_white_list: pending_transaction_response.model_black_white_list,
         })
     }
 }
