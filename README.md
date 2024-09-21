@@ -12,6 +12,7 @@
 
 ## Todo
 - [x] multiple openai key
-- [ ] payment
+- [ ] payment and topup
+    - [ ] MAX apikey policy and update of it upon account topup
 - [ ] admin management (system email notification)
 - [ ] service monitoring (e.g. prometheus)
