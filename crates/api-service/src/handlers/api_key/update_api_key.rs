@@ -4,7 +4,7 @@ use axum::{
     response::{IntoResponse as _, Response},
     Json,
 };
-use endpoints::{DB_DELETE_API_KEY, DB_TOPUP_SUB_API_KEY};
+use endpoints::{DB_TOPUP_SUB_API_KEY, DB_UPDATE_API_KEY_DETAILS};
 use h2c_client::utils::AxumHttpClient;
 use hyper::{Method, StatusCode};
 use rust_decimal::Decimal;
@@ -53,8 +53,8 @@ pub async fn update_api_key(
 
     app.db_client
         .request_json(
-            Method::DELETE,
-            &DB_DELETE_API_KEY,
+            Method::PUT,
+            &DB_UPDATE_API_KEY_DETAILS,
             &UpdateApiKeyDetails {
                 id: &api_key.key,
                 model_black_white_list: model_black_white_list.as_deref(),
@@ -95,7 +95,7 @@ pub async fn topup_api_key(
 
     app.db_client
         .request_json(
-            Method::POST,
+            Method::PUT,
             &DB_TOPUP_SUB_API_KEY,
             &TopupSubApiKey {
                 user_id,
