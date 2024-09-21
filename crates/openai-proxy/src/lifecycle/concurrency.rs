@@ -11,6 +11,14 @@ static END_SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(END_LUA));
 
 pub struct ConcurrencyLimiter<'a>(pub &'a KeyStore);
 
+#[inline]
+fn concurrency_key(limit_key: &[u8]) -> Vec<u8> {
+    let mut key = Vec::with_capacity(limit_key.len() + 12);
+    key.extend_from_slice(b"concurrency:");
+    key.extend_from_slice(limit_key);
+    key
+}
+
 impl ConcurrencyLimiter<'_> {
     /// If the limit exceeds, returns false.
     pub async fn start(
@@ -20,7 +28,7 @@ impl ConcurrencyLimiter<'_> {
         ttl: u32,
     ) -> Result<bool, &'static str> {
         let result: Result<bool, _> = START_SCRIPT
-            .key(limit_key)
+            .key(concurrency_key(limit_key))
             .arg(limit)
             .arg(ttl)
             .invoke_async(&mut self.0.inner().clone())
@@ -37,7 +45,7 @@ impl ConcurrencyLimiter<'_> {
 
     pub async fn end(&self, limit_key: &[u8]) -> Result<(), &'static str> {
         let result: Result<(), _> = END_SCRIPT
-            .key(limit_key)
+            .key(concurrency_key(limit_key))
             .invoke_async(&mut self.0.inner().clone())
             .await;
 

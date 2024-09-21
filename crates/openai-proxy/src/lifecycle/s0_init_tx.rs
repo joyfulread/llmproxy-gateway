@@ -100,7 +100,7 @@ async fn step2_concurrency_limit(
             Err(StatusCode::TOO_MANY_REQUESTS.into_response())
         }
         Err(_) => {
-            log::error!("Concurrency limit not found for sub key");
+            log::error!("Error executing concurrency limit");
             Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
         }
     }
