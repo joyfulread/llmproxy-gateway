@@ -4,7 +4,7 @@ use axum::{
     extract::State,
     response::{IntoResponse as _, Response},
 };
-use chrono::NaiveDateTime;
+use chrono::NaiveDate;
 use endpoints::{DB_GET_TRANSACTIONS_BY_API_KEY, DB_GET_TRANSACTIONS_BY_USER_ID};
 use h2c_client::utils::AxumHttpClient as _;
 use hyper::{Method, StatusCode};
@@ -20,7 +20,7 @@ pub struct IsByUserId {
 #[derive(Deserialize)]
 pub struct GetTransactionByApiKey {
     api_key: String,
-    date: NaiveDateTime,
+    date: Option<NaiveDate>,
     id_less_than: Option<u64>,
     limit: u64,
 }
@@ -28,7 +28,7 @@ pub struct GetTransactionByApiKey {
 #[derive(Serialize)]
 struct ListTransactionByApiKeyId {
     api_key_id: RandBytes,
-    date: NaiveDateTime,
+    date: Option<NaiveDate>,
     id_less_than: Option<u64>,
     limit: u64,
 }

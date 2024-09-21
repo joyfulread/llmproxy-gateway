@@ -1,3 +1,4 @@
+use chrono::Local;
 use entity::transactions;
 use sea_orm::{prelude::*, Set};
 
@@ -14,6 +15,7 @@ pub(crate) async fn create_transaction<C: ConnectionTrait>(
     token_cost: Decimal,
     data_cost: Decimal,
 ) -> Result<transactions::Model, DbErr> {
+    let local_date_time = Local::now().naive_local();
     transactions::ActiveModel {
         user_id: Set(api_key_info.user_id as i32),
         api_key_id: Set(api_key_info.key.to_vec()),
@@ -24,6 +26,7 @@ pub(crate) async fn create_transaction<C: ConnectionTrait>(
         data_usage: Set(data_usage),
         token_cost: Set(token_cost),
         data_cost: Set(data_cost),
+        date_time: Set(local_date_time),
         ..Default::default()
     }
     .insert(txn)

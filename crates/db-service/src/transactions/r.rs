@@ -4,7 +4,7 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use chrono::Days;
+use chrono::{Days, Local, NaiveDate};
 use entity::{prelude::Transactions, transactions};
 use sea_orm::{prelude::*, FromQueryResult, QueryOrder, QuerySelect};
 use serde::{Deserialize, Serialize};
@@ -15,7 +15,7 @@ use crate::apikey::ApiKeyId;
 pub struct ListTransactionByUserId {
     user_id: u32,
     is_sub_key: bool,
-    date: DateTime,
+    date: Option<NaiveDate>,
     id_less_than: Option<u64>,
     limit: u64,
 }
@@ -24,11 +24,14 @@ pub async fn get_transactions_by_user_id(
     State(db): State<DatabaseConnection>,
     Json(query): Json<ListTransactionByUserId>,
 ) -> Response {
+    let date = query
+        .date
+        .unwrap_or_else(|| Local::now().naive_local().date());
     match find_transactions_by_user_id_txn(
         &db,
         query.user_id,
         query.is_sub_key,
-        query.date,
+        date,
         query.id_less_than,
         query.limit,
     )
@@ -45,7 +48,7 @@ pub async fn get_transactions_by_user_id(
 #[derive(Deserialize)]
 pub struct ListTransactionByApiKeyId {
     api_key_id: ApiKeyId,
-    date: DateTime,
+    date: Option<NaiveDate>,
     id_less_than: Option<u64>,
     limit: u64,
 }
@@ -54,10 +57,13 @@ pub async fn get_transactions_by_api_key(
     State(db): State<DatabaseConnection>,
     Json(query): Json<ListTransactionByApiKeyId>,
 ) -> Response {
+    let date = query
+        .date
+        .unwrap_or_else(|| Local::now().naive_local().date());
     match find_transactions_by_api_key_txn(
         &db,
         &query.api_key_id,
-        query.date,
+        date,
         query.id_less_than,
         query.limit,
     )
@@ -99,12 +105,11 @@ pub(crate) async fn find_transactions_by_user_id_txn<C: ConnectionTrait>(
     txn: &C,
     user_id: u32,
     is_sub_key: bool,
-    date: DateTime,
+    date: NaiveDate,
     id_less_than: Option<u64>,
     limit: u64,
 ) -> Result<Vec<TransactionInfo>, DbErr> {
-    let start_of_date = date.date();
-    let end_of_date = start_of_date + Days::new(1);
+    let end_of_date = date + Days::new(1);
     let mut query_filter = Transactions::find()
         .select_only()
         .columns(TRNASCTION_COLS)
@@ -112,7 +117,7 @@ pub(crate) async fn find_transactions_by_user_id_txn<C: ConnectionTrait>(
         .filter(transactions::Column::IsSubKey.eq(is_sub_key))
         .filter(
             transactions::Column::DateTime
-                .gte(start_of_date)
+                .gte(date)
                 .and(transactions::Column::DateTime.lt(end_of_date)),
         );
 
@@ -131,19 +136,18 @@ pub(crate) async fn find_transactions_by_user_id_txn<C: ConnectionTrait>(
 pub(crate) async fn find_transactions_by_api_key_txn<C: ConnectionTrait>(
     txn: &C,
     api_key_id: &ApiKeyId,
-    date: DateTime,
+    date: NaiveDate,
     id_less_than: Option<u64>,
     limit: u64,
 ) -> Result<Vec<TransactionInfo>, DbErr> {
-    let start_of_date = date.date();
-    let end_of_date = start_of_date + Days::new(1);
+    let end_of_date = date + Days::new(1);
     let mut query_filter = Transactions::find()
         .select_only()
         .columns(TRNASCTION_COLS)
         .filter(transactions::Column::ApiKeyId.eq(api_key_id.as_ref()))
         .filter(
             transactions::Column::DateTime
-                .gte(start_of_date)
+                .gte(date)
                 .and(transactions::Column::DateTime.lt(end_of_date)),
         );
 

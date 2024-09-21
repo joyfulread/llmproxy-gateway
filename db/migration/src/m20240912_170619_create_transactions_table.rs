@@ -52,7 +52,7 @@ impl MigrationTrait for Migration {
                     .table(Transactions::Table)
                     .if_not_exists()
                     .col(big_unsigned(Transactions::Id).auto_increment())
-                    .col(date_time(Transactions::DateTime).default(Expr::current_timestamp()))
+                    .col(date_time(Transactions::DateTime))
                     .col(integer(Transactions::UserId))
                     .col(binary_len(Transactions::ApiKeyId, 32))
                     .col(boolean(Transactions::IsSubKey))
