@@ -50,6 +50,7 @@ impl AppState {
             tx_info: info.tx_info,
             api_key_info: info.api_key_info,
             data_usage: info.data_usage,
+            data_pricing: info.data_pricing,
             model: info.model,
             pricing: info.pricing,
             token_count: info.token_count,

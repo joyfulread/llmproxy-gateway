@@ -1,5 +1,5 @@
 use crate::{openai::headers::RateLimitInfo, AppState};
-use auth::RandBytes;
+use auth::{api_key::ApiKeyInfo, RandBytes};
 use axum::response::{IntoResponse as _, Response};
 use bytes::Bytes;
 use endpoints::*;
@@ -39,10 +39,15 @@ pub struct FreezeCredit {
 }
 
 #[derive(Serialize)]
-pub struct Finalize {
+pub struct Finalize<'a> {
     pub txid: u64,
-    pub credit_type: CreditType,
-    pub spend_amount: Decimal,
+    pub api_key_info: &'a ApiKeyInfo,
+    pub model: &'a str,
+    pub prompt_tokens: u32,
+    pub completion_tokens: u32,
+    pub data_usage: u32,
+    pub token_cost: Decimal,
+    pub data_cost: Decimal,
 }
 
 impl AppState {
@@ -83,7 +88,7 @@ impl AppState {
         }
     }
 
-    pub async fn finalize_tx(&self, finalize: &Finalize) -> Response {
+    pub async fn finalize_tx(&self, finalize: &Finalize<'_>) -> Response {
         self.db
             .request_json(Method::POST, &DB_FINALIZE_TRANSACTION, finalize)
             .await

@@ -14,7 +14,7 @@ use h2c_client::H2cClient;
 use h2c_server::run_server_h2c;
 use handlers::{
     create_api_key::create_api_key, delete_api_key::delete_api_key, get_account_info,
-    read_api_key::get_api_key, update_api_key::update_api_key,
+    get_transactions, read_api_key::get_api_key, update_api_key::update_api_key,
 };
 use opts::{Config, Opts};
 
@@ -58,6 +58,7 @@ fn main() -> std::io::Result<()> {
                 .delete(delete_api_key),
         )
         .route("/account", get(get_account_info))
+        .route("/transactions", get(get_transactions))
         .layer(middleware::from_fn(auth_middleware));
 
     let app = axum::Router::new()

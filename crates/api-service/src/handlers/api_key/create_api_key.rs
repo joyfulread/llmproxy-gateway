@@ -64,7 +64,8 @@ pub async fn create_api_key(
             return StatusCode::BAD_REQUEST.into_response();
         }
         let api_key = API_KEY_SECRET.new_sub_api_key(user_id, &mut rand::thread_rng());
-        app.db_client
+        let response = app
+            .db_client
             .request_json(
                 Method::POST,
                 &DB_CREATE_SUB_API_KEY,
@@ -77,10 +78,16 @@ pub async fn create_api_key(
                     initial_credit,
                 },
             )
-            .await
+            .await;
+        if response.status().is_success() {
+            (response.status(), api_key.full_key).into_response()
+        } else {
+            response
+        }
     } else {
         let api_key = API_KEY_SECRET.new_main_api_key(user_id, &mut rand::thread_rng());
-        app.db_client
+        let response = app
+            .db_client
             .request_json(
                 Method::POST,
                 &DB_CREATE_API_KEY,
@@ -92,6 +99,11 @@ pub async fn create_api_key(
                     tag: params.tag.as_deref(),
                 },
             )
-            .await
+            .await;
+        if response.status().is_success() {
+            (response.status(), api_key.full_key).into_response()
+        } else {
+            response
+        }
     }
 }

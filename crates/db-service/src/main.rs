@@ -11,6 +11,7 @@ pub mod apikey;
 pub mod macros;
 pub mod opts;
 pub mod pending_transactions;
+pub mod transactions;
 pub mod user;
 pub mod utils;
 
@@ -70,6 +71,15 @@ fn main() -> std::io::Result<()> {
             .route(
                 DB_FINALIZE_TRANSACTION.path(),
                 post(pending_transactions::finalize_transaction),
+            )
+            // TRANSACTIONS endpoints
+            .route(
+                DB_GET_TRANSACTIONS_BY_USER_ID.path(),
+                get(transactions::get_transactions_by_user_id),
+            )
+            .route(
+                DB_GET_TRANSACTIONS_BY_API_KEY.path(),
+                get(transactions::get_transactions_by_api_key),
             )
             .with_state(db);
 

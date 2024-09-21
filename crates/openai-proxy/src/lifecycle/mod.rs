@@ -4,6 +4,7 @@
 use auth::api_key::ApiKeyInfo;
 use openai_apikey_manager::OpenAiCredential;
 use policy::pricing::ModelPricing;
+use rust_decimal::Decimal;
 
 use crate::{
     openai::{headers::RateLimitInfoWithImage, types::CompletionUsage},
@@ -30,6 +31,7 @@ pub struct TxInfoWithDataUsage {
     pub tx_info: PendingTransactionResponse,
     pub api_key_info: ApiKeyInfo,
     pub data_usage: DataUsage,
+    pub data_pricing: Decimal,
 }
 
 impl TxInfoWithDataUsage {
@@ -43,6 +45,7 @@ impl TxInfoWithDataUsage {
             tx_info: self.tx_info,
             api_key_info: self.api_key_info,
             data_usage: self.data_usage,
+            data_pricing: self.data_pricing,
             model,
             pricing,
             token_count,
@@ -55,6 +58,7 @@ pub struct TxInfoWithTokenEstimate {
     pub tx_info: PendingTransactionResponse,
     pub api_key_info: ApiKeyInfo,
     pub data_usage: DataUsage,
+    pub data_pricing: Decimal,
     pub model: String,
     pub pricing: ModelPricing,
     pub token_count: TokenCount,
@@ -66,6 +70,7 @@ impl TxInfoWithTokenEstimate {
             tx_info: self.tx_info,
             api_key_info: self.api_key_info,
             data_usage: self.data_usage,
+            data_pricing: self.data_pricing,
         }
     }
 }
@@ -75,6 +80,7 @@ pub struct TxInfoWithRateLimit {
     pub tx_info: PendingTransactionResponse,
     pub api_key_info: ApiKeyInfo,
     pub data_usage: DataUsage,
+    pub data_pricing: Decimal,
     pub model: String,
     pub pricing: ModelPricing,
     pub token_count: TokenCount,
@@ -87,6 +93,7 @@ impl TxInfoWithRateLimit {
             tx_info: self.tx_info,
             api_key_info: self.api_key_info,
             data_usage: self.data_usage,
+            data_pricing: self.data_pricing,
         }
     }
 
@@ -98,6 +105,7 @@ impl TxInfoWithRateLimit {
             txid: self.tx_info.transaction_id,
             api_key_info: self.api_key_info,
             data_usage: self.data_usage,
+            data_pricing: self.data_pricing,
             model: self.model,
             pricing: self.pricing,
             rate_limit_info: self.rate_limit_info,
@@ -111,6 +119,7 @@ pub struct TxInfoWithCompletionUsage {
     pub txid: u64,
     pub api_key_info: ApiKeyInfo,
     pub data_usage: DataUsage,
+    pub data_pricing: Decimal,
     pub model: String,
     pub pricing: ModelPricing,
     pub rate_limit_info: RateLimitInfoWithImage,

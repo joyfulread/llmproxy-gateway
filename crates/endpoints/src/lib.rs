@@ -28,6 +28,10 @@ pub static DB_FREEZE_CREDIT: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/freeze_credit"));
 pub static DB_FINALIZE_TRANSACTION: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/finalize_transaction"));
+pub static DB_GET_TRANSACTIONS_BY_USER_ID: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/get_transactions_by_user_id"));
+pub static DB_GET_TRANSACTIONS_BY_API_KEY: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/get_transactions_by_api_key"));
 
 // mail service
 pub static MAIL_SEND_EMAIL: LazyLock<Uri> =
