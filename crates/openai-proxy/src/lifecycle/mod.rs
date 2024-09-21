@@ -10,7 +10,7 @@ use crate::{
     openai::{headers::RateLimitInfoWithImage, types::CompletionUsage},
     parser::DataUsage,
     tokenizer::TokenCount,
-    upstream::PendingTransactionResponse,
+    upstream::ModelBlackWhiteList,
 };
 pub mod rate_limiter;
 mod s0_init_tx;
@@ -19,16 +19,23 @@ mod s2_finalize_tx;
 
 pub use s2_finalize_tx::Finalizable;
 
+pub struct TxInfo {
+    pub transaction_id: u64,
+    pub accumulated_topup: Decimal,
+    pub sub_api_key_accumulated_topup: Option<Decimal>,
+}
+
 #[must_use]
 pub struct TxInit {
-    pub tx_info: PendingTransactionResponse,
+    pub tx_info: TxInfo,
     pub api_key_info: ApiKeyInfo,
     pub cred: OpenAiCredential,
+    pub model_black_white_list: Option<ModelBlackWhiteList>,
 }
 
 #[must_use]
 pub struct TxInfoWithDataUsage {
-    pub tx_info: PendingTransactionResponse,
+    pub tx_info: TxInfo,
     pub api_key_info: ApiKeyInfo,
     pub data_usage: DataUsage,
     pub data_pricing: Decimal,
@@ -55,7 +62,7 @@ impl TxInfoWithDataUsage {
 
 #[must_use]
 pub struct TxInfoWithTokenEstimate {
-    pub tx_info: PendingTransactionResponse,
+    pub tx_info: TxInfo,
     pub api_key_info: ApiKeyInfo,
     pub data_usage: DataUsage,
     pub data_pricing: Decimal,
@@ -77,7 +84,7 @@ impl TxInfoWithTokenEstimate {
 
 #[must_use]
 pub struct TxInfoWithRateLimit {
-    pub tx_info: PendingTransactionResponse,
+    pub tx_info: TxInfo,
     pub api_key_info: ApiKeyInfo,
     pub data_usage: DataUsage,
     pub data_pricing: Decimal,

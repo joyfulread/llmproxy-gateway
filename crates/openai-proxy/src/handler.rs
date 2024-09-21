@@ -24,6 +24,7 @@ use crate::{
         parse_chat_completion, DataUsage, RequestInfo, ShouldSend,
     },
     tokenizer::{get_token_counter, TokenCount, TokenCountInfo},
+    upstream::ModelBlackWhiteList,
     AppState,
 };
 
@@ -44,7 +45,9 @@ pub async fn handle_chat_completion(
     };
     let openai_cred = init_state.cred;
 
-    let (parse_result, data_usage) = app.proxy_request(body, &openai_cred).await;
+    let (parse_result, data_usage) = app
+        .proxy_request(body, &openai_cred, init_state.model_black_white_list)
+        .await;
     let data_pricing = app.pricing_policy.data_pricing_per_byte();
 
     let state_with_data_usage = TxInfoWithDataUsage {
@@ -118,6 +121,7 @@ impl AppState {
         &self,
         body: Body,
         cred: &OpenAiCredential,
+        model_black_white_list: Option<ModelBlackWhiteList>,
     ) -> (
         Result<
             (
@@ -149,7 +153,7 @@ impl AppState {
 
         // read from user response, parse json, and write to openai
         let (parse_result, data_usage) =
-            parse_chat_completion(inbound_reader, outbound_writer).await;
+            parse_chat_completion(inbound_reader, outbound_writer, model_black_white_list).await;
 
         // error transformation.
         let result = match parse_result {
