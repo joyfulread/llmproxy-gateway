@@ -274,6 +274,21 @@ tiers:{tiers_entries}
     }
 
     #[test]
+    fn test_policy_gapping_tiers() {
+        let policy_yaml = generate_rate_limit_policy_yaml(
+            &GPT_MODELS_CATEGORIES,
+            &[
+                (None, Some("100.00"), DUMMY_POLICY_1.clone()),
+                (Some("150.00"), None, DUMMY_POLICY_2.clone()),
+            ],
+        );
+        let cursor = Cursor::new(policy_yaml);
+        let tiers = RateLimitPolicyTiers::from_reader(cursor);
+        assert!(tiers.is_err());
+        assert_eq!(tiers.unwrap_err(), "rate limit policy rule has gap");
+    }
+
+    #[test]
     fn test_get_policy() {
         let policy_yaml = generate_rate_limit_policy_yaml(
             &GPT_MODELS_CATEGORIES,
