@@ -165,6 +165,7 @@ dependencies = [
  "async-trait",
  "auth",
  "axum",
+ "chrono",
  "clap",
  "endpoints",
  "env_logger",
@@ -2420,6 +2421,7 @@ dependencies = [
 name = "migration"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "sea-orm-migration",
  "tokio-runtime",
 ]

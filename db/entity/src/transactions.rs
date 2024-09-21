@@ -3,15 +3,17 @@
 use sea_orm::entity::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
-#[sea_orm(table_name = "transacions")]
+#[sea_orm(table_name = "transactions")]
 pub struct Model {
-    pub created_at: DateTimeUtc,
-    pub updated_at: DateTimeUtc,
     #[sea_orm(primary_key)]
     pub id: u64,
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub date_time: DateTime,
     pub user_id: i32,
     #[sea_orm(column_type = "Binary(32)")]
     pub api_key_id: Vec<u8>,
+    pub is_sub_key: i8,
+    pub model: String,
     pub prompt_tokens: u32,
     pub completion_tokens: u32,
     pub data_usage: u32,
@@ -22,21 +24,6 @@ pub struct Model {
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {
-    #[sea_orm(
-        belongs_to = "super::user::Entity",
-        from = "Column::UserId",
-        to = "super::user::Column::Id",
-        on_update = "Cascade",
-        on_delete = "Cascade"
-    )]
-    User,
-}
-
-impl Related<super::user::Entity> for Entity {
-    fn to() -> RelationDef {
-        Relation::User.def()
-    }
-}
+pub enum Relation {}
 
 impl ActiveModelBehavior for ActiveModel {}

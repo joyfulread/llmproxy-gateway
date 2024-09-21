@@ -8,6 +8,11 @@ pub mod delete_api_key;
 pub mod read_api_key;
 pub mod update_api_key;
 
+pub use create_api_key::*;
+pub use delete_api_key::*;
+pub use read_api_key::*;
+pub use update_api_key::*;
+
 #[derive(Deserialize)]
 pub struct ApiKeyQuery {
     api_key: Option<String>,

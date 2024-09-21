@@ -45,11 +45,13 @@ pub async fn handle_chat_completion(
     let openai_cred = init_state.cred;
 
     let (parse_result, data_usage) = app.proxy_request(body, &openai_cred).await;
+    let data_pricing = app.pricing_policy.data_pricing_per_byte();
 
     let state_with_data_usage = TxInfoWithDataUsage {
         tx_info: init_state.tx_info,
         api_key_info: init_state.api_key_info,
         data_usage,
+        data_pricing,
     };
 
     let (openai_response, should_send, info) = match parse_result {

@@ -5,5 +5,5 @@ pub mod prelude;
 pub mod account;
 pub mod api_key;
 pub mod pending_transactions;
-pub mod transacions;
+pub mod transactions;
 pub mod user;

@@ -4,6 +4,7 @@ use base64::{
 };
 use rand::Rng;
 use ring::hmac::HMAC_SHA256;
+use serde::Serialize;
 
 use crate::RandBytes;
 
@@ -16,7 +17,7 @@ pub struct ApiKey {
     pub full_key: String,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Serialize)]
 pub struct ApiKeyInfo {
     pub key: RandBytes,
     pub user_id: u32,

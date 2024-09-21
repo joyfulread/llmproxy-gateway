@@ -4,6 +4,7 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
+use chrono::Utc;
 use entity::api_key;
 use sea_orm::{prelude::*, Set};
 use serde::Deserialize;
@@ -123,6 +124,7 @@ async fn create_sub_api_key_txn<C: ConnectionTrait>(
         model_black_white_list: Set(model_black_white_list),
         tag: Set(tag),
         credit: Set(Some(initial_credit)),
+        last_topup_time: Set(Some(Utc::now())),
         accumulated_topup: Set(Some(initial_credit)),
         ..Default::default()
     }

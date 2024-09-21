@@ -12,26 +12,6 @@ use crate::{begin_txn, commit_txn};
 
 use super::ApiKeyId;
 
-#[derive(Deserialize)]
-pub struct SpendSubApiKey {
-    api_key_id: ApiKeyId,
-    amount: Decimal,
-}
-
-pub async fn spend_sub_api_key(
-    State(db): State<DatabaseConnection>,
-    Json(spend): Json<SpendSubApiKey>,
-) -> impl IntoResponse {
-    if spend.amount.is_sign_negative() {
-        return StatusCode::BAD_REQUEST;
-    }
-    if let Err(e) = add_to_sub_api_key_txn(&db, &spend.api_key_id, -spend.amount).await {
-        log::error!("error adding to sub api key {e}");
-        return StatusCode::INTERNAL_SERVER_ERROR;
-    }
-    StatusCode::OK
-}
-
 /*
 ADD: adjust only credit and NOT accumulated_topup.
 Use negative amount for subtraction.

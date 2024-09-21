@@ -5,6 +5,7 @@ edition = "2021"
 
 [dependencies]
 axum.workspace = true
+chrono.workspace = true
 clap.workspace = true
 endpoints.workspace = true
 entity.workspace = true
@@ -19,7 +20,3 @@ serde_yml.workspace = true
 tokio.workspace = true
 
 bcrypt = "0.15"
-chrono = { version = "0.4", default-features = false, features = [
-    "std",
-    "now",
-] }

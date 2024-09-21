@@ -9,6 +9,7 @@ name = "migration"
 path = "src/lib.rs"
 
 [dependencies]
+chrono.workspace = true
 tokio.workspace = true
 
 [dependencies.sea-orm-migration]
