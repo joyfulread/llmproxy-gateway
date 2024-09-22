@@ -32,6 +32,17 @@ impl AppState {
                     return Err(rsp);
                 }
             };
+            let model_black_white_list = match &tx_response.model_black_white_list {
+                None => None,
+                Some(bw_list) => match serde_json::from_str(bw_list) {
+                    Ok(bw_list) => bw_list,
+                    Err(e) => {
+                        log::error!("Failed to parse model black white list: {}", e);
+                        step2_revert(self, &api_key_info).await?;
+                        return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+                    }
+                },
+            };
             Ok::<_, Response>(TxInit {
                 tx_info: TxInfo {
                     transaction_id: tx_response.transaction_id,
@@ -40,7 +51,7 @@ impl AppState {
                 },
                 api_key_info,
                 cred,
-                model_black_white_list: tx_response.model_black_white_list,
+                model_black_white_list,
             })
         };
         match after_created_pending_tx.await {

@@ -91,14 +91,11 @@ impl PushEventNotify for ChatCompletionState {
                     Err(e) => {
                         if let Some(source) = e.into_inner() {
                             Err(json_parse_error(format!(
-                                "json parser error in field `{}`: `{}`",
+                                "error in field `{}`: {}",
                                 inner, source
                             )))
                         } else {
-                            Err(json_parse_error(format!(
-                                "json parser error in field `{}`",
-                                inner,
-                            )))
+                            Err(json_parse_error(format!("error in field `{}`", inner,)))
                         }
                     }
                     Ok(Poll::Pending) => Ok(Poll::Pending),
