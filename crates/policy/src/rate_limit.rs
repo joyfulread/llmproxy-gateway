@@ -192,7 +192,6 @@ tiers:{tiers_entries}
 "#,
             tiers_entries = tiers_entries
         );
-        println!("{}", tiers);
         tiers
     }
 
