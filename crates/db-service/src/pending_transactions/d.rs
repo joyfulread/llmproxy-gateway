@@ -158,7 +158,7 @@ pub async fn clean_pending_tx_older_than(
 ) -> Result<(), DbErr> {
     let old_txids = get_all_txid_older_than(db, older_than).await?;
     for txid in old_txids {
-        refund_pending_transaction_internal(&db, txid).await?;
+        refund_pending_transaction_internal(db, txid).await?;
     }
     Ok(())
 }
