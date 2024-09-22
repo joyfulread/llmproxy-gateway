@@ -58,6 +58,11 @@ pub async fn handle_openai_response_header(
         },
     };
 
+    println!("debug headers");
+    for (k, v) in response.headers() {
+        println!("{}: {:?}", k, v);
+    }
+
     // send this to api key provider system
     if let Some(rate_limit_info) = RateLimitInfo::from_header_map(cred, response.headers()) {
         let _ = app.manager_update_rate_limit(&rate_limit_info).await;

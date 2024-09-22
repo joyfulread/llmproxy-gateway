@@ -15,9 +15,8 @@ use super::ApiKeyId;
 pub struct DeleteApiKey {
     user_id: u32,
     api_key_id: ApiKeyId,
+    delete_apikey_cooldown: Option<std::time::Duration>,
 }
-
-const DELETE_TOPUP_COOLDOWN: Duration = Duration::hours(24);
 
 /// Delete api key and return fund to main account.
 pub async fn delete_api_key(
@@ -26,7 +25,10 @@ pub async fn delete_api_key(
 ) -> Response {
     let txn = begin_txn!(db);
 
-    let credit = match delete_api_key_txn(&txn, &delete.api_key_id, DELETE_TOPUP_COOLDOWN).await {
+    let delete_apikey_cooldown = delete
+        .delete_apikey_cooldown
+        .and_then(|d| Duration::from_std(d).ok());
+    let credit = match delete_api_key_txn(&txn, &delete.api_key_id, delete_apikey_cooldown).await {
         Err(ref e) => {
             return (StatusCode::BAD_REQUEST, e.to_string()).into_response();
         }
@@ -51,7 +53,7 @@ pub async fn delete_api_key(
 async fn delete_api_key_txn<C: ConnectionTrait>(
     txn: &C,
     api_key_id: &ApiKeyId,
-    topup_delete_cool_down: Duration,
+    delete_apikey_cooldown: Option<Duration>,
 ) -> Result<Option<Decimal>, DbErr> {
     let find = ApiKey::find()
         .filter(api_key::Column::Id.eq(api_key_id.as_ref()))
@@ -67,11 +69,13 @@ async fn delete_api_key_txn<C: ConnectionTrait>(
     };
 
     // We require some period after last topup before deleting the api key.
-    if last_top_up_time.is_some_and(|t| t + topup_delete_cool_down < Utc::now()) {
-        return Err(DbErr::Custom(format!(
-            "Cannot delete api key within {} hours of last topup",
-            topup_delete_cool_down.num_hours()
-        )));
+    if let Some(delete_apikey_cooldown) = delete_apikey_cooldown {
+        if last_top_up_time.is_some_and(|t| t + delete_apikey_cooldown > Utc::now()) {
+            return Err(DbErr::Custom(format!(
+                "Cannot delete api key within {} hours of last topup",
+                delete_apikey_cooldown.num_hours()
+            )));
+        }
     }
 
     ApiKey::delete_many()
