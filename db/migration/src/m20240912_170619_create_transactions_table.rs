@@ -10,7 +10,7 @@ pub struct Migration;
 const CREATE_EVENT: &str = r#"
 CREATE OR REPLACE EVENT transactions_manage_partitions
 ON SCHEDULE EVERY 1 DAY
-STARTS '2024-01-01 00:00:00'
+STARTS TIMESTAMP(CURRENT_DATE + INTERVAL 3 HOUR)
 DO
 BEGIN
     DECLARE partition_name VARCHAR(32);

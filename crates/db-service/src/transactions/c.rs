@@ -16,6 +16,7 @@ pub(crate) async fn create_transaction<C: ConnectionTrait>(
     data_cost: Decimal,
 ) -> Result<u64, DbErr> {
     let local_date_time = Local::now().naive_local();
+    log::info!("new transaction created at {}", local_date_time);
     Transactions::insert(transactions::ActiveModel {
         user_id: Set(api_key_info.user_id as i32),
         api_key_id: Set(api_key_info.key.to_vec()),
