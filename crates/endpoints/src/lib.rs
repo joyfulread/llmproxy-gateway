@@ -24,6 +24,8 @@ pub static DB_GET_ACCOUNT: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/get_account"));
 pub static DB_CREATE_PENDING_TRANSACTION: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/create_pending_transaction"));
+pub static DB_REFUND_PENDING_TRANSACTION: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/refund_pending_transaction"));
 pub static DB_FREEZE_CREDIT: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/freeze_credit"));
 pub static DB_FINALIZE_TRANSACTION: LazyLock<Uri> =

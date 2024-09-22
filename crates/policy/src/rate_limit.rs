@@ -79,8 +79,12 @@ impl RateLimitPolicyTiers {
                 // safe unwrap because prev_hi is Some, and therefore i != 0,
                 // and therefore rule.lo.is_none() is false, since otherwise
                 // we would have returned an error above.
-                if prev_hi > rule.lo.unwrap() {
+                let current_lo = rule.lo.unwrap();
+                if prev_hi > current_lo {
                     return Err("rate limit policy rule overlap");
+                }
+                if prev_hi < current_lo {
+                    return Err("rate limit policy rule has gap");
                 }
             }
             prev_hi = rule.hi;
@@ -188,7 +192,6 @@ tiers:{tiers_entries}
 "#,
             tiers_entries = tiers_entries
         );
-        println!("{}", tiers);
         tiers
     }
 
@@ -267,6 +270,21 @@ tiers:{tiers_entries}
         let tiers = RateLimitPolicyTiers::from_reader(cursor);
         assert!(tiers.is_err());
         assert_eq!(tiers.unwrap_err(), "rate limit policy rule overlap");
+    }
+
+    #[test]
+    fn test_policy_gapping_tiers() {
+        let policy_yaml = generate_rate_limit_policy_yaml(
+            &GPT_MODELS_CATEGORIES,
+            &[
+                (None, Some("100.00"), DUMMY_POLICY_1.clone()),
+                (Some("150.00"), None, DUMMY_POLICY_2.clone()),
+            ],
+        );
+        let cursor = Cursor::new(policy_yaml);
+        let tiers = RateLimitPolicyTiers::from_reader(cursor);
+        assert!(tiers.is_err());
+        assert_eq!(tiers.unwrap_err(), "rate limit policy rule has gap");
     }
 
     #[test]

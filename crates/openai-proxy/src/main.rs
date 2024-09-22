@@ -15,7 +15,9 @@ use handler::handle_chat_completion;
 use keystore::KeyStore;
 use opts::{Config, Opts};
 use parser::io::RingBody;
-use policy::{pricing::PricingPolicy, rate_limit::RateLimitPolicyTiers};
+use policy::{
+    concurrency::ConccurencyPolicyTiers, pricing::PricingPolicy, rate_limit::RateLimitPolicyTiers,
+};
 use quic_proxy::{
     client::{
         config::{ProxyClientConfig, ProxyConfig},
@@ -69,6 +71,7 @@ pub struct AppState {
     key_store: KeyStore,
     rate_limit_policy: Arc<RateLimitPolicyTiers>,
     pricing_policy: Arc<PricingPolicy>,
+    concurrency_policy: Arc<ConccurencyPolicyTiers>,
     db: Arc<H2cClient<Body>>,
     manager: Arc<H2cClient<Body>>,
 }
@@ -103,6 +106,13 @@ fn main() -> std::io::Result<()> {
         )
         .expect("failed to load pricing policy"),
     );
+    let concurrency_policy = Arc::new(
+        ConccurencyPolicyTiers::from_reader(
+            std::fs::File::open(&CONF.concurrency_policy)
+                .expect("failed to open concurrency policy"),
+        )
+        .expect("failed to load concurrency policy"),
+    );
 
     rt.block_on(async move {
         let endpoint = quinn_client()?;
@@ -130,6 +140,7 @@ fn main() -> std::io::Result<()> {
                     .map_err(|e| std::io::Error::new(std::io::ErrorKind::NotConnected, e))?,
                 pricing_policy,
                 rate_limit_policy,
+                concurrency_policy,
                 db,
                 manager,
             };

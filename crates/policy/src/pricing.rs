@@ -127,7 +127,6 @@ model_pricing:{model_pricing_entries}
     #[test]
     fn test_valid_policy() {
         let policy_yaml = generate_pricing_policy_yaml(&GPT_MODELS, "1");
-        println!("{}", policy_yaml);
         let cursor = Cursor::new(policy_yaml);
         let policy = PricingPolicy::from_reader(cursor);
         assert!(policy.is_ok());

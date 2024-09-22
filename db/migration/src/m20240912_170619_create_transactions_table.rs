@@ -7,41 +7,19 @@ use sea_orm_migration::{prelude::*, schema::*};
 #[derive(DeriveMigrationName)]
 pub struct Migration;
 
+const CREATE_PROCEDURE: &str = include_str!("../sql/update_transactions_table_partition.sql");
+
+const DROP_PROCEDURE: &str = r#"DROP PROCEDURE IF EXISTS update_transactions_table_partition;"#;
+
 const CREATE_EVENT: &str = r#"
 CREATE OR REPLACE EVENT transactions_manage_partitions
 ON SCHEDULE EVERY 1 DAY
-STARTS '2024-01-01 00:00:00'
+STARTS TIMESTAMP(CURRENT_DATE + INTERVAL 3 HOUR)
 DO
-BEGIN
-    DECLARE partition_name VARCHAR(32);
-    DECLARE old_max_date DATE;
-    DECLARE CONTINUE HANDLER FOR SQLEXCEPTION BEGIN END;
-
-    # Drop the oldest partition if it exists
-    SET old_max_date = CURDATE() - INTERVAL 7 DAY;
-    SET partition_name = DATE_FORMAT(old_max_date, 'p%Y%m%d');
-    SET @drop_query = CONCAT('ALTER TABLE transactions DROP PARTITION ', partition_name);
-
-    BEGIN
-        # Try to execute the drop statement
-        PREPARE stmt FROM @drop_query;
-        EXECUTE stmt;
-        DEALLOCATE PREPARE stmt;
-    END;
-
-    # Add a new partition for the day after tomorrow
-    SET partition_name = DATE_FORMAT(CURDATE() + INTERVAL 2 DAY, 'p%Y%m%d');
-    SET @add_query = CONCAT('ALTER TABLE transactions ADD PARTITION (PARTITION ', partition_name, ' VALUES LESS THAN ("',
-                            DATE_FORMAT(CURDATE() + INTERVAL 3 DAY, '%Y-%m-%d'), '"))');
-    PREPARE stmt FROM @add_query;
-    EXECUTE stmt;
-    DEALLOCATE PREPARE stmt;
-END;
+CALL update_transactions_table_partition();
 "#;
 
-const DROP_EVENT: &str = r#"
-DROP EVENT IF EXISTS transactions_manage_partitions;
-"#;
+const DROP_EVENT: &str = r#"DROP EVENT IF EXISTS transactions_manage_partitions;"#;
 
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
@@ -97,6 +75,10 @@ impl MigrationTrait for Migration {
             .await?;
         manager
             .get_connection()
+            .execute_unprepared(CREATE_PROCEDURE)
+            .await?;
+        manager
+            .get_connection()
             .execute_unprepared(CREATE_EVENT)
             .await?;
         Ok(())
@@ -106,6 +88,10 @@ impl MigrationTrait for Migration {
         manager
             .get_connection()
             .execute_unprepared(DROP_EVENT)
+            .await?;
+        manager
+            .get_connection()
+            .execute_unprepared(DROP_PROCEDURE)
             .await?;
         manager
             .drop_table(Table::drop().table(Transactions::Table).to_owned())

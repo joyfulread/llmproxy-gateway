@@ -32,6 +32,8 @@ pub struct Config {
     pub rate_limit_policy: PathBuf,
     /// pricing policy.
     pub pricing_policy: PathBuf,
+    /// concurrency policy.
+    pub concurrency_policy: PathBuf,
     /// redis for k-v store.
     pub redis: String,
     /// api key secret.

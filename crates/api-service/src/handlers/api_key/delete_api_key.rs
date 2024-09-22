@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use auth::RandBytes;
 use axum::{
     extract::{Query, State},
@@ -16,6 +18,7 @@ use super::ApiKeyQuery;
 pub struct DeleteApiKey {
     user_id: u32,
     api_key_id: RandBytes,
+    delete_apikey_cooldown: Option<Duration>,
 }
 
 pub async fn delete_api_key(
@@ -31,6 +34,7 @@ pub async fn delete_api_key(
         return StatusCode::UNAUTHORIZED.into_response();
     };
 
+    let delete_apikey_cooldown = app.delete_apikey_cooldown.seconds.map(Duration::from_secs);
     app.db_client
         .request_json(
             Method::DELETE,
@@ -38,6 +42,7 @@ pub async fn delete_api_key(
             &DeleteApiKey {
                 user_id,
                 api_key_id: api_key.key,
+                delete_apikey_cooldown,
             },
         )
         .await

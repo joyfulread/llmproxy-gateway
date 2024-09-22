@@ -1,0 +1,10 @@
+tiers:
+  - hi: "10.00"
+    concurrency: 1
+
+  - lo: "10.00"
+    hi: "50.00"
+    concurrency: 2
+
+  - lo: "50.00"
+    concurrency: 3
