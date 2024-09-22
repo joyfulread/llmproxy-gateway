@@ -87,6 +87,7 @@ services:
       - db-service
     configs:
       - api-service.conf
+      - delete-apikey-cooldown
     secrets:
       - apikey_base64key
 
@@ -252,6 +253,8 @@ configs:
     file: ./policy/rate_limit.yaml
   concurrency-policy:
     file: ./policy/concurrency.yaml
+  delete-apikey-cooldown:
+    file: ./policy/delete_apikey_cooldown.yaml
 
 secrets:
   server_cert:

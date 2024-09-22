@@ -20,6 +20,8 @@ pub struct Config {
     pub db_query_addr: SocketAddr,
     /// api key secret key
     pub api_key_secret: PathBuf,
+    /// delete api key cooldown
+    pub delete_apikey_cooldown: PathBuf,
     /// workers
     #[serde(default = "default_workers")]
     pub workers: usize,

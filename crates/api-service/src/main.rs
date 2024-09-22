@@ -17,6 +17,7 @@ use handlers::{
     update_api_key,
 };
 use opts::{Config, Opts};
+use policy::delete_apikey_cooldown::DeleteApiKeyCoolDown;
 
 pub mod auth_middleware;
 pub mod handlers;
@@ -35,6 +36,7 @@ pub static API_KEY_SECRET: LazyLock<HMACKey> = LazyLock::new(|| {
 #[derive(Clone)]
 pub struct AppState {
     pub db_client: Arc<H2cClient<Body>>,
+    pub delete_apikey_cooldown: DeleteApiKeyCoolDown,
 }
 
 fn main() -> std::io::Result<()> {
@@ -42,11 +44,18 @@ fn main() -> std::io::Result<()> {
 
     let rt = tokio::init_runtime(CONF.workers).expect("failed to start runtime");
 
+    let delete_apikey_cooldown = DeleteApiKeyCoolDown::from_reader(
+        std::fs::File::open(&CONF.delete_apikey_cooldown)
+            .expect("failed to open concurrency policy"),
+    )
+    .expect("failed to load concurrency policy");
+
     let state = AppState {
         db_client: Arc::new(h2c_client::client_h2c(
             CONF.db_query_addr.clone(),
             Default::default(),
         )?),
+        delete_apikey_cooldown,
     };
 
     let protected_api = axum::Router::new()
