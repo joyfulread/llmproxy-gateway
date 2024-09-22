@@ -27,7 +27,9 @@ impl ConcurrencyLimiter<'_> {
         limit: u32,
         ttl: u32,
     ) -> Result<bool, &'static str> {
-        log::info!("debug");
+        println!("debug: concurrency_key: {:?}", concurrency_key(limit_key));
+        println!("debug: limit: {}", limit);
+        println!("debug: ttl: {}", ttl);
         let result: Result<bool, _> = START_SCRIPT
             .key(concurrency_key(limit_key))
             .arg(limit)
