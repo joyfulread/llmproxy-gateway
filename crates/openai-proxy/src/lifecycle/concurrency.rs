@@ -70,7 +70,7 @@ local ttl = tonumber(ARGV[2])
 local current_count = tonumber(redis.call('GET', key)) or 0
 
 if current_count < concurrency_limit then
-    redis.call('SET', count_key, current_count + 1, 'EX', ttl)
+    redis.call('SET', key, current_count + 1, 'EX', ttl)
     return true
 else
     return false
