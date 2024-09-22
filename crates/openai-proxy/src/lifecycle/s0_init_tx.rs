@@ -46,7 +46,7 @@ impl AppState {
         match after_created_pending_tx.await {
             Ok(tx_init) => Ok(tx_init),
             Err(rsp) => {
-                self.refund_pending_tx(&Refund { txid }).await?;
+                step1_revert(self, txid).await?;
                 Err(rsp)
             }
         }
@@ -73,6 +73,10 @@ async fn step1_create_pending_tx(
         minimum_credit,
     })
     .await
+}
+
+async fn step1_revert(app: &AppState, txid: u64) -> Result<(), Response> {
+    app.refund_pending_tx(&Refund { txid }).await
 }
 
 async fn step2_concurrency_limit(
