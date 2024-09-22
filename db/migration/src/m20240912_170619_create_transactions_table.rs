@@ -105,23 +105,17 @@ fn partition_extra() -> String {
     format!(
         r#"
         PARTITION BY RANGE COLUMNS(date_time) (
-            PARTITION {p_s9} VALUES LESS THAN ('{d_s8}'),
-            PARTITION {p_s8} VALUES LESS THAN ('{d_s7}'),
             PARTITION {p_s7} VALUES LESS THAN ('{d_s6}'),
             PARTITION {p_s6} VALUES LESS THAN ('{d_s5}'),
             PARTITION {p_s5} VALUES LESS THAN ('{d_s4}'),
             PARTITION {p_s4} VALUES LESS THAN ('{d_s3}'),
             PARTITION {p_s3} VALUES LESS THAN ('{d_s2}'),
             PARTITION {p_s2} VALUES LESS THAN ('{d_s1}'),
-            PARTITION {p_s1} VALUES LESS THAN ('{d}')
-            # PARTITION {p} VALUES LESS THAN ('{d_a1}')
-            # PARTITION {p_a1} VALUES LESS THAN ('{d_a2}')
+            PARTITION {p_s1} VALUES LESS THAN ('{d}'),
+            PARTITION {p} VALUES LESS THAN ('{d_a1}'),
+            PARTITION {p_a1} VALUES LESS THAN ('{d_a2}')
         )
         "#,
-        p_s9 = partition_name(now - Days::new(9)),
-        d_s8 = date_of(now - Days::new(8)),
-        p_s8 = partition_name(now - Days::new(8)),
-        d_s7 = date_of(now - Days::new(7)),
         p_s7 = partition_name(now - Days::new(7)),
         d_s6 = date_of(now - Days::new(6)),
         p_s6 = partition_name(now - Days::new(6)),
