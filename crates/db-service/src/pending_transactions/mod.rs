@@ -5,7 +5,7 @@ mod u;
 
 pub use c::*;
 pub use d::*;
-pub use r::*;
+pub(crate) use r::*;
 pub use u::*;
 
 use crate::apikey::ApiKeyId;

@@ -1,17 +1,79 @@
-use axum::{extract::State, response::Response, Json};
+use axum::{
+    extract::State,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    Json,
+};
 use entity::{pending_transactions, prelude::PendingTransactions};
-use sea_orm::{prelude::*, DeleteResult};
+use sea_orm::{prelude::*, DeleteResult, TransactionTrait};
 use serde::Deserialize;
 
 use crate::{
     account::add_to_account_credits_txn,
-    apikey::add_to_sub_api_key_txn,
+    apikey::{add_to_sub_api_key_txn, ApiKeyId},
     begin_txn, commit_txn,
+    pending_transactions::get_pending_tx,
     transactions::{create_transaction, ApiKeyInfo},
     utils::handle_sql_error,
 };
 
-use super::get_freeze_credit;
+use super::{get_all_txid_older_than, get_freeze_credit};
+
+#[derive(Deserialize)]
+pub struct Refund {
+    txid: u64,
+}
+
+pub async fn refund_pending_transaction(
+    State(db): State<DatabaseConnection>,
+    Json(refund): Json<Refund>,
+) -> Response {
+    match refund_pending_transaction_internal(&db, refund.txid).await {
+        Ok(found) => {
+            if found {
+                StatusCode::OK.into_response()
+            } else {
+                StatusCode::NOT_FOUND.into_response()
+            }
+        }
+        Err(e) => {
+            log::error!("error refunding pending transaction: {e}");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
+pub(crate) async fn refund_pending_transaction_internal(
+    db: &DatabaseConnection,
+    txid: u64,
+) -> Result<bool, DbErr> {
+    let txn = db.begin().await?;
+
+    let (freeze_amount, user_id, api_key_id) = match get_pending_tx(&txn, txid).await {
+        Ok(None) => return Ok(false),
+        Ok(Some(pending_tx)) => pending_tx,
+        Err(e) => {
+            log::error!("error getting freeze credit: {e}");
+            return Err(e);
+        }
+    };
+
+    let Ok(api_key_id): Result<ApiKeyId, _> = api_key_id.try_into() else {
+        return Err(DbErr::Custom("error converting api key id".into()));
+    };
+
+    // the credits that are reverted back to the account.
+    let return_amount = freeze_amount;
+    if auth::api_key::is_sub_key(&api_key_id) {
+        add_to_sub_api_key_txn(&txn, &api_key_id, return_amount).await?;
+    } else {
+        add_to_account_credits_txn(&txn, user_id, return_amount, Decimal::ZERO).await?;
+    }
+    delete_pending_transaction(&txn, txid).await?;
+    txn.commit().await?;
+
+    Ok(true)
+}
 
 #[derive(Deserialize)]
 pub struct Finalize {
@@ -88,6 +150,17 @@ pub async fn finalize_transaction(
     commit_txn!(txn);
 
     StatusCode::OK.into_response()
+}
+
+pub async fn clean_pending_tx_older_than(
+    db: &DatabaseConnection,
+    older_than: chrono::Duration,
+) -> Result<(), DbErr> {
+    let old_txids = get_all_txid_older_than(db, older_than).await?;
+    for txid in old_txids {
+        refund_pending_transaction_internal(&db, txid).await?;
+    }
+    Ok(())
 }
 
 pub(crate) async fn delete_pending_transaction<C: ConnectionTrait>(

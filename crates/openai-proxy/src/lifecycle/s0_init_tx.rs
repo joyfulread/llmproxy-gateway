@@ -3,7 +3,7 @@
 //! - gather transaction info
 
 use crate::{
-    upstream::{CreatePendingTransactionRequest, PendingTransactionResponse},
+    upstream::{CreatePendingTransactionRequest, PendingTransactionResponse, Refund},
     AppState, API_KEY_SECRET, REQUEST_BODY_LIMIT,
 };
 use auth::api_key::ApiKeyInfo;
@@ -21,18 +21,28 @@ impl AppState {
     pub async fn init_tx(&self, bearer: &str) -> Result<TxInit, Response> {
         let api_key_info = step0_verify_api_key(bearer)?;
         let tx_response = step1_create_pending_tx(self, &api_key_info).await?;
-        let cred = step3_get_openai_api_key(self).await?;
-        step2_concurrency_limit(self, &api_key_info, &tx_response).await?;
-        Ok(TxInit {
-            tx_info: TxInfo {
-                transaction_id: tx_response.transaction_id,
-                accumulated_topup: tx_response.accumulated_topup,
-                sub_api_key_accumulated_topup: tx_response.sub_api_key_accumulated_topup,
-            },
-            api_key_info,
-            cred,
-            model_black_white_list: tx_response.model_black_white_list,
-        })
+        let txid = tx_response.transaction_id;
+        let after_created_pending_tx = async move {
+            let cred = step3_get_openai_api_key(self).await?;
+            step2_concurrency_limit(self, &api_key_info, &tx_response).await?;
+            Ok::<_, Response>(TxInit {
+                tx_info: TxInfo {
+                    transaction_id: tx_response.transaction_id,
+                    accumulated_topup: tx_response.accumulated_topup,
+                    sub_api_key_accumulated_topup: tx_response.sub_api_key_accumulated_topup,
+                },
+                api_key_info,
+                cred,
+                model_black_white_list: tx_response.model_black_white_list,
+            })
+        };
+        match after_created_pending_tx.await {
+            Ok(tx_init) => Ok(tx_init),
+            Err(rsp) => {
+                self.refund_pending_tx(&Refund { txid }).await?;
+                Err(rsp)
+            }
+        }
     }
 }
 
