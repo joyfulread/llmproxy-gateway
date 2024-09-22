@@ -80,9 +80,9 @@ const END_LUA: &str = r#"
 -- Lua script for end function
 local count_key = KEYS[1]
 
-local current_count = tonumber(redis.call('GET', count_key)) or 0
+local new_count = tonumber(redis.call('DECR', count_key))
 
-if current_count > 0 then
-    redis.call('DECR', count_key)
+if new_count <= 0 then
+    redis.call('DEL', count_key)
 end
 "#;
