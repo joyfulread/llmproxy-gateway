@@ -159,7 +159,7 @@ impl AppState {
         let result = match parse_result {
             Ok((info, should_send)) => Ok((openai_response, should_send, info)),
             Err(e) => match e.kind() {
-                io::ErrorKind::InvalidInput => Err((
+                io::ErrorKind::InvalidData => Err((
                     StatusCode::BAD_REQUEST,
                     invalid_json_error(&e.into_inner().map(|i| i.to_string()).unwrap_or_default()),
                 )
