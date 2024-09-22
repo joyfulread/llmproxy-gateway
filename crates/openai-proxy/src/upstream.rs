@@ -60,6 +60,11 @@ pub struct Finalize<'a> {
     pub data_cost: Decimal,
 }
 
+#[derive(Serialize)]
+pub struct Refund {
+    pub txid: u64,
+}
+
 impl AppState {
     pub async fn create_pending_tx(
         &self,
@@ -81,6 +86,18 @@ impl AppState {
                 );
                 StatusCode::INTERNAL_SERVER_ERROR.into_response()
             })
+        } else {
+            Err(rsp)
+        }
+    }
+
+    pub async fn refund_pending_tx(&self, refund: &Refund) -> Result<(), Response> {
+        let rsp = self
+            .db
+            .request_json(Method::POST, &DB_REFUND_PENDING_TRANSACTION, refund)
+            .await;
+        if rsp.status().is_success() {
+            Ok(())
         } else {
             Err(rsp)
         }

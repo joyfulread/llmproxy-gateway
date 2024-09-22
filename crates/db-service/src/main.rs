@@ -3,7 +3,8 @@ use clap::Parser as _;
 use endpoints::*;
 use h2c_server::run_server_h2c;
 use opts::{Config, Opts};
-use sea_orm::{ConnectOptions, Database};
+use pending_transactions::clean_pending_tx_older_than;
+use sea_orm::{ConnectOptions, Database, DatabaseConnection};
 use std::{sync::LazyLock, time::Duration};
 
 pub mod account;
@@ -21,6 +22,9 @@ pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     serde_yml::from_slice(&conf_file).unwrap()
 });
 
+const PENDING_TX_TIMEOUT: chrono::Duration = chrono::Duration::minutes(5); // 5 minutes
+const PENDING_TX_CLEANUP: Duration = Duration::from_secs(5 * 60); // 5 minutes
+
 fn main() -> std::io::Result<()> {
     env_logger::init();
 
@@ -32,6 +36,8 @@ fn main() -> std::io::Result<()> {
         let db = Database::connect(db_options)
             .await
             .expect("failed to conncet to database");
+
+        spawn_pending_tx_gc(db.clone());
 
         let app = axum::Router::new()
             // USER endpoints
@@ -53,7 +59,7 @@ fn main() -> std::io::Result<()> {
             )
             .route(
                 DB_UPDATE_API_KEY_DETAILS.path(),
-                get(apikey::update_api_key_details),
+                put(apikey::update_api_key_details),
             )
             .route(DB_TOPUP_SUB_API_KEY.path(), put(apikey::topup_sub_api_key))
             .route(DB_DELETE_API_KEY.path(), delete(apikey::delete_api_key))
@@ -63,6 +69,10 @@ fn main() -> std::io::Result<()> {
             .route(
                 DB_CREATE_PENDING_TRANSACTION.path(),
                 post(pending_transactions::create_pending_transaction),
+            )
+            .route(
+                DB_REFUND_PENDING_TRANSACTION.path(),
+                post(pending_transactions::refund_pending_transaction),
             )
             .route(
                 DB_FREEZE_CREDIT.path(),
@@ -85,6 +95,18 @@ fn main() -> std::io::Result<()> {
 
         run_server_h2c(&app, &CONF.bind, Default::default()).await
     })
+}
+
+// garbage collector for outdated pending transactions.
+fn spawn_pending_tx_gc(db: DatabaseConnection) {
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(PENDING_TX_CLEANUP).await;
+            if let Err(e) = clean_pending_tx_older_than(&db, PENDING_TX_TIMEOUT).await {
+                log::error!("Error cleaning pending transactions: {}", e);
+            }
+        }
+    });
 }
 
 fn db_options() -> ConnectOptions {

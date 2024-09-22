@@ -31,6 +31,11 @@ const IS_SUB_KEY: u8 = 1 << 0;
 // [0  ..4] [ 4] [5..32]
 // |user_id|meta|key-id|
 
+#[inline]
+pub fn is_sub_key(key: &RandBytes) -> bool {
+    (key[4] & IS_SUB_KEY) != 0
+}
+
 impl HMACKey {
     pub fn from_base64(base64: &str) -> Result<Self, &'static str> {
         let mut key = [0; 64];
@@ -82,7 +87,7 @@ impl HMACKey {
         };
         let key = Self::bytes_32_from_base64(key)?;
         let user_id = u32::from_be_bytes([key[0], key[1], key[2], key[3]]);
-        let is_sub_key = (key[4] & IS_SUB_KEY) != 0;
+        let is_sub_key = is_sub_key(&key);
         let sign = Self::bytes_32_from_base64(sign)?;
         let verify_sign: RandBytes = ring::hmac::sign(&self.0, &key)
             .as_ref()

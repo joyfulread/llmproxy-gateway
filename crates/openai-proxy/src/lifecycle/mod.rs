@@ -12,6 +12,7 @@ use crate::{
     tokenizer::TokenCount,
     upstream::ModelBlackWhiteList,
 };
+pub mod concurrency;
 pub mod rate_limiter;
 mod s0_init_tx;
 mod s1_check_tx;

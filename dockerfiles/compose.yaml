@@ -141,6 +141,7 @@ services:
         target: /openai-proxy.conf
       - pricing-policy
       - rate-limit-policy
+      - concurrency-policy
     secrets:
       - server_cert
       - server_key
@@ -168,6 +169,7 @@ services:
         target: /openai-proxy.conf
       - pricing-policy
       - rate-limit-policy
+      - concurrency-policy
     secrets:
       - server_cert
       - server_key
@@ -228,6 +230,8 @@ configs:
     file: ./policy/pricing.yaml
   rate-limit-policy:
     file: ./policy/rate_limit.yaml
+  concurrency-policy:
+    file: ./policy/concurrency.yaml
 
 secrets:
   server_cert:
