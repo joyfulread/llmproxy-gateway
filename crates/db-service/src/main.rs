@@ -37,7 +37,7 @@ fn main() -> std::io::Result<()> {
             .await
             .expect("failed to conncet to database");
 
-        spawn_clean_old_pending_tx_task(db.clone());
+        spawn_pending_tx_gc(db.clone());
 
         let app = axum::Router::new()
             // USER endpoints
@@ -97,7 +97,8 @@ fn main() -> std::io::Result<()> {
     })
 }
 
-fn spawn_clean_old_pending_tx_task(db: DatabaseConnection) {
+// garbage collector for outdated pending transactions.
+fn spawn_pending_tx_gc(db: DatabaseConnection) {
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(PENDING_TX_CLEANUP).await;

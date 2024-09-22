@@ -157,9 +157,15 @@ pub async fn clean_pending_tx_older_than(
     older_than: chrono::Duration,
 ) -> Result<(), DbErr> {
     let old_txids = get_all_txid_older_than(db, older_than).await?;
+    let mut cleaned = 0;
     for txid in old_txids {
-        refund_pending_transaction_internal(db, txid).await?;
+        if let Err(e) = refund_pending_transaction_internal(db, txid).await {
+            log::error!("error refunding pending transaction: {e}");
+        } else {
+            cleaned += 1;
+        }
     }
+    log::info!("cleaned {cleaned} pending transactions older than {older_than}");
     Ok(())
 }
 
