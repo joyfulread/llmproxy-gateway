@@ -32,7 +32,7 @@ pub struct PendingTransactionResponse {
     pub transaction_id: u64,
     pub accumulated_topup: Decimal,
     pub sub_api_key_accumulated_topup: Option<Decimal>,
-    pub model_black_white_list: Option<ModelBlackWhiteList>,
+    pub model_black_white_list: Option<String>,
 }
 
 #[derive(Serialize)]

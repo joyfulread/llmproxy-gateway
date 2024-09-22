@@ -159,19 +159,11 @@ impl AppState {
         let result = match parse_result {
             Ok((info, should_send)) => Ok((openai_response, should_send, info)),
             Err(e) => match e.kind() {
-                io::ErrorKind::InvalidInput => {
-                    let error_kind = e.kind();
-                    if let Some(source) = e.into_inner() {
-                        Err((
-                            StatusCode::BAD_REQUEST,
-                            invalid_json_error(&source.to_string()),
-                        )
-                            .into_response())
-                    } else {
-                        log::warn!("error while processing input json: {error_kind}");
-                        Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
-                    }
-                }
+                io::ErrorKind::InvalidData => Err((
+                    StatusCode::BAD_REQUEST,
+                    invalid_json_error(&e.into_inner().map(|i| i.to_string()).unwrap_or_default()),
+                )
+                    .into_response()),
                 _ => {
                     log::warn!("error while processing input json: {e}");
                     Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
