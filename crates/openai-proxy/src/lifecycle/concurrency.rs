@@ -63,15 +63,14 @@ impl ConcurrencyLimiter<'_> {
 }
 
 const START_LUA: &str = r#"
-local count_key = KEYS[1]
+local key = KEYS[1]
 local concurrency_limit = tonumber(ARGV[1])
 local ttl = tonumber(ARGV[2])
 
-local current_count = tonumber(redis.call('GET', count_key)) or 0
+local current_count = tonumber(redis.call('GET', key)) or 0
 
 if current_count < concurrency_limit then
-    redis.call('INCR', count_key)
-    redis.call('EXPIRE', count_key, ttl)
+    redis.call('SETEX', key, ttl, current_count + 1)
     return true
 else
     return false
@@ -80,11 +79,11 @@ end
 
 const END_LUA: &str = r#"
 -- Lua script for end function
-local count_key = KEYS[1]
+local key = KEYS[1]
 
-local new_count = tonumber(redis.call('DECR', count_key))
+local new_count = tonumber(redis.call('DECR', key))
 
 if new_count <= 0 then
-    redis.call('DEL', count_key)
+    redis.call('DEL', key)
 end
 "#;
