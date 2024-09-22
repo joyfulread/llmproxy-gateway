@@ -53,7 +53,7 @@ pub(crate) async fn refund_pending_transaction_internal(
         Ok(None) => return Ok(false),
         Ok(Some(pending_tx)) => pending_tx,
         Err(e) => {
-            log::error!("error getting freeze credit: {e}");
+            log::error!("error getting pending tx: {e}");
             return Err(e);
         }
     };
@@ -67,7 +67,7 @@ pub(crate) async fn refund_pending_transaction_internal(
     if auth::api_key::is_sub_key(&api_key_id) {
         add_to_sub_api_key_txn(&txn, &api_key_id, return_amount).await?;
     } else {
-        add_to_account_credits_txn(&txn, user_id, return_amount, Decimal::ZERO).await?;
+        add_to_account_credits_txn(&txn, user_id as u32, return_amount, Decimal::ZERO).await?;
     }
     delete_pending_transaction(&txn, txid).await?;
     txn.commit().await?;

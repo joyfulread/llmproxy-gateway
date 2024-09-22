@@ -17,7 +17,7 @@ pub(crate) async fn get_freeze_credit<C: ConnectionTrait>(
 pub(crate) async fn get_pending_tx<C: ConnectionTrait>(
     txn: &C,
     txid: u64,
-) -> Result<Option<(Decimal, u32, Vec<u8>)>, DbErr> {
+) -> Result<Option<(Decimal, i32, Vec<u8>)>, DbErr> {
     PendingTransactions::find()
         .filter(pending_transactions::Column::Id.eq(txid))
         .select_only()
