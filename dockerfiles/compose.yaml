@@ -6,6 +6,8 @@ services:
       context: ..
       dockerfile: dockerfiles/auth-server/Dockerfile
     volumes:
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: never
     logging:
@@ -27,6 +29,8 @@ services:
       context: ..
       dockerfile: dockerfiles/auth-service/Dockerfile
     volumes:
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: never
     logging:
@@ -50,6 +54,8 @@ services:
       context: ..
       dockerfile: dockerfiles/db-service/Dockerfile
     volumes:
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
       - /var/run/mysqld:/var/run/mysqld
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: never
@@ -67,6 +73,8 @@ services:
       context: ..
       dockerfile: dockerfiles/api-service/Dockerfile
     volumes:
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: never
     logging:
@@ -87,6 +95,8 @@ services:
       context: ..
       dockerfile: dockerfiles/email-service/Dockerfile
     volumes:
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: never
     logging:
@@ -105,6 +115,8 @@ services:
       context: ..
       dockerfile: dockerfiles/openai-apikey-manager/Dockerfile
     volumes:
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: never
     logging:
@@ -124,6 +136,8 @@ services:
       context: ..
       dockerfile: dockerfiles/openai-proxy/Dockerfile
     volumes:
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: never
     logging:
@@ -152,6 +166,8 @@ services:
       context: ..
       dockerfile: dockerfiles/openai-proxy/Dockerfile
     volumes:
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     pull_policy: never
     logging:
@@ -180,6 +196,8 @@ services:
       context: ..
       dockerfile: dockerfiles/static-web-server/Dockerfile
     volumes:
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
       - /root/public:/public:ro
     pull_policy: never
@@ -195,6 +213,8 @@ services:
   kvrocks:
     image: apache/kvrocks:2.9.0
     volumes:
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
       - /var/lib/kvrocks:/var/lib/kvrocks
       - /var/run/llm4free-sockets:/var/run/llm4free-sockets
     ports:
