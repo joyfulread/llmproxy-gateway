@@ -2,7 +2,7 @@ use std::{fmt::Display, time::Duration};
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Deserialize, Hash, PartialEq, Eq, Serialize, Clone)]
+#[derive(Deserialize, Hash, PartialEq, Eq, Serialize, Debug, Clone)]
 pub struct OpenAiCredential {
     pub api_key: String,
     pub org_id: Option<String>,

@@ -88,6 +88,7 @@ jobs:
           cargo test --release -p openai-proxy
           cargo test --release -p policy
           cargo test --release -p models_list
+          cargo test --release -p openai-apikey-manager
 
       - name: Release
         uses: softprops/action-gh-release@v2
