@@ -1,3 +1,4 @@
+use auth::api_key::is_sub_key;
 use axum::response::Response;
 use axum::{extract::State, Json};
 use chrono::{Duration, Utc};
@@ -70,7 +71,9 @@ async fn delete_api_key_txn<C: ConnectionTrait>(
 
     // We require some period after last topup before deleting the api key.
     if let Some(delete_apikey_cooldown) = delete_apikey_cooldown {
-        if last_top_up_time.is_some_and(|t| t + delete_apikey_cooldown > Utc::now()) {
+        if is_sub_key(api_key_id)
+            && last_top_up_time.is_some_and(|t| t + delete_apikey_cooldown > Utc::now())
+        {
             return Err(DbErr::Custom(format!(
                 "Cannot delete api key within {} hours of last topup",
                 delete_apikey_cooldown.num_hours()
