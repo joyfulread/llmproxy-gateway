@@ -18,7 +18,6 @@ pub struct Model {
     pub credit: Option<Decimal>,
     #[sea_orm(column_type = "Decimal(Some((20, 10)))", nullable)]
     pub accumulated_topup: Option<Decimal>,
-    pub last_topup_time: Option<DateTimeUtc>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

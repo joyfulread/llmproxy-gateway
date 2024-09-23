@@ -30,7 +30,6 @@ pub struct ApiKeyFullDetails {
     pub tag: Option<String>,
     pub credit: Option<Decimal>,
     pub accumulated_topup: Option<Decimal>,
-    pub last_topup_time: Option<DateTimeUtc>,
 }
 
 /// List api keys.
@@ -101,7 +100,6 @@ async fn find_api_key_txn<C: ConnectionTrait>(
             api_key::Column::Tag,
             api_key::Column::Credit,
             api_key::Column::AccumulatedTopup,
-            api_key::Column::LastTopupTime,
         ])
         .into_model::<ApiKeyFullDetails>()
         .one(txn)
