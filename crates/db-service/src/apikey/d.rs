@@ -59,7 +59,7 @@ async fn delete_api_key_txn<C: ConnectionTrait>(
         .filter(api_key::Column::Id.eq(api_key_id.as_ref()))
         .select_only()
         .column(api_key::Column::Credit)
-        .column(api_key::Column::LastTopupTime)
+        .column(api_key::Column::UpdatedAt)
         .into_tuple::<(Option<Decimal>, Option<DateTimeUtc>)>()
         .one(txn)
         .await?;
