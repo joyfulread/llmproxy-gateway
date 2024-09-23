@@ -6,8 +6,6 @@ use std::{
 
 use openai_apikey_manager::{OpenAiCredential, RateLimitInfo};
 
-use crate::API_KEY_LIST;
-
 /// A structure to hold a value that has an expiry time.
 pub struct ExpiringValue {
     value: u32,
@@ -19,7 +17,10 @@ impl ExpiringValue {
     /// Retrieves the value if it hasn't expired, otherwise returns the default value.
     #[inline]
     pub fn get(&self, now: Instant) -> u32 {
-        if self.expiry.is_some_and(|expiry| expiry >= now) {
+        // what is not expired:
+        // - when expiry is None, it is always valid,
+        // - when expiry is set, if expiry >= now, it is valid.
+        if self.expiry.is_some_and(|expiry| expiry < now) {
             self.default_value
         } else {
             self.value
@@ -39,9 +40,9 @@ pub struct ApiKeyQueue {
 }
 
 impl ApiKeyQueue {
-    pub fn init() -> Self {
+    pub fn init(api_keys: &[OpenAiCredential]) -> Self {
         let limits = Arc::new(Mutex::new(
-            API_KEY_LIST
+            api_keys
                 .iter()
                 .map(|key| (key.clone(), Default::default()))
                 .collect(),
@@ -102,5 +103,198 @@ impl Default for ExpiringValue {
             default_value: u32::MAX,
             expiry: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn test_get_api_key_selection_logic() {
+        // Create dummy API keys
+        let api_key1 = OpenAiCredential {
+            api_key: "dummy_key_1".to_string(),
+            org_id: None,
+            project_id: None,
+        };
+
+        let api_key2 = OpenAiCredential {
+            api_key: "dummy_key_2".to_string(),
+            org_id: None,
+            project_id: None,
+        };
+
+        let api_keys = vec![api_key1.clone(), api_key2.clone()];
+
+        let queue = ApiKeyQueue::init(&api_keys);
+
+        // Set rate limits for both keys
+        let rate_limit_info1 = RateLimitInfo {
+            cred: api_key1.clone(),
+            r_limit: 5000,
+            t_limit: 10000,
+            r_remain: 4000,
+            t_remain: 9000,
+            r_reset: Duration::from_secs(60),
+            t_reset: Duration::from_secs(120),
+        };
+
+        let rate_limit_info2 = RateLimitInfo {
+            cred: api_key2.clone(),
+            r_limit: 5000,
+            t_limit: 50000,
+            r_remain: 3000,
+            t_remain: 80000,
+            r_reset: Duration::from_secs(60),
+            t_reset: Duration::from_secs(120),
+        };
+
+        queue.on_ratelimit_update(rate_limit_info1).unwrap();
+        queue.on_ratelimit_update(rate_limit_info2).unwrap();
+
+        // Ensure that the key with the most remaining tokens is chosen
+        let selected_key = queue.get_api_key().unwrap();
+        assert_eq!(selected_key, api_key2);
+
+        // Exhaust remaining requests for the key with higher remaining tokens
+        let rate_limit_info2_exhausted = RateLimitInfo {
+            cred: api_key2.clone(),
+            r_limit: 5000,
+            t_limit: 50000,
+            r_remain: 0,
+            t_remain: 80000,
+            r_reset: Duration::from_secs(60),
+            t_reset: Duration::from_secs(120),
+        };
+        queue
+            .on_ratelimit_update(rate_limit_info2_exhausted)
+            .unwrap();
+
+        // Ensure that the first key is chosen as the second key has no remaining requests
+        let selected_key = queue.get_api_key().unwrap();
+        assert_eq!(selected_key, api_key1);
+    }
+
+    #[test]
+    fn test_expiry_logic() {
+        // Create dummy API keys
+        let api_key1 = OpenAiCredential {
+            api_key: "dummy_key_1".to_string(),
+            org_id: None,
+            project_id: None,
+        };
+
+        let api_key2 = OpenAiCredential {
+            api_key: "dummy_key_2".to_string(),
+            org_id: None,
+            project_id: None,
+        };
+
+        let api_keys = vec![api_key1.clone(), api_key2.clone()];
+
+        let queue = ApiKeyQueue::init(&api_keys);
+
+        // Set initial rate limits
+        let rate_limit_info1 = RateLimitInfo {
+            cred: api_key1.clone(),
+            r_limit: 5000,
+            t_limit: 300,
+            r_remain: 4000,
+            t_remain: 50,
+            r_reset: Duration::from_secs(60),
+            t_reset: Duration::from_secs(1), // Quick expiry for testing
+        };
+
+        let rate_limit_info2 = RateLimitInfo {
+            cred: api_key2.clone(),
+            r_limit: 5000,
+            t_limit: 200,
+            r_remain: 3000,
+            t_remain: 150,
+            r_reset: Duration::from_secs(60),
+            t_reset: Duration::from_secs(60),
+        };
+
+        queue.on_ratelimit_update(rate_limit_info1).unwrap();
+        queue.on_ratelimit_update(rate_limit_info2).unwrap();
+
+        // Ensure that the key with the most remaining tokens is chosen initially
+        let selected_key = queue.get_api_key().unwrap();
+        assert_eq!(selected_key, api_key2);
+
+        // Wait for the first key's tokens to expire
+        std::thread::sleep(Duration::from_secs(2));
+
+        // Ensure that the key with the default token limit (as the remaining tokens have expired) is chosen
+        let selected_key = queue.get_api_key().unwrap();
+        assert_eq!(selected_key, api_key1);
+    }
+
+    #[test]
+    fn test_get_api_key_with_remaining_request_constraint() {
+        // Create dummy API keys
+        let api_key1 = OpenAiCredential {
+            api_key: "dummy_key_1".to_string(),
+            org_id: None,
+            project_id: None,
+        };
+
+        let api_key2 = OpenAiCredential {
+            api_key: "dummy_key_2".to_string(),
+            org_id: None,
+            project_id: None,
+        };
+
+        let api_keys = vec![api_key1.clone(), api_key2.clone()];
+
+        let queue = ApiKeyQueue::init(&api_keys);
+
+        // Set rate limits for both keys
+        let rate_limit_info1 = RateLimitInfo {
+            cred: api_key1.clone(),
+            r_limit: 5000,
+            t_limit: 10000,
+            r_remain: 0, // Set remaining requests to 0
+            t_remain: 9000,
+            r_reset: Duration::from_secs(60),
+            t_reset: Duration::from_secs(120),
+        };
+
+        let rate_limit_info2 = RateLimitInfo {
+            cred: api_key2.clone(),
+            r_limit: 5000,
+            t_limit: 50000,
+            r_remain: 3000,
+            t_remain: 80000,
+            r_reset: Duration::from_secs(60),
+            t_reset: Duration::from_secs(120),
+        };
+
+        queue.on_ratelimit_update(rate_limit_info1).unwrap();
+        queue.on_ratelimit_update(rate_limit_info2).unwrap();
+
+        // Ensure that the key with positive remaining requests and most tokens is chosen
+        let selected_key = queue.get_api_key().unwrap();
+        assert_eq!(selected_key, api_key2);
+
+        // Exhaust remaining requests for the second key
+        let rate_limit_info2_exhausted = RateLimitInfo {
+            cred: api_key2.clone(),
+            r_limit: 5000,
+            t_limit: 50000,
+            r_remain: 0,
+            t_remain: 80000,
+            r_reset: Duration::from_secs(60),
+            t_reset: Duration::from_secs(120),
+        };
+        queue
+            .on_ratelimit_update(rate_limit_info2_exhausted)
+            .unwrap();
+
+        // Ensure that no key is selected as both keys have no remaining requests
+        let selected_key = queue.get_api_key();
+        assert!(selected_key.is_none());
     }
 }
