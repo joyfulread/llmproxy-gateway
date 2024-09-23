@@ -39,6 +39,8 @@ pub async fn handle_openai_response_header(
             } => {
                 if let Some(rate_limit_info) = RateLimitInfo::from_header_map(cred, &headers) {
                     let _ = app.manager_update_rate_limit(&rate_limit_info).await;
+                } else {
+                    log::error!("Rate limit info not found in headers");
                 }
                 // API returns 429 also when:
                 // "You exceeded your current quota, please check your plan and billing details."
@@ -58,14 +60,11 @@ pub async fn handle_openai_response_header(
         },
     };
 
-    println!("debug headers");
-    for (k, v) in response.headers() {
-        println!("{}: {:?}", k, v);
-    }
-
     // send this to api key provider system
     if let Some(rate_limit_info) = RateLimitInfo::from_header_map(cred, response.headers()) {
         let _ = app.manager_update_rate_limit(&rate_limit_info).await;
+    } else {
+        log::error!("Rate limit info not found in headers");
     }
 
     Ok(response.into_body())

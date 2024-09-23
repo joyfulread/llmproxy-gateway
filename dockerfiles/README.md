@@ -176,7 +176,13 @@ chmod +x /etc/letsencrypt/renewal-hooks/post/01_reload_openai_proxy.sh
 - `https://entra.microsoft.com` Applications -> App registrations -> Certificates & secrets -> New client secret
 - `https://admin.exchange.microsoft.com` Powershell -> `New-ServicePrincipal` -> `Add-MailboxPermission`
 
-## Database建表
+## Database配置
+
+配置文件
+```sh
+cp dockerfiles/mariadb/my.cnf /etc/
+systemctl restart mariadb.service
+```
 
 ```sh
 ./binaries-linux-x86_64/migration up -u mysql://root:password@127.0.0.1:3306/llm4free
