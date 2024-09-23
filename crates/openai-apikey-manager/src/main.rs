@@ -27,7 +27,7 @@ fn main() -> std::io::Result<()> {
     let rt = tokio::init_runtime(CONF.workers).expect("failed to start runtime");
 
     rt.block_on(async move {
-        let app_state = apikey_queue::ApiKeyQueue::init();
+        let app_state = apikey_queue::ApiKeyQueue::init(&API_KEY_LIST);
 
         let app = axum::Router::new()
             .route(KEY_MANAGER_GET_API_KEY.path(), get(handler::get_api_key))

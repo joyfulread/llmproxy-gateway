@@ -47,25 +47,6 @@ jobs:
       - name: Build
         run: cargo build --release --all-targets
 
-      - name: Delete Old Artifacts
-        uses: actions/github-script@v6
-        id: artifact
-        with:
-          script: |
-            const res = await github.rest.actions.listArtifactsForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-            })
-
-            res.data.artifacts
-              .forEach(({ id }) => {
-                github.rest.actions.deleteArtifact({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  artifact_id: id,
-                })
-              })
-
       - name: Upload artifact for workflow
         uses: actions/upload-artifact@v4
         with:
@@ -107,6 +88,7 @@ jobs:
           cargo test --release -p openai-proxy
           cargo test --release -p policy
           cargo test --release -p models_list
+          cargo test --release -p openai-apikey-manager
 
       - name: Release
         uses: softprops/action-gh-release@v2

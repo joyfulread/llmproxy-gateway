@@ -1,8 +1,8 @@
-use std::fmt::Display;
+use std::{fmt::Display, time::Duration};
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Deserialize, Hash, PartialEq, Eq, Serialize, Clone)]
+#[derive(Deserialize, Hash, PartialEq, Eq, Serialize, Debug, Clone)]
 pub struct OpenAiCredential {
     pub api_key: String,
     pub org_id: Option<String>,
@@ -22,8 +22,8 @@ pub struct RateLimitInfo {
     pub t_limit: u32,
     pub r_remain: u32,
     pub t_remain: u32,
-    pub r_reset: u64,
-    pub t_reset: u64,
+    pub r_reset: Duration,
+    pub t_reset: Duration,
 }
 
 impl Display for RateLimitInfo {
@@ -33,7 +33,7 @@ impl Display for RateLimitInfo {
         f.write_fmt(format_args!("t_limit:{},", self.t_limit))?;
         f.write_fmt(format_args!("r_remain:{},", self.r_remain))?;
         f.write_fmt(format_args!("t_remain:{},", self.t_remain))?;
-        f.write_fmt(format_args!("r_reset:{},", self.r_reset))?;
-        f.write_fmt(format_args!("t_reset:{}", self.t_reset))
+        f.write_fmt(format_args!("r_reset:{},", self.r_reset.as_secs()))?;
+        f.write_fmt(format_args!("t_reset:{}", self.t_reset.as_secs()))
     }
 }

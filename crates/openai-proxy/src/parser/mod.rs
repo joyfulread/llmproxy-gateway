@@ -89,6 +89,10 @@ where
 
     let data_usage = DataUsage(json_parser.parsed_bytes());
 
+    if let Err(e) = output {
+        return (Err(e), data_usage);
+    }
+
     let Some(model) = parser_context.model else {
         return (Err(json_parse_error("`model` not provided")), data_usage);
     };
@@ -99,12 +103,7 @@ where
         token_count_info: parser_context.token_count_info,
     };
 
-    let result = match output {
-        Ok(_) => Ok((request_info, ShouldSend { output_writer })),
-        Err(e) => Err(e),
-    };
-
-    (result, data_usage)
+    (Ok((request_info, ShouldSend { output_writer })), data_usage)
 }
 
 pub struct ShouldSend<W> {
@@ -177,14 +176,21 @@ where
 #[allow(deprecated)]
 mod test_chat_completion {
     use async_openai::types::*;
-    use std::collections::HashMap;
+    use std::collections::{HashMap, HashSet};
 
-    use crate::parser::parse_chat_completion;
+    use crate::{parser::parse_chat_completion, upstream::ModelBlackWhiteList};
 
     async fn test_with_data(data: &CreateChatCompletionRequest) -> CreateChatCompletionRequest {
+        test_with_bw_list(data, None).await
+    }
+
+    async fn test_with_bw_list(
+        data: &CreateChatCompletionRequest,
+        bw_list: Option<ModelBlackWhiteList>,
+    ) -> CreateChatCompletionRequest {
         let json = serde_json::to_vec(&data).unwrap();
         let mut output = Vec::new();
-        let (parse_result, _) = parse_chat_completion(json.as_slice(), &mut output, None).await;
+        let (parse_result, _) = parse_chat_completion(json.as_slice(), &mut output, bw_list).await;
         let (context, should_send) = parse_result.unwrap();
         should_send.confirm(context.is_stream).await.unwrap();
         let messages: Result<CreateChatCompletionRequest, _> = serde_json::from_slice(&output);
@@ -248,6 +254,42 @@ mod test_chat_completion {
         };
         let output = test_with_data(&test_struct).await;
         assert_eq!(test_struct, output);
+    }
+
+    #[tokio::test]
+    async fn test_request_with_bw_list() {
+        let test_struct = CreateChatCompletionRequest {
+            messages: vec![ChatCompletionRequestMessage::User(
+                ChatCompletionRequestUserMessage {
+                    content: ChatCompletionRequestUserMessageContent::Text(
+                        "Describe the weather.".into(),
+                    ),
+                    name: None,
+                },
+            )],
+            model: "gpt-4o".into(),
+            max_tokens: Some(150),
+            temperature: Some(0.7),
+            ..Default::default()
+        };
+        let json = serde_json::to_vec(&test_struct).unwrap();
+        let mut output = Vec::new();
+        let (parse_result, _) = parse_chat_completion(
+            json.as_slice(),
+            &mut output,
+            Some(ModelBlackWhiteList::BlackList(HashSet::from_iter([
+                "gpt-4o".to_string(),
+            ]))),
+        )
+        .await;
+        let Err(e) = parse_result else {
+            panic!("expected err");
+        };
+        assert!(e
+            .into_inner()
+            .unwrap()
+            .to_string()
+            .contains("model in black list"));
     }
 
     #[tokio::test]

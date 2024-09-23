@@ -16,6 +16,9 @@ test:
 sync:
     rsync -avh --exclude=".*" dockerfiles root@$SERVER_IP:/root/
 
+sync-dev:
+    rsync -avh --exclude=".*" dockerfiles root@$DEV_SERVER_IP:/root/
+
 compose COMMAND:
     ssh root@$SERVER_IP "docker compose -f /root/dockerfiles/compose.yaml {{COMMAND}}"
 
