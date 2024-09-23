@@ -38,7 +38,7 @@ actson = { git = "https://github.com/Congyuwang/actson-rs", features = [
     "tokio",
 ], rev = "cbd5a8c6e0893445184b8290f576e838b79b11d2" }
 async-ringbuf = "0.3.1"
-bytes = "1.7.1"
+bytes = "1.7.2"
 data-url = "0.3.1"
 imagesize = "0.13.0"
 regex = "1.10"
