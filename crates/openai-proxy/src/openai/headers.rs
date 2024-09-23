@@ -15,7 +15,7 @@ pub const R_REMAIN_HEADER: &str = "x-ratelimit-remaining-requests";
 pub const T_REMAIN_HEADER: &str = "x-ratelimit-remaining-tokens";
 pub const I_REMAIN_HEADER: &str = "x-ratelimit-remaining-images";
 pub const R_RESET_HEADER: &str = "x-ratelimit-reset-requests";
-pub const T_RESET_HEADER: &str = "x-ratelimit-reset-token";
+pub const T_RESET_HEADER: &str = "x-ratelimit-reset-tokens";
 pub const I_RESET_HEADER: &str = "x-ratelimit-reset-images";
 
 // Define the static LazyLock for the Regex
