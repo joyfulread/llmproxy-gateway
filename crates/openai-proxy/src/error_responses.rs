@@ -45,7 +45,7 @@ pub static RATE_LIMIT_ERR: LazyLock<String> = LazyLock::new(|| {
 });
 pub fn invalid_json_error(cause: &str) -> String {
     serde_json::to_string(&ApiError {
-        message: format!("Invalid JSON input: {cause}"),
+        message: format!("Invalid input: {cause}"),
         r#type: Some("invalid_request_error".to_string()),
         param: None,
         code: None,

@@ -19,8 +19,10 @@ pub const T_RESET_HEADER: &str = "x-ratelimit-reset-token";
 pub const I_RESET_HEADER: &str = "x-ratelimit-reset-images";
 
 // Define the static LazyLock for the Regex
-static DURATION_REGEX: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(\d+d)?(\d+h)?(\d+m)?(\d+s)?$").expect("Invalid regex"));
+static DURATION_REGEX: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(\d+(\.\d+)?d)?(\d+(\.\d+)?h)?(\d+(\.\d+)?m)?(\d+(\.\d+)?s)?(\d+(\.\d+)?ms)?$")
+        .expect("Invalid regex")
+});
 
 pub struct RateLimitInfoWithImage {
     pub r_limit: u32,
@@ -103,8 +105,8 @@ pub struct RateLimitInfo {
     pub t_limit: u32,
     pub r_remain: u32,
     pub t_remain: u32,
-    pub r_reset: u64,
-    pub t_reset: u64,
+    pub r_reset: Duration,
+    pub t_reset: Duration,
 }
 
 impl RateLimitInfo {
@@ -133,7 +135,7 @@ impl RateLimitInfo {
     }
 }
 
-fn parse_duration(duration_str: &str) -> Result<u64, String> {
+fn parse_duration(duration_str: &str) -> Result<Duration, String> {
     if duration_str.is_empty() {
         return Err("Empty duration string".to_string());
     }
@@ -141,45 +143,54 @@ fn parse_duration(duration_str: &str) -> Result<u64, String> {
         .captures(duration_str)
         .ok_or("Invalid duration format")?;
 
-    let mut total_seconds = 0;
+    let mut total_seconds = 0.0;
 
     if let Some(days) = caps.get(1) {
         let days = days
             .as_str()
             .trim_end_matches('d')
-            .parse::<u64>()
+            .parse::<f32>()
             .map_err(|e| e.to_string())?;
-        total_seconds += days * 24 * 60 * 60;
+        total_seconds += days * 24.0 * 60.0 * 60.0;
     }
 
-    if let Some(hours) = caps.get(2) {
+    if let Some(hours) = caps.get(3) {
         let hours = hours
             .as_str()
             .trim_end_matches('h')
-            .parse::<u64>()
+            .parse::<f32>()
             .map_err(|e| e.to_string())?;
-        total_seconds += hours * 60 * 60;
+        total_seconds += hours * 60.0 * 60.0;
     }
 
-    if let Some(minutes) = caps.get(3) {
+    if let Some(minutes) = caps.get(5) {
         let minutes = minutes
             .as_str()
             .trim_end_matches('m')
-            .parse::<u64>()
+            .parse::<f32>()
             .map_err(|e| e.to_string())?;
-        total_seconds += minutes * 60;
+        total_seconds += minutes * 60.0;
     }
 
-    if let Some(seconds) = caps.get(4) {
+    if let Some(seconds) = caps.get(7) {
         let seconds = seconds
             .as_str()
             .trim_end_matches('s')
-            .parse::<u64>()
+            .parse::<f32>()
             .map_err(|e| e.to_string())?;
         total_seconds += seconds;
     }
 
-    Ok(total_seconds)
+    if let Some(milliseconds) = caps.get(9) {
+        let milliseconds = milliseconds
+            .as_str()
+            .trim_end_matches("ms")
+            .parse::<f32>()
+            .map_err(|e| e.to_string())?;
+        total_seconds += milliseconds / 1000.0;
+    }
+
+    Ok(Duration::from_secs_f32(total_seconds))
 }
 
 fn format_duration(duration: Duration) -> String {
@@ -213,14 +224,20 @@ mod tests {
     #[test]
     fn test_parse_duration() {
         let test_cases = vec![
-            ("1s", 1),
-            ("6m0s", 360),
-            ("1d2h3m4s", 93784),
-            ("2d", 172800),
-            ("4h", 14400),
-            ("30m", 1800),
-            ("0s", 0),
-            ("1d1h1m1s", 90061),
+            ("1s", Duration::from_secs(1)),
+            ("6m0s", Duration::from_secs(360)),
+            ("1d2h3m4s", Duration::from_secs(93784)),
+            ("2d", Duration::from_secs(172800)),
+            ("4h", Duration::from_secs(14400)),
+            ("30m", Duration::from_secs(1800)),
+            ("0s", Duration::from_secs(0)),
+            ("1d1h1m1s", Duration::from_secs(90061)),
+            (
+                "1h2.15m",
+                Duration::from_secs_f32(60.0 * 60.0 + 2.15 * 60.0),
+            ),
+            ("2.15s", Duration::from_secs_f32(2.15)),
+            ("2.15s500ms", Duration::from_secs_f32(2.65)),
         ];
 
         for (input, expected_secs) in test_cases {
