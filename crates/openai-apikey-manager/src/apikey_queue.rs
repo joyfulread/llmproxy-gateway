@@ -5,6 +5,7 @@ use std::{
 };
 
 use openai_apikey_manager::{OpenAiCredential, RateLimitInfo};
+use rand::{thread_rng, Rng};
 
 /// A structure to hold a value that has an expiry time.
 pub struct ExpiringValue {
@@ -60,19 +61,29 @@ impl ApiKeyQueue {
     /// When get_api_key, we do not consider expiry on these limits.
     pub fn get_api_key(&self) -> Option<OpenAiCredential> {
         let now = Instant::now();
-        let mut best_candidate = None;
+        let mut best_candidates = Vec::new();
         let mut highest_t_limit = 0;
         let limits = self.limits.lock().unwrap();
         // select the one with the most remaining token and a positive remaining request
         for (cred, limit) in limits.iter() {
             let t_remain = limit.tokens.get(now);
             let r_remain = limit.requests.get(now);
-            if r_remain > 0 && t_remain >= highest_t_limit {
-                highest_t_limit = t_remain;
-                best_candidate = Some(cred);
+            if r_remain > 0 && t_remain > 0 {
+                if t_remain > highest_t_limit {
+                    highest_t_limit = t_remain;
+                    best_candidates.clear();
+                    best_candidates.push(cred);
+                } else if t_remain == highest_t_limit {
+                    best_candidates.push(cred);
+                }
             }
         }
-        best_candidate.cloned()
+        if best_candidates.is_empty() {
+            None
+        } else {
+            let select = thread_rng().gen_range(0..best_candidates.len());
+            Some(best_candidates[select].clone())
+        }
     }
 
     fn update_limits(&self, rate_limit_info: RateLimitInfo) -> Result<(), String> {
