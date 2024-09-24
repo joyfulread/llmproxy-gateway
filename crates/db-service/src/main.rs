@@ -4,7 +4,8 @@ use endpoints::*;
 use h2c_server::run_server_h2c;
 use opts::{Config, Opts};
 use pending_transactions::clean_pending_tx_older_than;
-use sea_orm::{ConnectOptions, Database, DatabaseConnection};
+use sea_orm::{ConnectOptions, DatabaseConnection, SqlxMySqlConnector};
+use sqlx::{Executor as _, MySqlConnection, Pool};
 use std::{sync::LazyLock, time::Duration};
 
 pub mod account;
@@ -28,14 +29,10 @@ const PENDING_TX_CLEANUP: Duration = Duration::from_secs(5 * 60); // 5 minutes
 fn main() -> std::io::Result<()> {
     env_logger::init();
 
-    let db_options = db_options();
-
     let rt = tokio::init_runtime(CONF.workers).expect("failed to start runtime");
 
     rt.block_on(async {
-        let db = Database::connect(db_options)
-            .await
-            .expect("failed to conncet to database");
+        let db = connect().await.expect("failed to conncet to database");
 
         spawn_pending_tx_gc(db.clone());
 
@@ -118,4 +115,19 @@ fn db_options() -> ConnectOptions {
         db_options.sqlx_logging_level(log::LevelFilter::Off);
     }
     db_options
+}
+
+async fn connect() -> Result<DatabaseConnection, sqlx::Error> {
+    type DB = sqlx::MySql;
+    let sqlx_options: sqlx::pool::PoolOptions<DB> =
+        db_options()
+            .sqlx_pool_options()
+            .after_connect(|conn: &mut MySqlConnection, _meta| {
+                Box::pin(async move {
+                    conn.execute("SET time_zone = SYSTEM;").await?;
+                    Ok(())
+                })
+            });
+    let sqlx_pool: Pool<DB> = sqlx_options.connect(&CONF.db_conn).await?;
+    Ok(SqlxMySqlConnector::from_sqlx_mysql_pool(sqlx_pool))
 }

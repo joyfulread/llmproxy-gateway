@@ -14,4 +14,4 @@ log.workspace = true
 env_logger.workspace = true
 net-parse.workspace = true
 mime.workspace = true
-tower-http = { version = "0.5", features = ["fs"] }
+tower-http.workspace = true
