@@ -16,6 +16,7 @@ log.workspace = true
 net-parse.workspace = true
 rand.workspace = true
 sea-orm.workspace = true
+sqlx.workspace = true
 serde.workspace = true
 serde_yml.workspace = true
 tokio.workspace = true

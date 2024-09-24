@@ -2,6 +2,11 @@
 
 ## 空机部署
 
+### 0. 时区
+```sh
+timedatectl set-timezone Asia/Shanghai
+```
+
 ### 1. 安装docker
 ```sh
 apt update
