@@ -75,7 +75,7 @@ async fn delete_api_key_txn<C: ConnectionTrait>(
             && last_top_up_time.is_some_and(|t| t + delete_apikey_cooldown > Utc::now())
         {
             return Err(DbErr::Custom(format!(
-                "Cannot delete api key within {} hours of last topup",
+                "Cannot delete api key within {} hours of last usage",
                 delete_apikey_cooldown.num_hours()
             )));
         }
