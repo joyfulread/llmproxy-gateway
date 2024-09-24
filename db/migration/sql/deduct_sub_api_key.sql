@@ -29,7 +29,8 @@ BEGIN
         -- Deduct the credit
         UPDATE api_key
         SET credit = credit - p_deduct_amount,
-            updated_at = CURRENT_TIMESTAMP
+            updated_at = CURRENT_TIMESTAMP,
+            sub_key_last_used = CURRENT_TIMESTAMP
         WHERE id = p_api_key_id;
     END IF;
 END;
