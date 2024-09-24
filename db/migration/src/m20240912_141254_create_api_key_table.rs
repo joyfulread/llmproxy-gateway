@@ -19,6 +19,7 @@ impl MigrationTrait for Migration {
                     .col(string_len_null(ApiKey::Tag, 62))
                     .col(decimal_len_null(ApiKey::Credit, 20, 10))
                     .col(decimal_len_null(ApiKey::AccumulatedTopup, 20, 10))
+                    .col(timestamp_null(ApiKey::SubKeyLastUsed))
                     .foreign_key(
                         ForeignKey::create()
                             .name("fk-api_key-user_id")
@@ -64,4 +65,5 @@ pub enum ApiKey {
     Tag,
     Credit,
     AccumulatedTopup,
+    SubKeyLastUsed,
 }
