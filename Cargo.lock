@@ -1014,6 +1014,7 @@ dependencies = [
  "sea-orm",
  "serde",
  "serde_yml",
+ "sqlx",
  "tokio-runtime",
 ]
 
@@ -2415,7 +2416,10 @@ name = "migration"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "clap",
+ "sea-orm-cli",
  "sea-orm-migration",
+ "sqlx",
  "tokio-runtime",
 ]
 
