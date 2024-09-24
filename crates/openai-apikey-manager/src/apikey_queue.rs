@@ -1,4 +1,5 @@
 use std::{
+    cmp::Ordering,
     collections::HashMap,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
@@ -69,12 +70,16 @@ impl ApiKeyQueue {
             let t_remain = limit.tokens.get(now);
             let r_remain = limit.requests.get(now);
             if r_remain > 0 && t_remain > 0 {
-                if t_remain > highest_t_limit {
-                    highest_t_limit = t_remain;
-                    best_candidates.clear();
-                    best_candidates.push(cred);
-                } else if t_remain == highest_t_limit {
-                    best_candidates.push(cred);
+                match t_remain.cmp(&highest_t_limit) {
+                    Ordering::Less => {}
+                    Ordering::Equal => {
+                        best_candidates.push(cred);
+                    }
+                    Ordering::Greater => {
+                        highest_t_limit = t_remain;
+                        best_candidates.clear();
+                        best_candidates.push(cred);
+                    }
                 }
             }
         }
