@@ -6,7 +6,7 @@ use sea_orm::entity::prelude::*;
 #[sea_orm(table_name = "api_key")]
 pub struct Model {
     pub created_at: DateTimeUtc,
-    pub updated_at: DateTimeUtc,
+    pub updated_at: Option<DateTimeUtc>,
     #[sea_orm(primary_key, auto_increment = false, column_type = "Binary(32)")]
     pub id: Vec<u8>,
     pub full_key: String,

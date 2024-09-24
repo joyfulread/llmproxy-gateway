@@ -11,7 +11,11 @@ impl MigrationTrait for Migration {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         manager
             .create_table(
-                table_auto(ApiKey::Table)
+                Table::create()
+                    .table(ApiKey::Table)
+                    .if_not_exists()
+                    .col(timestamp(ApiKey::CreatedAt).default(Expr::current_timestamp()))
+                    .col(timestamp_null(ApiKey::UpdatedAt)) // when created, this is null
                     .col(binary_len(ApiKey::Id, 32).primary_key())
                     .col(char_len(ApiKey::FullKey, 87))
                     .col(integer(ApiKey::UserId))
@@ -64,4 +68,6 @@ pub enum ApiKey {
     Tag,
     Credit,
     AccumulatedTopup,
+    CreatedAt,
+    UpdatedAt,
 }
