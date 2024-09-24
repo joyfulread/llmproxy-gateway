@@ -26,7 +26,6 @@ BEGIN
         UPDATE api_key
         SET credit = credit + p_topup_amount,
             accumulated_topup = accumulated_topup + p_topup_amount,
-            last_topup_time = CURRENT_TIMESTAMP,
             updated_at = CURRENT_TIMESTAMP
         WHERE id = p_api_key_id;
     END IF;
