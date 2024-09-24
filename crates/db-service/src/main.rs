@@ -5,7 +5,7 @@ use h2c_server::run_server_h2c;
 use opts::{Config, Opts};
 use pending_transactions::clean_pending_tx_older_than;
 use sea_orm::{ConnectOptions, DatabaseConnection, SqlxMySqlConnector};
-use sqlx::{Executor as _, MySqlConnection, Pool};
+use sqlx::Pool;
 use std::{sync::LazyLock, time::Duration};
 
 pub mod account;
@@ -119,15 +119,7 @@ fn db_options() -> ConnectOptions {
 
 async fn connect() -> Result<DatabaseConnection, sqlx::Error> {
     type DB = sqlx::MySql;
-    let sqlx_options: sqlx::pool::PoolOptions<DB> =
-        db_options()
-            .sqlx_pool_options()
-            .after_connect(|conn: &mut MySqlConnection, _meta| {
-                Box::pin(async move {
-                    conn.execute("SET time_zone = SYSTEM;").await?;
-                    Ok(())
-                })
-            });
+    let sqlx_options: sqlx::pool::PoolOptions<DB> = db_options().sqlx_pool_options();
     let sqlx_pool: Pool<DB> = sqlx_options.connect(&CONF.db_conn).await?;
     Ok(SqlxMySqlConnector::from_sqlx_mysql_pool(sqlx_pool))
 }
