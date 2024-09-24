@@ -12,6 +12,7 @@ use axum::{body::Body, extract::DefaultBodyLimit, routing::post};
 use clap::Parser as _;
 use h2c_client::H2cClient;
 use handler::handle_chat_completion;
+use hyper::Method;
 use keystore::KeyStore;
 use opts::{Config, Opts};
 use parser::io::RingBody;
@@ -33,7 +34,10 @@ use std::{
     sync::{Arc, LazyLock},
     time::Duration,
 };
-use tower_http::limit::RequestBodyLimitLayer;
+use tower_http::{
+    cors::{self, CorsLayer},
+    limit::RequestBodyLimitLayer,
+};
 
 pub type OpenaiClient = openai::client::Client<RingBody, ProxyClient<RingBody>>;
 pub const GRACEFUL_PERIOD: Duration = Duration::from_secs(5 * 60); // 5 minutes
@@ -147,6 +151,12 @@ fn main() -> std::io::Result<()> {
 
             let app = axum::Router::new()
                 .route("/v1/chat/completions", post(handle_chat_completion))
+                .layer(
+                    CorsLayer::new()
+                        .allow_origin(cors::Any)
+                        .allow_methods([Method::POST])
+                        .allow_headers(cors::Any),
+                )
                 .layer(DefaultBodyLimit::disable())
                 .layer(RequestBodyLimitLayer::new(REQUEST_BODY_LIMIT))
                 .with_state(state);
