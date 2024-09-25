@@ -13,8 +13,8 @@ use clap::Parser as _;
 use h2c_client::H2cClient;
 use h2c_server::run_server_h2c;
 use handlers::{
-    create_api_key, delete_api_key, get_account_info, get_api_key, get_transactions, topup_api_key,
-    update_api_key,
+    create_api_key, delete_api_key, get_account_info, get_api_key, get_daily_usage,
+    get_transactions, topup_api_key, update_api_key,
 };
 use opts::{Config, Opts};
 use policy::delete_apikey_cooldown::DeleteApiKeyCoolDown;
@@ -68,6 +68,7 @@ fn main() -> std::io::Result<()> {
                 .delete(delete_api_key),
         )
         .route("/account", get(get_account_info))
+        .route("/daily_usage", get(get_daily_usage))
         .route("/transactions", get(get_transactions))
         .layer(middleware::from_fn(auth_middleware));
 
