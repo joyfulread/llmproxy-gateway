@@ -14,6 +14,7 @@ use crate::{
     begin_txn, commit_txn,
     pending_transactions::get_pending_tx,
     transactions::{create_transaction, ApiKeyInfo},
+    user_daily_usage::upsert_user_daily_usage_txn,
     utils::handle_sql_error,
 };
 
@@ -109,13 +110,16 @@ pub async fn finalize_transaction(
     let return_amount = freeze_amount - total_spending;
     let deduct_acount = async {
         if api_key_info.is_sub_key {
+            // subtract from sub key credit
             add_to_sub_api_key_txn(&txn, &api_key_info.key, return_amount)
                 .await
                 .map(|_| ())?;
+            // subtract from total credit
             add_to_account_credits_txn(&txn, api_key_info.user_id, Decimal::ZERO, -total_spending)
                 .await
                 .map(|_| ())
         } else {
+            // subtract from credit and total credit
             add_to_account_credits_txn(&txn, api_key_info.user_id, return_amount, -total_spending)
                 .await
                 .map(|_| ())
@@ -124,6 +128,18 @@ pub async fn finalize_transaction(
     let add_result = deduct_acount.await;
     if let Err(e) = add_result {
         return handle_sql_error(&e, StatusCode::BAD_REQUEST);
+    }
+
+    if let Err(e) = upsert_user_daily_usage_txn(
+        &db,
+        api_key_info.user_id,
+        finalize.token_cost,
+        finalize.data_cost,
+    )
+    .await
+    {
+        log::error!("error updating daily usage: {e}");
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
 
     if let Err(e) = create_transaction(

@@ -5,3 +5,4 @@ pub use super::api_key::Entity as ApiKey;
 pub use super::pending_transactions::Entity as PendingTransactions;
 pub use super::transactions::Entity as Transactions;
 pub use super::user::Entity as User;
+pub use super::user_daily_usage::Entity as UserDailyUsage;

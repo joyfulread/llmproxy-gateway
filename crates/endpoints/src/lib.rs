@@ -22,6 +22,8 @@ pub static DB_DELETE_API_KEY: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/delete_api_key"));
 pub static DB_GET_ACCOUNT: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/get_account"));
+pub static DB_GET_DAILY_USAGE: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/get_daily_usage"));
 pub static DB_CREATE_PENDING_TRANSACTION: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/create_pending_transaction"));
 pub static DB_REFUND_PENDING_TRANSACTION: LazyLock<Uri> =
