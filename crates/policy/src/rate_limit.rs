@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use models_list::GPT_MODELS_CATEGORIES;
+use models_list::{model_category, GPT_MODELS_CATEGORIES};
 use rust_decimal::Decimal;
 use serde::Deserialize;
 
@@ -42,10 +42,11 @@ impl RateLimitPolicyTiers {
 
     /// Returns None if the model does not exist in the policy.
     pub fn get_policy(&self, model: &str, accumulated_topup: &Decimal) -> Option<&RateLimitPolicy> {
+        let model_category = model_category(model)?;
         self.tiers
             .iter()
             .find(|rule| rule.match_rule(accumulated_topup))
-            .and_then(|rule| rule.policy.get(model))
+            .and_then(|rule| rule.policy.get(model_category))
     }
 
     /// Ensures that the tiers are sorted by lo, and only the first can have None lo,
@@ -124,6 +125,7 @@ impl RateLimitPolicyRule {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use models_list::GPT_MODELS;
     use rust_decimal::Decimal;
     use std::io::Cursor;
 
@@ -299,9 +301,9 @@ tiers:{tiers_entries}
         let cursor = Cursor::new(policy_yaml);
         let tiers = RateLimitPolicyTiers::from_reader(cursor).unwrap();
 
-        let model_category = GPT_MODELS_CATEGORIES[0];
+        let model = GPT_MODELS[0];
 
-        let policy = tiers.get_policy(model_category, &Decimal::new(5000, 2)); // 50.00
+        let policy = tiers.get_policy(model, &Decimal::new(5000, 2)); // 50.00
         assert!(policy.is_some());
         let policy = policy.unwrap();
         assert_eq!(policy.rpm, DUMMY_POLICY_1.rpm);
@@ -311,7 +313,7 @@ tiers:{tiers_entries}
         assert_eq!(policy.tpd, DUMMY_POLICY_1.tpd);
         assert_eq!(policy.ipd, DUMMY_POLICY_1.ipd);
 
-        let policy = tiers.get_policy(model_category, &Decimal::new(15000, 2)); // 150.00
+        let policy = tiers.get_policy(model, &Decimal::new(15000, 2)); // 150.00
         assert!(policy.is_some());
         let policy = policy.unwrap();
         assert_eq!(policy.rpm, DUMMY_POLICY_2.rpm);
