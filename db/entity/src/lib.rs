@@ -7,3 +7,4 @@ pub mod api_key;
 pub mod pending_transactions;
 pub mod transactions;
 pub mod user;
+pub mod user_daily_usage;

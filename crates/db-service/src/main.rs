@@ -15,6 +15,7 @@ pub mod opts;
 pub mod pending_transactions;
 pub mod transactions;
 pub mod user;
+pub mod user_daily_usage;
 pub mod utils;
 
 pub static CONF: LazyLock<Config> = LazyLock::new(|| {
@@ -62,6 +63,11 @@ fn main() -> std::io::Result<()> {
             .route(DB_DELETE_API_KEY.path(), delete(apikey::delete_api_key))
             // ACCOUNT endpoints
             .route(DB_GET_ACCOUNT.path(), get(account::get_account))
+            // USER DAILY USAGE endpoints
+            .route(
+                DB_GET_DAILY_USAGE.path(),
+                get(user_daily_usage::get_daily_usage),
+            )
             // PROXY endpoints
             .route(
                 DB_CREATE_PENDING_TRANSACTION.path(),
