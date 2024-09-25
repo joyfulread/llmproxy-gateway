@@ -1,6 +1,6 @@
 use std::{collections::BTreeSet, sync::LazyLock};
 
-pub const GPT_MODELS_STR: &str = include_str!("../gpt_model_ids_2024-09-15.txt");
+pub const GPT_MODELS_STR: &str = include_str!("../gpt_model_ids_2024-09-25.txt");
 
 pub static GPT_MODELS: LazyLock<Vec<&str>> =
     LazyLock::new(|| GPT_MODELS_STR.trim().split('\n').collect());
@@ -24,7 +24,7 @@ pub fn model_category(name: &str) -> Option<&'static str> {
     if name.starts_with("gpt-3.5-turbo") {
         return Some("gpt-3.5-turbo");
     }
-    if name.starts_with("gpt-4o") {
+    if name.starts_with("gpt-4o") || name == "chatgpt-4o-latest" {
         return Some("gpt-4o");
     }
     if name.starts_with("gpt-4") {
@@ -60,6 +60,7 @@ mod test_models {
             ("gpt-4o-mini-2024-07-18", "gpt-4o-mini"),
             ("gpt-4o-mini", "gpt-4o-mini"),
             ("gpt-4o", "gpt-4o"),
+            ("chatgpt-4o-latest", "gpt-4o"),
             ("gpt-4o-2024-05-13", "gpt-4o"),
         ];
 

@@ -17,13 +17,14 @@ all_models = client.models.list()
 current_date = datetime.now().strftime("%Y-%m-%d")
 
 # File to write the model IDs to, including the date
-output_file = f'model_list/gpt_model_ids_{current_date}.txt'
+output_file = f'models_list/gpt_model_ids_{current_date}.txt'
 
 # Open the file in write mode
 with open(output_file, 'w') as f:
     for model in all_models:
+        print(model.id)
         model_id = model.id
-        if model_id.startswith("gpt"):
+        if model_id.startswith("gpt") or model_id.startswith("chatgpt"):
             # Write each model ID to a new line in the file
             f.write(f"{model_id}\n")
 

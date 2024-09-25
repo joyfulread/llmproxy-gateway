@@ -75,6 +75,11 @@ model_pricing:
     output_cost_per_million_token: "15"
     max_output_token: 4096
 
+  chatgpt-4o-latest:
+    input_cost_per_million_token: "5"
+    output_cost_per_million_token: "15"
+    max_output_token: 16384
+
   gpt-4-1106-preview:
     input_cost_per_million_token: "10"
     output_cost_per_million_token: "30"
