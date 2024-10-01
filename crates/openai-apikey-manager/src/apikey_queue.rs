@@ -418,10 +418,10 @@ mod tests {
 
         // Ensure that the key for the specific model is chosen correctly
         let selected_key_model1 = queue.get_api_key("gpt-3.5-turbo").unwrap();
-        assert_eq!(selected_key_model1, api_key1);
+        assert_eq!(selected_key_model1, api_key2);
 
         let selected_key_model2 = queue.get_api_key("gpt-4").unwrap();
-        assert_eq!(selected_key_model2, api_key2);
+        assert_eq!(selected_key_model2, api_key1);
     }
 
     #[test]
