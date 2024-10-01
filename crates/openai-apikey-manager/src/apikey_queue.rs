@@ -37,9 +37,10 @@ pub struct Limits {
     requests: ExpiringValue,
 }
 
+type ModelLimits = Arc<Vec<(String, Mutex<Vec<(OpenAiCredential, Limits)>>)>>;
 #[derive(Clone)]
 pub struct ApiKeyQueue {
-    limits: Arc<Vec<(String, Mutex<Vec<(OpenAiCredential, Limits)>>)>>,
+    limits: ModelLimits,
 }
 
 impl ApiKeyQueue {

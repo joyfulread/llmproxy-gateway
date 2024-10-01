@@ -139,8 +139,8 @@ pub fn token_count_per_message(
             tokens += (TokenCountInfo::Role("system")).token_count(counter)?;
             match &msg.content {
                 ChatCompletionRequestSystemMessageContent::Text(text) => {
-                    check_text_bytes(total_text_bytes, &text)?;
-                    tokens += (TokenCountInfo::Text(&text)).token_count(counter)?;
+                    check_text_bytes(total_text_bytes, text)?;
+                    tokens += (TokenCountInfo::Text(text)).token_count(counter)?;
                 }
                 ChatCompletionRequestSystemMessageContent::Array(texts) => {
                     for text in texts {
@@ -154,8 +154,8 @@ pub fn token_count_per_message(
                 }
             };
             if let Some(name) = &msg.name {
-                check_text_bytes(total_text_bytes, &name)?;
-                tokens += (TokenCountInfo::Text(&name)).token_count(counter)?;
+                check_text_bytes(total_text_bytes, name)?;
+                tokens += (TokenCountInfo::Text(name)).token_count(counter)?;
                 tokens += (TokenCountInfo::TokenPerName).token_count(counter)?;
             }
         }
@@ -163,8 +163,8 @@ pub fn token_count_per_message(
             tokens += (TokenCountInfo::Role("user")).token_count(counter)?;
             match &msg.content {
                 ChatCompletionRequestUserMessageContent::Text(text) => {
-                    check_text_bytes(total_text_bytes, &text)?;
-                    tokens += (TokenCountInfo::Text(&text)).token_count(counter)?;
+                    check_text_bytes(total_text_bytes, text)?;
+                    tokens += (TokenCountInfo::Text(text)).token_count(counter)?;
                 }
                 ChatCompletionRequestUserMessageContent::Array(texts) => {
                     for text in texts {
@@ -199,8 +199,8 @@ pub fn token_count_per_message(
                 }
             };
             if let Some(name) = &msg.name {
-                check_text_bytes(total_text_bytes, &name)?;
-                tokens += (TokenCountInfo::Text(&name)).token_count(counter)?;
+                check_text_bytes(total_text_bytes, name)?;
+                tokens += (TokenCountInfo::Text(name)).token_count(counter)?;
                 tokens += (TokenCountInfo::TokenPerName).token_count(counter)?;
             }
         }
@@ -208,8 +208,8 @@ pub fn token_count_per_message(
             tokens += (TokenCountInfo::Role("assistant")).token_count(counter)?;
             match &msg.content {
                 Some(ChatCompletionRequestAssistantMessageContent::Text(text)) => {
-                    check_text_bytes(total_text_bytes, &text)?;
-                    tokens += (TokenCountInfo::Text(&text)).token_count(counter)?;
+                    check_text_bytes(total_text_bytes, text)?;
+                    tokens += (TokenCountInfo::Text(text)).token_count(counter)?;
                 }
                 Some(ChatCompletionRequestAssistantMessageContent::Array(texts)) => {
                     for text in texts {
@@ -230,8 +230,8 @@ pub fn token_count_per_message(
                 None => {}
             };
             if let Some(name) = &msg.name {
-                check_text_bytes(total_text_bytes, &name)?;
-                tokens += (TokenCountInfo::Text(&name)).token_count(counter)?;
+                check_text_bytes(total_text_bytes, name)?;
+                tokens += (TokenCountInfo::Text(name)).token_count(counter)?;
                 tokens += (TokenCountInfo::TokenPerName).token_count(counter)?;
             }
         }
@@ -239,8 +239,8 @@ pub fn token_count_per_message(
             tokens += (TokenCountInfo::Role("tool")).token_count(counter)?;
             match &tool.content {
                 ChatCompletionRequestToolMessageContent::Text(text) => {
-                    check_text_bytes(total_text_bytes, &text)?;
-                    tokens += (TokenCountInfo::Text(&text)).token_count(counter)?;
+                    check_text_bytes(total_text_bytes, text)?;
+                    tokens += (TokenCountInfo::Text(text)).token_count(counter)?;
                 }
                 ChatCompletionRequestToolMessageContent::Array(texts) => {
                     for text in texts {
@@ -262,8 +262,8 @@ pub fn token_count_per_message(
         ChatCompletionRequestMessage::Function(function) => {
             tokens += (TokenCountInfo::Role("function")).token_count(counter)?;
             if let Some(c) = &function.content {
-                check_text_bytes(total_text_bytes, &c)?;
-                tokens += TokenCountInfo::Text(&c).token_count(counter)?;
+                check_text_bytes(total_text_bytes, c)?;
+                tokens += TokenCountInfo::Text(c).token_count(counter)?;
             }
             // TODO: this maybe inaccurate
             check_text_bytes(total_text_bytes, &function.name)?;
