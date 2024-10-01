@@ -124,7 +124,7 @@ impl AppState {
 
 // API KEY MANAGER
 impl AppState {
-    pub async fn manager_update_rate_limit(&self, rate_limit_info: &RateLimitInfo) -> Response {
+    pub async fn manager_update_rate_limit(&self, rate_limit_info: &RateLimitInfo<'_>) -> Response {
         self.manager
             .request_json(
                 Method::POST,
@@ -134,10 +134,14 @@ impl AppState {
             .await
     }
 
-    pub async fn get_openai_api_key(&self) -> Result<OpenAiCredential, Response> {
+    pub async fn get_openai_api_key(&self, model: &str) -> Result<OpenAiCredential, Response> {
         let rsp = self
             .manager
-            .request_bytes(Method::GET, &KEY_MANAGER_GET_API_KEY, Bytes::new())
+            .request_bytes(
+                Method::GET,
+                &KEY_MANAGER_GET_API_KEY,
+                Bytes::copy_from_slice(model.as_bytes()),
+            )
             .await;
         if rsp.status().is_success() {
             let Ok(bytes) = rsp.into_body().collect().await.map(|c| c.to_bytes()) else {

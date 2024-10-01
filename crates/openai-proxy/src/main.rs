@@ -3,9 +3,9 @@ mod handler;
 mod lifecycle;
 mod openai;
 mod opts;
-mod parser;
 mod tokenizer;
 mod upstream;
+mod utils;
 
 use auth::api_key::HMACKey;
 use axum::{body::Body, extract::DefaultBodyLimit, routing::post};
@@ -15,7 +15,6 @@ use handler::handle_chat_completion;
 use hyper::Method;
 use keystore::KeyStore;
 use opts::{Config, Opts};
-use parser::io::RingBody;
 use policy::{
     concurrency::ConccurencyPolicyTiers, pricing::PricingPolicy, rate_limit::RateLimitPolicyTiers,
 };
@@ -39,14 +38,14 @@ use tower_http::{
     limit::RequestBodyLimitLayer,
 };
 
-pub type OpenaiClient = openai::client::Client<RingBody, ProxyClient<RingBody>>;
+pub type OpenaiClient = openai::client::Client<String, ProxyClient<String>>;
 pub const GRACEFUL_PERIOD: Duration = Duration::from_secs(5 * 60); // 5 minutes
 pub const REQUEST_BODY_LIMIT: usize = 20 * 1024 * 1024; // 20MB
 pub const REQUEST_MAX_FRAME_SIZE: u32 = 64 * 1024; // 64KB
 pub const REQUEST_MAX_SEND_BUF_SIZE: usize = 128 * 1024; // 128KB
 pub const IMAGE_URL_TIMEOUT: Duration = Duration::from_secs(5);
 pub const IMAGE_MAX_FRAME_SIZE: Option<u32> = Some(16 * 1024);
-pub const FILL_BUF_TIMEOUT: Duration = Duration::from_millis(500); // to prevent malicious RAM attack.
+pub const READ_CHUNK_TIMEOUT: Duration = Duration::from_millis(500); // to prevent malicious RAM attack.
 pub const TEXT_BYTES_CAP: usize = 2048 * 1024; // we can have at most 2MB of text message.
 pub const JSON_MAX_DEPTH: usize = 32;
 pub const JSON_BUFFER_LIMIT: usize = 1024 * 1024; //  we limit json parser limit to 1MB.

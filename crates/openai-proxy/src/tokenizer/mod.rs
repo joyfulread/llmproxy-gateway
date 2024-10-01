@@ -2,13 +2,13 @@
 mod image;
 mod remote_image_size;
 
+use async_openai_types::types::*;
 use data_url::DataUrl;
 use reqwest::Url;
-use std::{io, str::FromStr, sync::LazyLock};
+use std::{str::FromStr, sync::LazyLock};
 use tiktoken_rs::{cl100k_base, o200k_base, tokenizer::Tokenizer, CoreBPE};
 
-use crate::openai::types::*;
-use crate::{parser::io::json_parse_error, BLOCKING_CLIENT, TEXT_BYTES_CAP};
+use crate::{BLOCKING_CLIENT, TEXT_BYTES_CAP};
 use image::{ImagePricingInfo, PricingParams, MODEL_TO_IMAGE_PRICING_PARAM};
 use remote_image_size::remote_image_size;
 
@@ -70,12 +70,33 @@ pub struct TokenCounter {
     core: &'static CoreBPE,
 }
 
-pub enum TokenCountInfo {
-    Text(String),
+pub enum TokenCountInfo<'a> {
+    Text(&'a str),
     Role(&'static str),
     Image(ImagePricingInfo),
     TokenPerName,
     TokenPerMessage,
+}
+
+impl<'a> TokenCountInfo<'a> {
+    fn token_count(&self, counter: &TokenCounter) -> Result<i32, &'static str> {
+        match self {
+            TokenCountInfo::Text(text) => {
+                Ok(counter.core.encode_with_special_tokens(text).len() as i32)
+            }
+            TokenCountInfo::Role(role) => {
+                Ok(counter.core.encode_with_special_tokens(role).len() as i32)
+            }
+            TokenCountInfo::Image(pricing_info) => {
+                let Some(params) = &counter.image_pricing_params else {
+                    return Err("currently only gpt-4o and gpt-4o-mini support image input");
+                };
+                Ok(pricing_info.compute_token(params) as i32)
+            }
+            TokenCountInfo::TokenPerName => Ok(counter.tokens_per_name),
+            TokenCountInfo::TokenPerMessage => Ok(counter.tokens_per_message),
+        }
+    }
 }
 
 pub struct TokenCount {
@@ -86,34 +107,19 @@ pub struct TokenCount {
 impl TokenCounter {
     pub async fn count_token(
         &self,
-        token_count_info: &[TokenCountInfo],
+        messages: &[ChatCompletionRequestMessage],
     ) -> Result<TokenCount, &'static str> {
         // CPU intensive.
         tokio::task::block_in_place(|| {
             let mut token_count = 0i32;
             let mut image_count = 0u32;
-            for info in token_count_info {
-                match info {
-                    TokenCountInfo::Text(text) => {
-                        token_count += self.core.encode_with_special_tokens(text).len() as i32
-                    }
-                    TokenCountInfo::Role(role) => {
-                        token_count += self.core.encode_with_special_tokens(role).len() as i32
-                    }
-                    TokenCountInfo::Image(pricing_info) => {
-                        let Some(params) = &self.image_pricing_params else {
-                            return Err(
-                                "currently only gpt-4o and gpt-4o-mini support image input",
-                            );
-                        };
-                        token_count += pricing_info.compute_token(params) as i32;
-                        image_count += 1;
-                    }
-                    TokenCountInfo::TokenPerName => token_count += self.tokens_per_name,
-                    TokenCountInfo::TokenPerMessage => token_count += self.tokens_per_message,
-                }
+            let mut total_text_bytes = 0usize;
+            for msg in messages {
+                let (token, image) = token_count_per_message(self, msg, &mut total_text_bytes)?;
+                token_count += token;
+                image_count += image;
             }
-            Ok(TokenCount {
+            Ok::<_, &'static str>(TokenCount {
                 token_count: (token_count + self.extra) as u32,
                 image_count,
             })
@@ -121,155 +127,158 @@ impl TokenCounter {
     }
 }
 
-fn check_text_bytes(text_bytes: &mut usize, text: &str) -> Result<(), io::Error> {
-    *text_bytes += text.len();
-    if *text_bytes > TEXT_BYTES_CAP {
-        return Err(json_parse_error("text too large"));
-    }
-    Ok(())
-}
-
-pub fn token_count_info(
-    token_count_info: &mut Vec<TokenCountInfo>,
-    msg: ChatCompletionRequestMessage,
-    text_bytes: &mut usize,
-) -> Result<(), io::Error> {
+pub fn token_count_per_message(
+    counter: &TokenCounter,
+    msg: &ChatCompletionRequestMessage,
+    total_text_bytes: &mut usize,
+) -> Result<(i32, u32), &'static str> {
+    let mut tokens = 0;
+    let mut images = 0;
     match msg {
         ChatCompletionRequestMessage::System(msg) => {
-            token_count_info.push(TokenCountInfo::Role("system"));
-            match msg.content {
+            tokens += (TokenCountInfo::Role("system")).token_count(counter)?;
+            match &msg.content {
                 ChatCompletionRequestSystemMessageContent::Text(text) => {
-                    check_text_bytes(text_bytes, &text)?;
-                    token_count_info.push(TokenCountInfo::Text(text.into_owned()));
+                    check_text_bytes(total_text_bytes, &text)?;
+                    tokens += (TokenCountInfo::Text(&text)).token_count(counter)?;
                 }
                 ChatCompletionRequestSystemMessageContent::Array(texts) => {
                     for text in texts {
                         match text {
                             ChatCompletionRequestSystemMessageContentPart::Text(text) => {
-                                check_text_bytes(text_bytes, &text.text)?;
-                                token_count_info.push(TokenCountInfo::Text(text.text.into_owned()))
+                                check_text_bytes(total_text_bytes, &text.text)?;
+                                tokens += TokenCountInfo::Text(&text.text).token_count(counter)?
                             }
                         }
                     }
                 }
             };
-            if let Some(name) = msg.name {
-                check_text_bytes(text_bytes, &name)?;
-                token_count_info.push(TokenCountInfo::Text(name.into_owned()));
-                token_count_info.push(TokenCountInfo::TokenPerName);
+            if let Some(name) = &msg.name {
+                check_text_bytes(total_text_bytes, &name)?;
+                tokens += (TokenCountInfo::Text(&name)).token_count(counter)?;
+                tokens += (TokenCountInfo::TokenPerName).token_count(counter)?;
             }
         }
         ChatCompletionRequestMessage::User(msg) => {
-            token_count_info.push(TokenCountInfo::Role("user"));
-            match msg.content {
+            tokens += (TokenCountInfo::Role("user")).token_count(counter)?;
+            match &msg.content {
                 ChatCompletionRequestUserMessageContent::Text(text) => {
-                    check_text_bytes(text_bytes, &text)?;
-                    token_count_info.push(TokenCountInfo::Text(text.into_owned()));
+                    check_text_bytes(total_text_bytes, &text)?;
+                    tokens += (TokenCountInfo::Text(&text)).token_count(counter)?;
                 }
                 ChatCompletionRequestUserMessageContent::Array(texts) => {
                     for text in texts {
                         match text {
                             ChatCompletionRequestUserMessageContentPart::Text(text) => {
-                                check_text_bytes(text_bytes, &text.text)?;
-                                token_count_info.push(TokenCountInfo::Text(text.text.into_owned()));
+                                check_text_bytes(total_text_bytes, &text.text)?;
+                                tokens +=
+                                    (TokenCountInfo::Text(&text.text)).token_count(counter)?;
                             }
                             ChatCompletionRequestUserMessageContentPart::ImageUrl(url) => {
+                                images += 1;
                                 if let Ok(data_url) = DataUrl::process(&url.image_url.url) {
-                                    token_count_info.push(TokenCountInfo::Image(
-                                        ImagePricingInfo::from_data_utl(
+                                    tokens +=
+                                        TokenCountInfo::Image(ImagePricingInfo::from_data_url(
                                             data_url,
                                             &url.image_url.detail,
-                                        )
-                                        .map_err(json_parse_error)?,
-                                    ));
+                                        )?)
+                                        .token_count(counter)?;
                                 } else if let Ok(uri) = Url::from_str(&url.image_url.url) {
-                                    token_count_info.push(TokenCountInfo::Image(
-                                        remote_image_size(
-                                            &BLOCKING_CLIENT,
-                                            uri,
-                                            &url.image_url.detail,
-                                        )
-                                        .map_err(json_parse_error)?,
-                                    ));
+                                    tokens += TokenCountInfo::Image(remote_image_size(
+                                        &BLOCKING_CLIENT,
+                                        uri,
+                                        &url.image_url.detail,
+                                    )?)
+                                    .token_count(counter)?;
                                 } else {
-                                    return Err(json_parse_error("invalid image url"));
+                                    return Err("invalid image url");
                                 }
                             }
                         };
                     }
                 }
             };
-            if let Some(name) = msg.name {
-                check_text_bytes(text_bytes, &name)?;
-                token_count_info.push(TokenCountInfo::Text(name.into_owned()));
-                token_count_info.push(TokenCountInfo::TokenPerName);
+            if let Some(name) = &msg.name {
+                check_text_bytes(total_text_bytes, &name)?;
+                tokens += (TokenCountInfo::Text(&name)).token_count(counter)?;
+                tokens += (TokenCountInfo::TokenPerName).token_count(counter)?;
             }
         }
         ChatCompletionRequestMessage::Assistant(msg) => {
-            token_count_info.push(TokenCountInfo::Role("assistant"));
-            match msg.content {
+            tokens += (TokenCountInfo::Role("assistant")).token_count(counter)?;
+            match &msg.content {
                 Some(ChatCompletionRequestAssistantMessageContent::Text(text)) => {
-                    check_text_bytes(text_bytes, &text)?;
-                    token_count_info.push(TokenCountInfo::Text(text.into_owned()));
+                    check_text_bytes(total_text_bytes, &text)?;
+                    tokens += (TokenCountInfo::Text(&text)).token_count(counter)?;
                 }
                 Some(ChatCompletionRequestAssistantMessageContent::Array(texts)) => {
                     for text in texts {
                         match text {
                             ChatCompletionRequestAssistantMessageContentPart::Text(text) => {
-                                check_text_bytes(text_bytes, &text.text)?;
-                                token_count_info.push(TokenCountInfo::Text(text.text.into_owned()));
+                                check_text_bytes(total_text_bytes, &text.text)?;
+                                tokens +=
+                                    (TokenCountInfo::Text(&text.text)).token_count(counter)?;
                             }
                             ChatCompletionRequestAssistantMessageContentPart::Refusal(text) => {
-                                check_text_bytes(text_bytes, &text.refusal)?;
-                                token_count_info
-                                    .push(TokenCountInfo::Text(text.refusal.into_owned()));
+                                check_text_bytes(total_text_bytes, &text.refusal)?;
+                                tokens +=
+                                    (TokenCountInfo::Text(&text.refusal)).token_count(counter)?;
                             }
                         }
                     }
                 }
                 None => {}
             };
-            if let Some(name) = msg.name {
-                check_text_bytes(text_bytes, &name)?;
-                token_count_info.push(TokenCountInfo::Text(name.into_owned()));
-                token_count_info.push(TokenCountInfo::TokenPerName);
+            if let Some(name) = &msg.name {
+                check_text_bytes(total_text_bytes, &name)?;
+                tokens += (TokenCountInfo::Text(&name)).token_count(counter)?;
+                tokens += (TokenCountInfo::TokenPerName).token_count(counter)?;
             }
         }
         ChatCompletionRequestMessage::Tool(tool) => {
-            token_count_info.push(TokenCountInfo::Role("tool"));
-            match tool.content {
+            tokens += (TokenCountInfo::Role("tool")).token_count(counter)?;
+            match &tool.content {
                 ChatCompletionRequestToolMessageContent::Text(text) => {
-                    check_text_bytes(text_bytes, &text)?;
-                    token_count_info.push(TokenCountInfo::Text(text.into_owned()));
+                    check_text_bytes(total_text_bytes, &text)?;
+                    tokens += (TokenCountInfo::Text(&text)).token_count(counter)?;
                 }
                 ChatCompletionRequestToolMessageContent::Array(texts) => {
                     for text in texts {
                         match text {
                             ChatCompletionRequestToolMessageContentPart::Text(text) => {
-                                check_text_bytes(text_bytes, &text.text)?;
-                                token_count_info.push(TokenCountInfo::Text(text.text.into_owned()));
+                                check_text_bytes(total_text_bytes, &text.text)?;
+                                tokens +=
+                                    (TokenCountInfo::Text(&text.text)).token_count(counter)?;
                             }
                         }
                     }
                 }
             };
             // TODO: this maybe inaccurate
-            check_text_bytes(text_bytes, &tool.tool_call_id)?;
-            token_count_info.push(TokenCountInfo::Text(tool.tool_call_id.into_owned()));
-            token_count_info.push(TokenCountInfo::TokenPerName);
+            check_text_bytes(total_text_bytes, &tool.tool_call_id)?;
+            tokens += (TokenCountInfo::Text(&tool.tool_call_id)).token_count(counter)?;
+            tokens += (TokenCountInfo::TokenPerName).token_count(counter)?;
         }
         ChatCompletionRequestMessage::Function(function) => {
-            token_count_info.push(TokenCountInfo::Role("function"));
-            if let Some(c) = function.content {
-                check_text_bytes(text_bytes, &c)?;
-                token_count_info.push(TokenCountInfo::Text(c.into_owned()))
+            tokens += (TokenCountInfo::Role("function")).token_count(counter)?;
+            if let Some(c) = &function.content {
+                check_text_bytes(total_text_bytes, &c)?;
+                tokens += TokenCountInfo::Text(&c).token_count(counter)?;
             }
             // TODO: this maybe inaccurate
-            check_text_bytes(text_bytes, &function.name)?;
-            token_count_info.push(TokenCountInfo::Text(function.name.into_owned()));
-            token_count_info.push(TokenCountInfo::TokenPerName);
+            check_text_bytes(total_text_bytes, &function.name)?;
+            tokens += (TokenCountInfo::Text(&function.name)).token_count(counter)?;
+            tokens += (TokenCountInfo::TokenPerName).token_count(counter)?;
         }
     }
-    token_count_info.push(TokenCountInfo::TokenPerMessage);
+    tokens += (TokenCountInfo::TokenPerMessage).token_count(counter)?;
+    Ok((tokens, images))
+}
+
+fn check_text_bytes(text_bytes: &mut usize, text: &str) -> Result<(), &'static str> {
+    *text_bytes += text.len();
+    if *text_bytes > TEXT_BYTES_CAP {
+        return Err("text too large");
+    }
     Ok(())
 }

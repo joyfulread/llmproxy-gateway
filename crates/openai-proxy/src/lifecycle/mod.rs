@@ -1,15 +1,13 @@
 //! This module manages openai request life cycle
 //! Contact various upstream services.
 
+use async_openai_types::types::CompletionUsage;
 use auth::api_key::ApiKeyInfo;
-use openai_apikey_manager::OpenAiCredential;
 use policy::pricing::ModelPricing;
 use rust_decimal::Decimal;
 
 use crate::{
-    openai::{headers::RateLimitInfoWithImage, types::CompletionUsage},
-    parser::DataUsage,
-    tokenizer::TokenCount,
+    handler::DataUsage, openai::headers::RateLimitInfoWithImage, tokenizer::TokenCount,
     upstream::ModelBlackWhiteList,
 };
 pub mod concurrency;
@@ -30,7 +28,6 @@ pub struct TxInfo {
 pub struct TxInit {
     pub tx_info: TxInfo,
     pub api_key_info: ApiKeyInfo,
-    pub cred: OpenAiCredential,
     pub model_black_white_list: Option<ModelBlackWhiteList>,
 }
 

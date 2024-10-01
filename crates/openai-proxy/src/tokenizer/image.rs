@@ -1,4 +1,4 @@
-use crate::openai::types::ImageDetail;
+use async_openai_types::types::ImageDetail;
 use data_url::DataUrl;
 use imagesize::ImageType;
 use std::num::NonZeroU32;
@@ -38,7 +38,7 @@ pub struct ImagePricingInfo {
 }
 
 impl ImagePricingInfo {
-    pub fn from_data_utl(
+    pub fn from_data_url(
         data_url: DataUrl<'_>,
         detail: &Option<ImageDetail>,
     ) -> Result<Self, &'static str> {
