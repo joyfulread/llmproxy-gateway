@@ -36,7 +36,7 @@ pub async fn create_main_api_key(
     )
     .await
     {
-        return handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR);
+        return handle_sql_error(e, StatusCode::PAYMENT_REQUIRED);
     }
     StatusCode::CREATED.into_response()
 }
@@ -79,7 +79,7 @@ pub async fn create_sub_api_key(
     )
     .await
     {
-        return handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR);
+        return handle_sql_error(e, StatusCode::PAYMENT_REQUIRED);
     };
 
     commit_txn!(txn);
