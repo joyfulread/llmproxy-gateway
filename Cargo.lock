@@ -2107,16 +2107,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "json-stream-writer"
-version = "0.1.0"
-dependencies = [
- "itoa",
- "ryu",
- "thiserror",
- "tokio-runtime",
-]
-
-[[package]]
 name = "jsonwebtoken"
 version = "9.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2590,7 +2580,6 @@ dependencies = [
  "hyper 1.4.1",
  "hyper-util",
  "imagesize",
- "json-stream-writer",
  "keystore",
  "log",
  "mime",
@@ -2605,7 +2594,6 @@ dependencies = [
  "rust_decimal",
  "serde",
  "serde_json",
- "serde_stacker",
  "serde_yml",
  "thiserror",
  "tiktoken-rs",
@@ -4137,16 +4125,6 @@ checksum = "af99884400da37c88f5e9146b7f1fd0fbcae8f6eec4e9da38b67d05486f814a6"
 dependencies = [
  "itoa",
  "serde",
-]
-
-[[package]]
-name = "serde_stacker"
-version = "0.1.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "babfccff5773ff80657f0ecf553c7c516bdc2eb16389c0918b36b73e7015276e"
-dependencies = [
- "serde",
- "stacker",
 ]
 
 [[package]]

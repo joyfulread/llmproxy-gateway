@@ -17,7 +17,6 @@ h2c-client.workspace = true
 http-body-util.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
-json-stream-writer.workspace = true
 keystore.workspace = true
 log.workspace = true
 mime.workspace = true
@@ -50,6 +49,3 @@ thiserror = "1"
 tiktoken-rs = { version = "0.5.9", default-features = false }
 tokio-util = { version = "0.7.12", features = ["io", "compat"] }
 encoding_rs = "0.8.34"
-
-[dev-dependencies]
-serde_stacker = "0.1.11"
