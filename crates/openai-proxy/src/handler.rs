@@ -109,9 +109,11 @@ pub async fn handle_chat_completion(
         Err(rsp) => return rsp,
     };
     let is_stream = request.stream.is_some_and(|s| s);
-    request.stream_options = Some(ChatCompletionStreamOptions {
-        include_usage: true,
-    });
+    if is_stream {
+        request.stream_options = Some(ChatCompletionStreamOptions {
+            include_usage: true,
+        });
+    }
     let request = {
         let req_str = serde_json::to_string(&request);
         drop(request);
