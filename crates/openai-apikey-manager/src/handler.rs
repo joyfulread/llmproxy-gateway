@@ -20,8 +20,8 @@ pub async fn update_rate_limit(
     }
 }
 
-pub async fn get_api_key(State(queue): State<ApiKeyQueue>) -> Response {
-    if let Some(cred) = queue.get_api_key() {
+pub async fn get_api_key(State(queue): State<ApiKeyQueue>, model: String) -> Response {
+    if let Some(cred) = queue.get_api_key(&model) {
         (StatusCode::OK, Json(cred)).into_response()
     } else {
         log::error!("no api key available");

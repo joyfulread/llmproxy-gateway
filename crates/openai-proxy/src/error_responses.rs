@@ -43,15 +43,19 @@ pub static RATE_LIMIT_ERR: LazyLock<String> = LazyLock::new(|| {
     })
     .unwrap()
 });
-pub fn invalid_json_error(cause: &str) -> String {
+pub static INVALID_JSON_ERROR: LazyLock<String> = LazyLock::new(|| {
     serde_json::to_string(&ApiError {
-        message: format!("Invalid input: {cause}"),
+        message: "invalid json error".to_string(),
         r#type: Some("invalid_request_error".to_string()),
         param: None,
         code: None,
     })
     .unwrap()
-}
+});
+pub static MODEL_IN_BLACK_LIST: LazyLock<String> =
+    LazyLock::new(|| model_unsupported("model in black list"));
+pub static MODEL_NOT_IN_WHITE_LIST: LazyLock<String> =
+    LazyLock::new(|| model_unsupported("model not in white list"));
 pub fn model_unsupported(cause: &str) -> String {
     serde_json::to_string(&ApiError {
         message: format!("The model is not supported: {cause}"),

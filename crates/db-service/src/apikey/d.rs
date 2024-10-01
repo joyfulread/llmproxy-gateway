@@ -30,7 +30,10 @@ pub async fn delete_api_key(
         .delete_apikey_cooldown
         .and_then(|d| Duration::from_std(d).ok());
     let credit = match delete_api_key_txn(&txn, &delete.api_key_id, delete_apikey_cooldown).await {
-        Err(ref e) => {
+        Err(e) => {
+            if let DbErr::RecordNotFound(msg) = e {
+                return (StatusCode::NOT_FOUND, msg).into_response();
+            }
             return (StatusCode::BAD_REQUEST, e.to_string()).into_response();
         }
         Ok(credit) => credit,
@@ -66,7 +69,7 @@ async fn delete_api_key_txn<C: ConnectionTrait>(
         .await?;
 
     let Some((credit, sub_key_last_used)) = find else {
-        return Err(DbErr::Custom("Apikey does not exist".into()));
+        return Err(DbErr::RecordNotFound("Apikey does not exist".into()));
     };
 
     // We require some period after last usage before deleting the api key.

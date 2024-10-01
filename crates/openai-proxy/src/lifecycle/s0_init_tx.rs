@@ -1,7 +1,3 @@
-//! initialize transaction
-//! - verify api key
-//! - gather transaction info
-
 use crate::{
     upstream::{CreatePendingTransactionRequest, PendingTransactionResponse, Refund},
     AppState, API_KEY_SECRET, REQUEST_BODY_LIMIT,
@@ -9,7 +5,6 @@ use crate::{
 use auth::api_key::ApiKeyInfo;
 use axum::response::{IntoResponse, Response};
 use hyper::StatusCode;
-use openai_apikey_manager::OpenAiCredential;
 use rust_decimal::Decimal;
 
 use super::{
@@ -18,20 +13,15 @@ use super::{
 };
 
 impl AppState {
+    /// 1. API KEY VERIFICATION
+    /// 2. CHECK AND FREEZE (SOME) BALANCE
+    /// 3. CONCURRENCY LIMIT
     pub async fn init_tx(&self, bearer: &str) -> Result<TxInit, Response> {
         let api_key_info = step0_verify_api_key(bearer)?;
         let tx_response = step1_create_pending_tx(self, &api_key_info).await?;
         let txid = tx_response.transaction_id;
         let after_created_pending_tx = async move {
             step2_concurrency_limit(self, &api_key_info, &tx_response).await?;
-            let cred = match step3_get_openai_api_key(self).await {
-                Ok(cred) => cred,
-                Err(rsp) => {
-                    log::error!("Failed to get openai api key");
-                    step2_revert(self, &api_key_info).await?;
-                    return Err(rsp);
-                }
-            };
             let model_black_white_list = match &tx_response.model_black_white_list {
                 None => None,
                 Some(bw_list) => match serde_json::from_str(bw_list) {
@@ -50,7 +40,6 @@ impl AppState {
                     sub_api_key_accumulated_topup: tx_response.sub_api_key_accumulated_topup,
                 },
                 api_key_info,
-                cred,
                 model_black_white_list,
             })
         };
@@ -154,8 +143,4 @@ async fn step2_revert(app: &AppState, api_key_info: &ApiKeyInfo) -> Result<(), R
             Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
         }
     }
-}
-
-async fn step3_get_openai_api_key(app: &AppState) -> Result<OpenAiCredential, Response> {
-    app.get_openai_api_key().await
 }

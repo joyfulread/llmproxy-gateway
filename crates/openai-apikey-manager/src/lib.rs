@@ -17,6 +17,7 @@ impl Display for OpenAiCredential {
 
 #[derive(Deserialize)]
 pub struct RateLimitInfo {
+    pub model: String,
     pub cred: OpenAiCredential,
     pub r_limit: u32,
     pub t_limit: u32,
@@ -28,6 +29,7 @@ pub struct RateLimitInfo {
 
 impl Display for RateLimitInfo {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_fmt(format_args!("model:{},", self.model))?;
         f.write_fmt(format_args!("api_key:{},", self.cred.api_key))?;
         f.write_fmt(format_args!("r_limit:{},", self.r_limit))?;
         f.write_fmt(format_args!("t_limit:{},", self.t_limit))?;

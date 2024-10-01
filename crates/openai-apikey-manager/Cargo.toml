@@ -11,6 +11,7 @@ endpoints.workspace = true
 h2c-server.workspace = true
 log.workspace = true
 net-parse.workspace = true
+models_list.workspace = true
 hyper.workspace = true
 rand.workspace = true
 serde.workspace = true
