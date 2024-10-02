@@ -2,13 +2,13 @@ pub mod chat_completion;
 pub mod client;
 pub mod error;
 pub mod headers;
-pub mod types;
 
 use crate::{
     lifecycle::{Finalizable, TxInfoWithRateLimit},
     openai::error::{map_deserialization_error, OpenAIError},
     AppState,
 };
+use async_openai_types::types::CompletionUsage;
 use axum::response::{sse::Event, IntoResponse, Response, Sse};
 use eventsource_stream::Eventsource as _;
 use headers::RateLimitInfo;
@@ -21,10 +21,10 @@ use openai_apikey_manager::OpenAiCredential;
 use serde::Deserialize;
 use tokio::sync::mpsc::unbounded_channel;
 use tokio_stream::StreamExt as _;
-use types::CompletionUsage;
 
 pub async fn handle_openai_response_header(
     app: &AppState,
+    model: &str,
     cred: OpenAiCredential,
     incoming: Result<Response<Incoming>, OpenAIError>,
 ) -> Result<Incoming, Response> {
@@ -37,7 +37,8 @@ pub async fn handle_openai_response_header(
                 response,
                 error,
             } => {
-                if let Some(rate_limit_info) = RateLimitInfo::from_header_map(cred, &headers) {
+                if let Some(rate_limit_info) = RateLimitInfo::from_header_map(cred, model, &headers)
+                {
                     let _ = app.manager_update_rate_limit(&rate_limit_info).await;
                 } else {
                     log::error!("Rate limit info not found in headers");
@@ -61,7 +62,7 @@ pub async fn handle_openai_response_header(
     };
 
     // send this to api key provider system
-    if let Some(rate_limit_info) = RateLimitInfo::from_header_map(cred, response.headers()) {
+    if let Some(rate_limit_info) = RateLimitInfo::from_header_map(cred, model, response.headers()) {
         let _ = app.manager_update_rate_limit(&rate_limit_info).await;
     } else {
         log::error!("Rate limit info not found in headers");
