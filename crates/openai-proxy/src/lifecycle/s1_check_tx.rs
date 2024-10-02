@@ -20,6 +20,9 @@ use super::{
 };
 
 impl AppState {
+    /// 1. Get rate limit policy based on model and accumulated topup.
+    /// 2. Execute rate limit check.
+    /// 3. Credit freeze based on estimated token count.
     pub async fn check_tx(
         &self,
         info: TxInfoWithTokenEstimate,

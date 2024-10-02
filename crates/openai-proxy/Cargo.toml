@@ -17,7 +17,6 @@ h2c-client.workspace = true
 http-body-util.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
-json-stream-writer.workspace = true
 keystore.workspace = true
 log.workspace = true
 mime.workspace = true
@@ -35,10 +34,7 @@ tokio.workspace = true
 tokio-stream.workspace = true
 tower-http.workspace = true
 
-actson = { git = "https://github.com/Congyuwang/actson-rs", features = [
-    "tokio",
-], rev = "cbd5a8c6e0893445184b8290f576e838b79b11d2" }
-async-ringbuf = "0.3.1"
+async-openai-types = "0.24.1"
 bytes = "1.7.1"
 data-url = "0.3.1"
 imagesize = "0.13.0"
@@ -53,7 +49,3 @@ thiserror = "1"
 tiktoken-rs = { version = "0.5.9", default-features = false }
 tokio-util = { version = "0.7.12", features = ["io", "compat"] }
 encoding_rs = "0.8.34"
-
-[dev-dependencies]
-serde_stacker = "0.1.11"
-async-openai = "0.24.0"

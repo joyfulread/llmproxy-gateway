@@ -65,6 +65,7 @@ impl PricingPolicy {
     }
 
     /// Per byte pricing for data usage.
+    #[inline]
     pub fn data_pricing_per_byte(&self) -> Decimal {
         self.data_pricing
     }

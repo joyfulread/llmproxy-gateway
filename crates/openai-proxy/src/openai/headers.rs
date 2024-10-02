@@ -99,7 +99,8 @@ impl RateLimitInfoWithImage {
 }
 
 #[derive(Serialize)]
-pub struct RateLimitInfo {
+pub struct RateLimitInfo<'a> {
+    pub model: &'a str,
     pub cred: OpenAiCredential,
     pub r_limit: u32,
     pub t_limit: u32,
@@ -109,9 +110,14 @@ pub struct RateLimitInfo {
     pub t_reset: Duration,
 }
 
-impl RateLimitInfo {
-    pub fn from_header_map(cred: OpenAiCredential, headers: &HeaderMap) -> Option<RateLimitInfo> {
+impl<'a> RateLimitInfo<'a> {
+    pub fn from_header_map(
+        cred: OpenAiCredential,
+        model: &'a str,
+        headers: &HeaderMap,
+    ) -> Option<RateLimitInfo<'a>> {
         Some(RateLimitInfo {
+            model,
             cred,
             r_limit: headers
                 .get(R_LIMIT_HEADER)

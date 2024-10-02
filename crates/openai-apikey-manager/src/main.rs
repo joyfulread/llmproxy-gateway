@@ -23,12 +23,14 @@ pub static API_KEY_LIST: LazyLock<Vec<OpenAiCredential>> = LazyLock::new(|| {
 fn main() -> std::io::Result<()> {
     env_logger::init();
 
+    // init api state
+    let app_state =
+        apikey_queue::ApiKeyQueue::init(&API_KEY_LIST).expect("failed to init api state");
+
     // init runtime
     let rt = tokio::init_runtime(CONF.workers).expect("failed to start runtime");
 
     rt.block_on(async move {
-        let app_state = apikey_queue::ApiKeyQueue::init(&API_KEY_LIST);
-
         let app = axum::Router::new()
             .route(KEY_MANAGER_GET_API_KEY.path(), get(handler::get_api_key))
             .route(
