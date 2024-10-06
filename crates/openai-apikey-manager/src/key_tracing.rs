@@ -43,13 +43,17 @@ impl App {
     pub(crate) async fn memorized_key(
         &self,
         user_key: [u8; 32],
-        openai_key: &str,
+        openai_cred: &OpenAiCredential,
         expiry_secs: u64,
     ) -> Option<OpenAiCredential> {
         static GET_SET_EX: LazyLock<Script> = LazyLock::new(|| Script::new(SCRIPT));
+        let Ok(openai_cred) = serde_json::to_string(openai_cred) else {
+            log::error!("failed to serialize openai_cred");
+            return None;
+        };
         let key_found_result: Result<Option<String>, _> = GET_SET_EX
             .key(&key_trace_redis_key(user_key))
-            .arg(openai_key)
+            .arg(openai_cred)
             .arg(expiry_secs)
             .invoke_async(&mut self.redis.inner().clone())
             .await;
@@ -61,6 +65,12 @@ impl App {
                 return None;
             }
         };
-        serde_json::from_str(&key_json).ok()
+        match serde_json::from_str(&key_json) {
+            Ok(cred) => Some(cred),
+            Err(e) => {
+                log::error!("failed to deserialize key: {}", e);
+                None
+            }
+        }
     }
 }

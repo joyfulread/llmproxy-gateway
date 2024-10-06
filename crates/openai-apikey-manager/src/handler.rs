@@ -23,7 +23,7 @@ pub async fn update_rate_limit(
 pub async fn get_api_key(State(app): State<App>, Json(req): Json<GetApiKeyRequest>) -> Response {
     if let Some(cred) = app.key_queue.get_api_key(&req.model) {
         if let Some(memorized_key) = app
-            .memorized_key(req.api_key_id, &cred.api_key, DEFAULT_KEY_REUSE_PERIOD)
+            .memorized_key(req.api_key_id, &cred, DEFAULT_KEY_REUSE_PERIOD)
             .await
         {
             (StatusCode::OK, Json(memorized_key)).into_response()
