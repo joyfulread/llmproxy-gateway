@@ -25,10 +25,6 @@ use quic_proxy::{
     },
     quic::client::{quinn_client, quinn_client_config, ClientAuthConfig},
 };
-use reqwest::{
-    blocking::{Client, ClientBuilder},
-    redirect::Policy,
-};
 use std::{
     sync::{Arc, LazyLock},
     time::Duration,
@@ -54,14 +50,6 @@ pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let opts = Opts::parse();
     let conf_file = std::fs::read(opts.config_file).unwrap();
     serde_yml::from_slice(&conf_file).unwrap()
-});
-pub static BLOCKING_CLIENT: LazyLock<Client> = LazyLock::new(|| {
-    ClientBuilder::new()
-        .timeout(IMAGE_URL_TIMEOUT)
-        .http2_max_frame_size(IMAGE_MAX_FRAME_SIZE)
-        .redirect(Policy::limited(5))
-        .build()
-        .expect("failed to build reqwest Client")
 });
 pub static API_KEY_SECRET: LazyLock<HMACKey> = LazyLock::new(|| {
     let api_key_secret = std::fs::read_to_string(&CONF.api_key_secret).unwrap();
