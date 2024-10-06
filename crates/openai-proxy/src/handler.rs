@@ -104,7 +104,10 @@ pub async fn handle_chat_completion(
 
     // 12. obtain openai credential.
     // 13. send request to openai.
-    let openai_cred = match app.get_openai_api_key(&request.model).await {
+    let openai_cred = match app
+        .get_openai_api_key(&request.model, &state_with_rate_limit.api_key_info.key)
+        .await
+    {
         Ok(cred) => cred,
         Err(rsp) => return rsp,
     };
