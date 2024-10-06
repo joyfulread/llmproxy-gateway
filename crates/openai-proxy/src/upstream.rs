@@ -3,12 +3,11 @@ use std::collections::HashSet;
 use crate::{openai::headers::RateLimitInfo, AppState};
 use auth::{api_key::ApiKeyInfo, RandBytes};
 use axum::response::{IntoResponse as _, Response};
-use bytes::Bytes;
 use endpoints::*;
 use h2c_client::utils::AxumHttpClient as _;
 use http_body_util::BodyExt as _;
 use hyper::{Method, StatusCode};
-use openai_apikey_manager::OpenAiCredential;
+use openai_apikey_manager::{GetApiKeyRequestSerialize, OpenAiCredential};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
@@ -134,13 +133,17 @@ impl AppState {
             .await
     }
 
-    pub async fn get_openai_api_key(&self, model: &str) -> Result<OpenAiCredential, Response> {
+    pub async fn get_openai_api_key(
+        &self,
+        model: &str,
+        api_key_id: &RandBytes,
+    ) -> Result<OpenAiCredential, Response> {
         let rsp = self
             .manager
-            .request_bytes(
+            .request_json(
                 Method::GET,
                 &KEY_MANAGER_GET_API_KEY,
-                Bytes::copy_from_slice(model.as_bytes()),
+                &GetApiKeyRequestSerialize { api_key_id, model },
             )
             .await;
         if rsp.status().is_success() {

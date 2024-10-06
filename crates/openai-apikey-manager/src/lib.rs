@@ -2,10 +2,24 @@ use std::{fmt::Display, time::Duration};
 
 use serde::{Deserialize, Serialize};
 
+#[derive(Deserialize)]
+pub struct GetApiKeyRequest {
+    pub api_key_id: [u8; 32],
+    pub model: String,
+}
+
+#[derive(Serialize)]
+pub struct GetApiKeyRequestSerialize<'a> {
+    pub api_key_id: &'a [u8; 32],
+    pub model: &'a str,
+}
+
 #[derive(Deserialize, Hash, PartialEq, Eq, Serialize, Debug, Clone)]
 pub struct OpenAiCredential {
     pub api_key: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub org_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub project_id: Option<String>,
 }
 
