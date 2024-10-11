@@ -58,7 +58,7 @@ pub async fn handle_chat_completion(
         data_usage,
         data_pricing: app.pricing_policy.data_pricing_per_byte(),
     };
-    let mut request = match parse_result {
+    let request = match parse_result {
         Ok(request) => request,
         Err(response) => {
             state_with_data_usage.finalize(&app);
@@ -73,7 +73,7 @@ pub async fn handle_chat_completion(
         log::error!("model pricing not found for {}", request.model);
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    let token_count = match count_token(&request).await {
+    let (mut request, token_count) = match count_token(request).await {
         Ok(count) => count,
         Err(response) => {
             state_with_data_usage.finalize(&app);
@@ -104,7 +104,10 @@ pub async fn handle_chat_completion(
 
     // 12. obtain openai credential.
     // 13. send request to openai.
-    let openai_cred = match app.get_openai_api_key(&request.model).await {
+    let openai_cred = match app
+        .get_openai_api_key(&request.model, &state_with_rate_limit.api_key_info.key)
+        .await
+    {
         Ok(cred) => cred,
         Err(rsp) => return rsp,
     };
@@ -213,14 +216,16 @@ async fn parse_request(
     (Ok(req), DataUsage(data_usage))
 }
 
-async fn count_token(request: &CreateChatCompletionRequest) -> Result<TokenCount, Response> {
+async fn count_token(
+    request: CreateChatCompletionRequest,
+) -> Result<(CreateChatCompletionRequest, TokenCount), Response> {
     let Ok(token_counter) = get_token_counter(&request.model) else {
         return Err((StatusCode::NOT_FOUND, INVALID_MODEL_NAME.as_str()).into_response());
     };
 
     // This runs in blocking threadpool.
     token_counter
-        .count_token(&request.messages)
+        .count_token(request)
         .await
         .map_err(|e| (StatusCode::BAD_REQUEST, model_unsupported(e)).into_response())
 }

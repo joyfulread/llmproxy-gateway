@@ -4,11 +4,11 @@ mod remote_image_size;
 
 use async_openai_types::types::*;
 use data_url::DataUrl;
-use reqwest::Url;
+use hyper::Uri;
 use std::{str::FromStr, sync::LazyLock};
 use tiktoken_rs::{cl100k_base, o200k_base, tokenizer::Tokenizer, CoreBPE};
 
-use crate::{BLOCKING_CLIENT, TEXT_BYTES_CAP};
+use crate::TEXT_BYTES_CAP;
 use image::{ImagePricingInfo, PricingParams, MODEL_TO_IMAGE_PRICING_PARAM};
 use remote_image_size::remote_image_size;
 
@@ -106,24 +106,35 @@ pub struct TokenCount {
 
 impl TokenCounter {
     pub async fn count_token(
-        &self,
-        messages: &[ChatCompletionRequestMessage],
-    ) -> Result<TokenCount, &'static str> {
+        self,
+        request: CreateChatCompletionRequest,
+    ) -> Result<(CreateChatCompletionRequest, TokenCount), &'static str> {
         // CPU intensive.
-        tokio::task::block_in_place(|| {
+        let exec_result = tokio::task::spawn_blocking(move || {
             let mut token_count = 0i32;
             let mut image_count = 0u32;
             let mut total_text_bytes = 0usize;
-            for msg in messages {
-                let (token, image) = token_count_per_message(self, msg, &mut total_text_bytes)?;
+            for msg in &request.messages {
+                let (token, image) = token_count_per_message(&self, msg, &mut total_text_bytes)?;
                 token_count += token;
                 image_count += image;
             }
-            Ok::<_, &'static str>(TokenCount {
-                token_count: (token_count + self.extra) as u32,
-                image_count,
-            })
+            Ok::<_, &'static str>((
+                request,
+                TokenCount {
+                    token_count: (token_count + self.extra) as u32,
+                    image_count,
+                },
+            ))
         })
+        .await;
+        match exec_result {
+            Ok(result) => result,
+            Err(e) => {
+                log::error!("error counting tokens: {}", e);
+                Err("error joining token counting task")
+            }
+        }
     }
 }
 
@@ -183,10 +194,9 @@ pub fn token_count_per_message(
                                             &url.image_url.detail,
                                         )?)
                                         .token_count(counter)?;
-                                } else if let Ok(uri) = Url::from_str(&url.image_url.url) {
+                                } else if let Ok(uri) = Uri::from_str(&url.image_url.url) {
                                     tokens += TokenCountInfo::Image(remote_image_size(
-                                        &BLOCKING_CLIENT,
-                                        uri,
+                                        &uri.to_string(),
                                         &url.image_url.detail,
                                     )?)
                                     .token_count(counter)?;

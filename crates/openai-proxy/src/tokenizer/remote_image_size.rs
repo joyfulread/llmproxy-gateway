@@ -1,6 +1,4 @@
-use std::io::Read;
-
-use reqwest::{blocking::Client, Url};
+use std::{io::Read, time::Duration};
 
 use super::{image::ImagePricingInfo, ImageDetail};
 
@@ -8,11 +6,10 @@ const IMAGE_SIZE_LIMIT: usize = 16 * 1024;
 
 /// WARNING: BLOCKING!!!!
 pub fn remote_image_size(
-    client: &Client,
-    url: Url,
+    url: &str,
     detail: &Option<ImageDetail>,
 ) -> Result<ImagePricingInfo, &'static str> {
-    let Some(bytes) = get_limited(client, url) else {
+    let Some(bytes) = get_limited(url) else {
         return Err("error requesting image url");
     };
     ImagePricingInfo::from_image_header(&bytes, detail)
@@ -21,17 +18,18 @@ pub fn remote_image_size(
 /// WARNING: BLOCKING!!!!
 /// Get `IMAGE_SIZE_LIMIT` bytes of a request.
 /// Return None on error.
-fn get_limited(client: &Client, url: Url) -> Option<Vec<u8>> {
-    let Ok(mut response) = client.get(url).send() else {
+fn get_limited(url: &str) -> Option<Vec<u8>> {
+    let Ok(response) = ureq::get(url).timeout(Duration::from_secs(5)).call() else {
         return None;
     };
-    if !response.status().is_success() {
+    if !response.status() == 200 {
         return None;
     }
     let mut buf = [0u8; 8 * 1024];
     let mut body = Vec::with_capacity(IMAGE_SIZE_LIMIT);
+    let mut reader = response.into_reader();
     loop {
-        let Ok(read) = response.read(&mut buf) else {
+        let Ok(read) = reader.read(&mut buf) else {
             return None;
         };
         if read == 0 || body.len() + read > IMAGE_SIZE_LIMIT {
@@ -49,19 +47,11 @@ fn get_limited(client: &Client, url: Url) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod test_image_size {
     use super::*;
-    use reqwest::Url;
-
-    use crate::BLOCKING_CLIENT;
 
     #[test]
     fn test_get_image_size() {
         const TEST_URL: &str = "https://fastly.picsum.photos/id/599/1000/1000.jpg?hmac=q-IEsdqW3riuDmeBSGNA-3ApCilkVOmojxttuOxiAKo";
-        let info = remote_image_size(
-            &BLOCKING_CLIENT,
-            Url::try_from(TEST_URL).unwrap(),
-            &Some(ImageDetail::High),
-        )
-        .unwrap();
+        let info = remote_image_size(TEST_URL, &Some(ImageDetail::High)).unwrap();
         println!("info {:?}", info);
     }
 }

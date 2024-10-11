@@ -2,7 +2,7 @@ use std::{
     cmp::Ordering,
     collections::HashMap,
     sync::{Arc, Mutex},
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 use models_list::GPT_MODELS;
@@ -117,6 +117,7 @@ impl ApiKeyQueue {
 
     fn update_limits(&self, rate_limit_info: RateLimitInfo) -> Result<(), String> {
         let model_limit = self.get_model_limit(&rate_limit_info.model)?;
+        let now = Instant::now();
         let mut lock = model_limit.lock().unwrap();
         let Some(remaining_req) = lock.iter_mut().find_map(|(cred, limit)| {
             if cred == &rate_limit_info.cred {
@@ -132,10 +133,10 @@ impl ApiKeyQueue {
         };
         remaining_req.requests.default_value = rate_limit_info.r_limit;
         remaining_req.requests.value = rate_limit_info.r_remain;
-        remaining_req.requests.expiry = Some(expiry(rate_limit_info.r_reset));
+        remaining_req.requests.expiry = Some(now + rate_limit_info.r_reset);
         remaining_req.tokens.default_value = rate_limit_info.t_limit;
         remaining_req.tokens.value = rate_limit_info.t_remain;
-        remaining_req.tokens.expiry = Some(expiry(rate_limit_info.t_reset));
+        remaining_req.tokens.expiry = Some(now + rate_limit_info.t_reset);
         Ok(())
     }
 
@@ -154,11 +155,6 @@ impl ApiKeyQueue {
         };
         Ok(model_limit)
     }
-}
-
-#[inline]
-fn expiry(ttl: Duration) -> Instant {
-    Instant::now() + ttl
 }
 
 impl Default for ExpiringValue {
