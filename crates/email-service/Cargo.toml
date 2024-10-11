@@ -15,7 +15,11 @@ required-features = ["build-binary"]
 [dependencies]
 endpoints.workspace = true
 serde.workspace = true
-lettre = { version = "0.11.7", features = [
+lettre = { version = "0.11.7", default-features = false, features = [
+    "smtp-transport",
+    "builder",
+    "hostname",
+    "pool",
     "tokio1",
     "serde",
     "tokio1-rustls-tls",
