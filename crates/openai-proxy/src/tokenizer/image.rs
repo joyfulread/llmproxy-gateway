@@ -1,7 +1,12 @@
 use async_openai_types::types::ImageDetail;
 use data_url::DataUrl;
 use imagesize::ImageType;
-use std::num::NonZeroU32;
+use std::{
+    io::{BufRead, BufReader},
+    num::NonZeroU32,
+};
+
+use crate::utils::{LimitedReader, ReadSeekWrapper};
 
 const HIGH_RES_SQUARE: u32 = 2048;
 const MAGIC_SIZE: u32 = 768;
@@ -46,11 +51,12 @@ impl ImagePricingInfo {
         Self::from_original_size(original_width, original_height, detail)
     }
 
-    pub fn from_image_header(
-        bytes: &[u8],
+    pub fn from_reader<R: std::io::Read>(
+        reader: R,
+        read_size_limit: usize,
         detail: &Option<ImageDetail>,
     ) -> Result<Self, &'static str> {
-        let (original_width, original_height) = image_size_from_blob(bytes)?;
+        let (original_width, original_height) = image_size_from_reader(reader, read_size_limit)?;
         Self::from_original_size(original_width, original_height, detail)
     }
 
@@ -105,6 +111,38 @@ fn image_size_from_blob(bytes: &[u8]) -> Result<(NonZeroU32, NonZeroU32), &'stat
     }
     let Ok(image_size) = imagesize::blob_size(bytes) else {
         return Err("corrupt image data");
+    };
+    let Ok(width) = NonZeroU32::try_from(image_size.width as u32) else {
+        return Err("bad image zero width");
+    };
+    let Ok(height) = NonZeroU32::try_from(image_size.height as u32) else {
+        return Err("bad image zero height");
+    };
+    Ok((width, height))
+}
+
+fn image_size_from_reader<R: std::io::Read>(
+    reader: R,
+    read_size_limit: usize,
+) -> Result<(NonZeroU32, NonZeroU32), &'static str> {
+    const IMAGE_HEADER_SIZE: usize = 12;
+    let mut seeker = ReadSeekWrapper::new(LimitedReader::new(reader, read_size_limit));
+    seeker
+        .ensure_buffered_up_to(IMAGE_HEADER_SIZE)
+        .map_err(|_| "failed to read image header")?;
+    let mut reader = BufReader::new(seeker);
+    let bytes = reader.fill_buf().map_err(|_| "failed to read image data")?;
+    let Ok(image_type) = imagesize::image_type(bytes) else {
+        return Err("corrupt image data");
+    };
+    if !matches!(
+        image_type,
+        ImageType::Jpeg | ImageType::Png | ImageType::Gif | ImageType::Webp,
+    ) {
+        return Err("unsupported image type, only support `jpeg`, `png`, `gif`, and `webp`");
+    }
+    let Ok(image_size) = imagesize::reader_size(reader) else {
+        return Err("image unsupported format");
     };
     let Ok(width) = NonZeroU32::try_from(image_size.width as u32) else {
         return Err("bad image zero width");
