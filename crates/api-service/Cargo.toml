@@ -14,12 +14,14 @@ endpoints.workspace = true
 env_logger.workspace = true
 h2c-server.workspace = true
 h2c-client = { workspace = true, features = ["axum-utils"] }
+h5zhifu.workspace = true
 hyper.workspace = true
 log.workspace = true
 models_list.workspace = true
 net-parse.workspace = true
 policy.workspace = true
 rand.workspace = true
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_with.workspace = true

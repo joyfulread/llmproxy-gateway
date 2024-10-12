@@ -22,6 +22,7 @@ members = [
     "models_list",
     "crates/policy",
     "crates/openai-apikey-manager",
+    "crates/h5zhifu",
 ]
 resolver = "2"
 
@@ -32,6 +33,7 @@ endpoints = { path = "crates/endpoints" }
 email-service = { path = "crates/email-service" }
 h2c-server = { path = "crates/h2c-server" }
 h2c-client = { path = "crates/h2c-client" }
+h5zhifu = { path = "crates/h5zhifu" }
 keystore = { path = "crates/keystore" }
 models_list = { path = "models_list" }
 net-parse = { path = "crates/net-parse" }
@@ -90,6 +92,11 @@ pingora-proxy = { git = "https://github.com/Congyuwang/pingora", rev = "3bd98b16
 quinn = "0.11.5"
 rand = "0.8"
 redis = { version = "0.26.1", features = ["tokio-comp"] }
+reqwest = { version = "0.12", default-features = false, features = [
+    "http2",
+    "json",
+    "rustls-tls",
+] }
 sea-orm = { version = "1.1.0-rc.2", features = ["sqlx-mysql"] }
 sqlx = { version = "0.8", default-features = false }
 serde = { version = "1.0", features = ["derive"] }

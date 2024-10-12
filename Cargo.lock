@@ -160,12 +160,14 @@ dependencies = [
  "env_logger",
  "h2c-client",
  "h2c-server",
+ "h5zhifu",
  "hyper 1.4.1",
  "log",
  "models_list",
  "net-parse",
  "policy",
  "rand",
+ "reqwest 0.12.8",
  "rust_decimal",
  "serde",
  "serde_json",
@@ -1491,6 +1493,24 @@ dependencies = [
  "net-parse",
  "tokio-runtime",
  "tower",
+]
+
+[[package]]
+name = "h5zhifu"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "dotenvy",
+ "env_logger",
+ "log",
+ "md-5",
+ "rand",
+ "reqwest 0.12.8",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tokio-runtime",
 ]
 
 [[package]]

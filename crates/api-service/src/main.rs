@@ -1,6 +1,9 @@
 //! This service provides the majority of the APIs for the frontend applications.
 
-use std::sync::{Arc, LazyLock};
+use std::{
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
 
 use auth::api_key::HMACKey;
 use auth_middleware::auth_middleware;
@@ -32,10 +35,12 @@ pub static API_KEY_SECRET: LazyLock<HMACKey> = LazyLock::new(|| {
     let api_key_secret = std::fs::read_to_string(&CONF.api_key_secret).unwrap();
     HMACKey::from_base64(api_key_secret.replace('\n', "").trim()).unwrap()
 });
+pub const REQWEST_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Clone)]
 pub struct AppState {
     pub db_client: Arc<H2cClient<Body>>,
+    pub http_client: Arc<reqwest::Client>,
     pub delete_apikey_cooldown: DeleteApiKeyCoolDown,
 }
 
@@ -50,11 +55,19 @@ fn main() -> std::io::Result<()> {
     )
     .expect("failed to load concurrency policy");
 
+    let http_client = Arc::new(
+        reqwest::Client::builder()
+            .timeout(REQWEST_TIMEOUT)
+            .build()
+            .expect("failed to build http client"),
+    );
+
     let state = AppState {
         db_client: Arc::new(h2c_client::client_h2c(
             CONF.db_query_addr.clone(),
             Default::default(),
         )?),
+        http_client,
         delete_apikey_cooldown,
     };
 
