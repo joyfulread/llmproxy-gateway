@@ -40,7 +40,7 @@ data-url = "0.3.1"
 imagesize = "0.13.0"
 regex = "1.10"
 thiserror = "1"
-tiktoken-rs = { version = "0.5.9", default-features = false }
+tiktoken-rs = { version = "0.6.0", default-features = false }
 tokio-util = { version = "0.7.12", features = ["io", "compat"] }
 encoding_rs = "0.8.34"
 ureq = { version = "2.10", default-features = false, features = ["tls"] }
