@@ -31,11 +31,11 @@ impl ServiceFeePolicyTiers {
     }
 
     /// Returns None if the model does not exist in the policy.
-    pub fn get_policy(&self, accumulated_topup: &Decimal) -> Option<NonZeroU32> {
+    pub fn get_policy(&self, accumulated_topup: &Decimal) -> Option<Decimal> {
         self.tiers
             .iter()
             .find(|rule| rule.match_tier(accumulated_topup))
-            .map(|rule| rule.service_fee_percentage)
+            .map(|rule| Decimal::new(100i64 + rule.service_fee_percentage.get() as i64, 2))
     }
 }
 

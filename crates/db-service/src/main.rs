@@ -63,6 +63,10 @@ fn main() -> std::io::Result<()> {
             .route(DB_DELETE_API_KEY.path(), delete(apikey::delete_api_key))
             // ACCOUNT endpoints
             .route(DB_GET_ACCOUNT.path(), get(account::get_account))
+            .route(
+                DB_GET_ACCUMULATED_TOPUP.path(),
+                get(account::get_accumulated_topup),
+            )
             // USER DAILY USAGE endpoints
             .route(
                 DB_GET_DAILY_USAGE.path(),

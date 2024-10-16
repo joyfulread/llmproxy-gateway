@@ -23,6 +23,7 @@ members = [
     "crates/policy",
     "crates/openai-apikey-manager",
     "crates/h5zhifu",
+    "crates/exch_rate",
 ]
 resolver = "2"
 
@@ -65,6 +66,7 @@ cookie = "0.18"
 rust_decimal = "1.36"
 env_logger = "0.11.5"
 eventsource-stream = "0.2.3"
+exch_rate = { path = "crates/exch_rate" }
 futures = { version = "0.3", default-features = false }
 http = "1.1"
 http-body-util = "0.1.2"

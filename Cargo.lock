@@ -158,9 +158,11 @@ dependencies = [
  "clap",
  "endpoints",
  "env_logger",
+ "exch_rate",
  "h2c-client",
  "h2c-server",
  "h5zhifu",
+ "http-body-util",
  "hyper 1.4.1",
  "log",
  "models_list",
@@ -1211,6 +1213,17 @@ dependencies = [
  "futures-core",
  "nom",
  "pin-project-lite",
+]
+
+[[package]]
+name = "exch_rate"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "reqwest 0.12.8",
+ "rust_decimal",
+ "serde",
+ "tokio-runtime",
 ]
 
 [[package]]

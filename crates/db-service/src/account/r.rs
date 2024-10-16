@@ -55,3 +55,34 @@ async fn get_account_txn<C: ConnectionTrait>(
         .one(txn)
         .await
 }
+
+pub async fn get_accumulated_topup(
+    State(db): State<DatabaseConnection>,
+    user_id: Bytes,
+) -> Response {
+    let user_id = match get_user_id_from_bytes(user_id) {
+        Err(rsp) => return rsp,
+        Ok(user_id) => user_id,
+    };
+    match get_accumulated_topup_txn(&db, user_id).await {
+        Ok(Some(acc_topup)) => (StatusCode::OK, Json(acc_topup)).into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(e) => {
+            log::error!("error getting accumulaterd topup: {e}");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
+async fn get_accumulated_topup_txn<C: ConnectionTrait>(
+    txn: &C,
+    user_id: u32,
+) -> Result<Option<Decimal>, DbErr> {
+    Account::find()
+        .filter(account::Column::UserId.eq(user_id as i32))
+        .select_only()
+        .column(account::Column::AccumulatedTopup)
+        .into_tuple()
+        .one(txn)
+        .await
+}

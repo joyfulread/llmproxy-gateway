@@ -23,10 +23,20 @@ pub struct Config {
     /// delete api key cooldown
     pub delete_apikey_cooldown: PathBuf,
     /// payment
-    pub h5_zhifu: H5ZhiFu,
+    pub payment_config: PathBuf,
+    /// policies
+    pub service_fee_policy: PathBuf,
+    pub key_limit_policy: PathBuf,
     /// workers
     #[serde(default = "default_workers")]
     pub workers: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PaymentConfig {
+    pub h5_zhifu: H5ZhiFu,
+    pub exchange_rate_api_key: String,
 }
 
 #[derive(Deserialize)]

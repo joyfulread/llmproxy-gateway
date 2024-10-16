@@ -3,13 +3,14 @@ use std::{
     time::Duration,
 };
 
-use rust_decimal::{prelude::ToPrimitive as _, Decimal};
+use rust_decimal::Decimal;
 use serde::Deserialize;
 
 /// GET https://v6.exchangerate-api.com/v6/YOUR-API-KEY/pair/EUR/GBP
 const EXCH_RATE_API: &str = "https://v6.exchangerate-api.com/v6/";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 
+#[derive(Clone)]
 pub struct ExchangeRate {
     rate: Arc<Mutex<Decimal>>,
 }
@@ -26,11 +27,10 @@ impl ExchangeRate {
         Ok(ExchangeRate { rate })
     }
 
-    /// USD to RMB 分
-    pub async fn usd_to_rmb_fen(&self, usd: Decimal) -> Option<u64> {
+    /// USD cent to RMB 分
+    pub fn usd_cent_to_rmb_fen(&self, usd_cent: Decimal) -> Decimal {
         let rate = self.rate.lock().unwrap().clone();
-        let rmb_fen = rate * usd * Decimal::new(100, 0).ceil();
-        rmb_fen.to_u64()
+        (rate * usd_cent).ceil()
     }
 }
 
