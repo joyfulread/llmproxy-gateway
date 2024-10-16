@@ -20,10 +20,11 @@ pub async fn get_account_info(State(app): State<AppState>, UserId(user_id): User
 pub async fn top_up_account(
     State(app): State<AppState>,
     UserId(user_id): UserId,
-    amount: Decimal,
+    usd_amount: Decimal,
 ) -> Response {
-    // TODO: create pending payment
+    // TODO: check Decimal scale factor <= 2
     // TODO: currency conversion
+    // TODO: create pending payment
     const PAY_TYPE: &str = "wechat";
     h5zhifu::create_order(
         &app.http_client,
