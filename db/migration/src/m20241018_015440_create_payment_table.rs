@@ -11,7 +11,7 @@ impl MigrationTrait for Migration {
         manager
             .create_table(
                 table_auto(Payment::Table)
-                    .col(pk_uuid(Payment::Id))
+                    .col(uuid(Payment::Id))
                     .col(integer(Payment::UserId))
                     .col(decimal_len(Payment::TopupUsdCent, 20, 10))
                     .col(json(Payment::Data))
@@ -19,15 +19,17 @@ impl MigrationTrait for Migration {
                         Index::create()
                             .name("idx-payment-created_at")
                             .col(Payment::UserId)
-                            .col(Payment::CreatedAt),
+                            .col(Payment::CreatedAt)
+                            .col(Payment::Id)
+                            .primary(),
                     )
                     .foreign_key(
                         ForeignKey::create()
                             .name("fk-payment-user_id")
                             .from(Payment::Table, Payment::UserId)
                             .to(User::Table, User::Id)
-                            .on_delete(ForeignKeyAction::Restrict)
-                            .on_update(ForeignKeyAction::Restrict),
+                            .on_delete(ForeignKeyAction::Cascade)
+                            .on_update(ForeignKeyAction::Cascade),
                     )
                     .to_owned(),
             )

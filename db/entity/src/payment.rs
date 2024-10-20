@@ -5,10 +5,12 @@ use sea_orm::entity::prelude::*;
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "payment")]
 pub struct Model {
+    #[sea_orm(primary_key, auto_increment = false)]
     pub created_at: DateTimeUtc,
     pub updated_at: DateTimeUtc,
     #[sea_orm(primary_key, auto_increment = false, column_type = "Binary(16)")]
     pub id: Vec<u8>,
+    #[sea_orm(primary_key, auto_increment = false)]
     pub user_id: i32,
     #[sea_orm(column_type = "Decimal(Some((20, 10)))")]
     pub topup_usd_cent: Decimal,
@@ -22,8 +24,8 @@ pub enum Relation {
         belongs_to = "super::user::Entity",
         from = "Column::UserId",
         to = "super::user::Column::Id",
-        on_update = "Restrict",
-        on_delete = "Restrict"
+        on_update = "Cascade",
+        on_delete = "Cascade"
     )]
     User,
 }

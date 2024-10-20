@@ -67,6 +67,7 @@ services:
     restart: unless-stopped
     configs:
       - db-service.conf
+      - key-limit-policy
 
   api-service:
     build:
@@ -88,6 +89,7 @@ services:
     configs:
       - api-service.conf
       - delete-apikey-cooldown
+      - service-fee-policy
     secrets:
       - apikey_base64key
 
@@ -255,6 +257,10 @@ configs:
     file: ./policy/concurrency.yaml
   delete-apikey-cooldown:
     file: ./policy/delete_apikey_cooldown.yaml
+  service-fee-policy:
+    file: ./policy/service_fee.yaml
+  key-limit-policy:
+    file: ./policy/key_limit.yaml
 
 secrets:
   server_cert:

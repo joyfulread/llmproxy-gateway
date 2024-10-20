@@ -4,7 +4,10 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use endpoints::{DB_CREATE_PENDING_PAYMENT, DB_FINALIZE_PAYMENT, DB_GET_ACCUMULATED_TOPUP};
+use chrono::{DateTime, Utc};
+use endpoints::{
+    DB_CREATE_PENDING_PAYMENT, DB_FINALIZE_PAYMENT, DB_GET_ACCUMULATED_TOPUP, DB_GET_PAYMENT,
+};
 use h2c_client::utils::AxumHttpClient as _;
 use h5zhifu::{verify_notification_signature, UnsignedRequest};
 use http_body_util::BodyExt;
@@ -14,6 +17,13 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{auth_middleware::UserId, AppState, PAYMENT_CONFIG};
+
+#[derive(Serialize)]
+struct TopupResponse {
+    topup: TopupRequest,
+    amount_cny_fen: u64,
+    code_url: String,
+}
 
 pub async fn topup_account(
     State(app): State<AppState>,
@@ -73,7 +83,15 @@ pub async fn topup_account(
         }
     };
 
-    (StatusCode::OK, create_order_response.code_url).into_response()
+    (
+        StatusCode::OK,
+        Json(TopupResponse {
+            topup,
+            code_url: create_order_response.code_url,
+            amount_cny_fen,
+        }),
+    )
+        .into_response()
 }
 
 #[derive(Serialize)]
@@ -123,7 +141,44 @@ pub enum PaymentData<'a> {
     H5ZhifuNotificationV1(&'a h5zhifu::Notification<'a>),
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[derive(Deserialize)]
+pub struct ListPayment {
+    date_start_inclusive: Option<DateTime<Utc>>,
+    date_end_inclusive: Option<DateTime<Utc>>,
+    id_less_than: Option<u64>,
+    limit: u64,
+}
+
+#[derive(Serialize)]
+pub struct ListPaymentReq {
+    user_id: u32,
+    date_start_inclusive: Option<DateTime<Utc>>,
+    date_end_inclusive: Option<DateTime<Utc>>,
+    id_less_than: Option<u64>,
+    limit: u64,
+}
+
+pub async fn list_payment(
+    State(app): State<AppState>,
+    UserId(user_id): UserId,
+    Json(list_payment): Json<ListPayment>,
+) -> Response {
+    app.db_client
+        .request_json(
+            Method::POST,
+            &DB_GET_PAYMENT,
+            &ListPaymentReq {
+                user_id,
+                date_start_inclusive: list_payment.date_start_inclusive,
+                date_end_inclusive: list_payment.date_end_inclusive,
+                id_less_than: list_payment.id_less_than,
+                limit: list_payment.limit,
+            },
+        )
+        .await
+}
+
+#[derive(Deserialize, Serialize, Debug, PartialEq, Eq)]
 pub enum TopupRequest {
     Usd1,
     Usd2,

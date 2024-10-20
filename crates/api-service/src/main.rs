@@ -18,7 +18,7 @@ use h2c_client::H2cClient;
 use h2c_server::run_server_h2c;
 use handlers::{
     create_api_key, delete_api_key, get_account_info, get_api_key, get_daily_usage,
-    get_transactions, topup_account, topup_account_cb, topup_api_key, update_api_key,
+    get_transactions, list_payment, topup_account, topup_account_cb, topup_api_key, update_api_key,
 };
 use opts::{Config, Opts, PaymentConfig};
 use policy::{delete_apikey_cooldown::DeleteApiKeyCoolDown, service_fee::ServiceFeePolicyTiers};
@@ -110,12 +110,12 @@ fn main() -> std::io::Result<()> {
             .route("/account", get(get_account_info))
             .route("/daily_usage", get(get_daily_usage))
             .route("/transactions", get(get_transactions))
-            .route("/topup", post(topup_account))
-            .route("/topup/_cb", post(topup_account_cb))
+            .route("/topup", post(topup_account).get(list_payment))
             .layer(middleware::from_fn(auth_middleware));
 
         let app = axum::Router::new()
             .nest("/api", protected_api)
+            .route("/_cb", post(topup_account_cb))
             .with_state(state);
 
         run_server_h2c(&app, &CONF.bind, Default::default()).await
