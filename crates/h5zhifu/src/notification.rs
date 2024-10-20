@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::{borrow::Cow, collections::BTreeMap};
 
 use axum::{
     body::Bytes,
@@ -19,7 +19,7 @@ pub fn verify_notification_signature<'a>(
         log::error!("failed to parse payment notification");
         return Err(StatusCode::BAD_REQUEST.into_response());
     };
-    let Ok(all_kv) = serde_json::from_slice::<BTreeMap<&str, &str>>(req_body_bytes) else {
+    let Ok(all_kv) = serde_json::from_slice::<BTreeMap<&str, Cow<str>>>(req_body_bytes) else {
         log::error!("failed to parse notification as key-value pairs");
         return Err(StatusCode::BAD_REQUEST.into_response());
     };
@@ -31,7 +31,7 @@ pub fn verify_notification_signature<'a>(
 }
 
 /// Compute the MD5 signature of the key-value pairs in `all_kv` and compare it with the `sign` field.
-fn verify_md5(all_kv: BTreeMap<&str, &str>, key: &str, hex_sign: &str) -> bool {
+fn verify_md5(all_kv: BTreeMap<&str, Cow<str>>, key: &str, hex_sign: &str) -> bool {
     let sig_bytes = sign_sorted_kv(all_kv.into_iter().filter(|(k, _)| *k != "sign"), key);
     matches!(are_equivalent(hex_sign, sig_bytes.as_slice()), Ok(true))
 }

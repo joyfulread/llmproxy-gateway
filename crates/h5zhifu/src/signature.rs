@@ -1,4 +1,4 @@
-use std::fmt::Write as _;
+use std::{borrow::Cow, fmt::Write as _};
 
 use md5::{
     digest::{Digest as _, FixedOutput, Output},
@@ -6,7 +6,7 @@ use md5::{
 };
 
 #[inline]
-pub(crate) fn sign_sorted_kv<'a, I: Iterator<Item = (&'a str, &'a str)>>(
+pub(crate) fn sign_sorted_kv<'a, I: Iterator<Item = (&'a str, Cow<'a, str>)>>(
     sorted_kv: I,
     key: &str,
 ) -> Output<Md5> {
