@@ -5,14 +5,19 @@ use md5::{
     Md5,
 };
 
+use crate::notification::IntOrStr;
+
 #[inline]
-pub(crate) fn sign_sorted_kv<'a, I: Iterator<Item = (&'a str, &'a str)>>(
+pub(crate) fn sign_sorted_kv<'a, I: Iterator<Item = (&'a str, IntOrStr<'a>)>>(
     sorted_kv: I,
     key: &str,
 ) -> Output<Md5> {
     let mut data = String::new();
     for (k, v) in sorted_kv {
-        let _ = write!(&mut data, "{}={}&", k, v);
+        let _ = match v {
+            IntOrStr::Int(v) => write!(&mut data, "{}={}&", k, v),
+            IntOrStr::Str(v) => write!(&mut data, "{}={}&", k, v),
+        };
     }
     let _ = write!(&mut data, "key={}", key);
     let mut md5 = Md5::new();

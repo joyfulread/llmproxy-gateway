@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 
-use crate::signature::sign_sorted_kv;
+use crate::{notification::IntOrStr, signature::sign_sorted_kv};
 
 pub struct UnsignedRequest<'a> {
     /// 人民币：分
@@ -46,12 +46,12 @@ impl<'a> UnsignedRequest<'a> {
     fn md5(&self, key: &str) -> String {
         let sig_bytes = sign_sorted_kv(
             [
-                ("amount", self.amount.to_string().as_str()),
-                ("app_id", self.app_id.to_string().as_str()),
-                ("description", self.description),
-                ("notify_url", self.notify_url),
-                ("out_trade_no", self.out_trade_no),
-                ("pay_type", self.pay_type),
+                ("amount", IntOrStr::Str(self.amount.to_string().as_str())),
+                ("app_id", IntOrStr::Str(self.app_id.to_string().as_str())),
+                ("description", IntOrStr::Str(self.description)),
+                ("notify_url", IntOrStr::Str(self.notify_url)),
+                ("out_trade_no", IntOrStr::Str(self.out_trade_no)),
+                ("pay_type", IntOrStr::Str(self.pay_type)),
             ]
             .into_iter(),
             key,
