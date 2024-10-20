@@ -1,11 +1,11 @@
 # TODO: production values
 tiers:
-  - hi: "10.0"
-    key_limit: 3
-
-  - lo: "10.0"
-    hi: "100.00"
-    key_limit: 10
+  - hi: "100.0"
+    service_fee_percentage: 35
 
   - lo: "100.00"
-    key_limit: 20
+    hi: "1000.00"
+    service_fee_percentage: 30
+
+  - lo: "1000.00"
+    service_fee_percentage: 25

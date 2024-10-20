@@ -1,4 +1,4 @@
-use std::{borrow::Cow, fmt::Write as _};
+use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 
@@ -46,12 +46,12 @@ impl<'a> UnsignedRequest<'a> {
     fn md5(&self, key: &str) -> String {
         let sig_bytes = sign_sorted_kv(
             [
-                ("amount", Cow::Borrowed(self.amount.to_string().as_str())),
-                ("app_id", Cow::Borrowed(self.app_id.to_string().as_str())),
-                ("description", Cow::Borrowed(self.description)),
-                ("notify_url", Cow::Borrowed(self.notify_url)),
-                ("out_trade_no", Cow::Borrowed(self.out_trade_no)),
-                ("pay_type", Cow::Borrowed(self.pay_type)),
+                ("amount", self.amount.to_string().as_str()),
+                ("app_id", self.app_id.to_string().as_str()),
+                ("description", self.description),
+                ("notify_url", self.notify_url),
+                ("out_trade_no", self.out_trade_no),
+                ("pay_type", self.pay_type),
             ]
             .into_iter(),
             key,
