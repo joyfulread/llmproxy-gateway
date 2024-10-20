@@ -26,7 +26,6 @@ pub struct Config {
     pub payment_config: PathBuf,
     /// policies
     pub service_fee_policy: PathBuf,
-    pub key_limit_policy: PathBuf,
     /// workers
     #[serde(default = "default_workers")]
     pub workers: usize,

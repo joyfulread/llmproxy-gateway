@@ -28,7 +28,7 @@ mod tests {
         LazyLock::new(|| dotenvy::var("H5_ZHIFU_APP_ID").unwrap().parse().unwrap());
     static APP_SECRET: LazyLock<String> =
         LazyLock::new(|| dotenvy::var("H5_ZHIFU_APP_SECRET").unwrap());
-    static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| reqwest::Client::new());
+    static CLIENT: LazyLock<reqwest::Client> = LazyLock::new(reqwest::Client::new);
 
     #[tokio::test]
     async fn test_create_order() {

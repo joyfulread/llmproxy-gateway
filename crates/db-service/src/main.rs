@@ -4,6 +4,7 @@ use endpoints::*;
 use h2c_server::run_server_h2c;
 use opts::{Config, Opts};
 use pending_transactions::clean_pending_tx_older_than;
+use policy::key_limit::KeyLimitPolicyTiers;
 use sea_orm::{ConnectOptions, DatabaseConnection, SqlxMySqlConnector};
 use sqlx::Pool;
 use std::{sync::LazyLock, time::Duration};
@@ -12,6 +13,8 @@ pub mod account;
 pub mod apikey;
 pub mod macros;
 pub mod opts;
+pub mod payment;
+pub mod pending_payment;
 pub mod pending_transactions;
 pub mod transactions;
 pub mod user;
@@ -26,6 +29,12 @@ pub static CONF: LazyLock<Config> = LazyLock::new(|| {
 
 const PENDING_TX_TIMEOUT: chrono::Duration = chrono::Duration::minutes(5); // 5 minutes
 const PENDING_TX_CLEANUP: Duration = Duration::from_secs(5 * 60); // 5 minutes
+pub static KEY_LIMIT_POLICY: LazyLock<KeyLimitPolicyTiers> = LazyLock::new(|| {
+    KeyLimitPolicyTiers::from_reader(
+        std::fs::File::open(&CONF.key_limit_policy).expect("failed to open key limit policy"),
+    )
+    .expect("failed to load key limit policy")
+});
 
 fn main() -> std::io::Result<()> {
     env_logger::init();
@@ -67,6 +76,12 @@ fn main() -> std::io::Result<()> {
                 DB_GET_ACCUMULATED_TOPUP.path(),
                 get(account::get_accumulated_topup),
             )
+            // PAYMENT endpionts
+            .route(
+                DB_CREATE_PENDING_PAYMENT.path(),
+                post(pending_payment::create_pending_payment),
+            )
+            .route(DB_FINALIZE_PAYMENT.path(), post(payment::finalize_payment))
             // USER DAILY USAGE endpoints
             .route(
                 DB_GET_DAILY_USAGE.path(),

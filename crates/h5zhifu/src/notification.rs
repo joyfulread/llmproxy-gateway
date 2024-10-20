@@ -11,8 +11,6 @@ use crate::{
     types::Notification,
 };
 
-/// This is just the first step.
-/// Next, we need to also verify that the attached data is correct.
 pub fn verify_notification_signature<'a>(
     req_body_bytes: &'a Bytes,
     h5_app_secret: &str,
@@ -25,7 +23,7 @@ pub fn verify_notification_signature<'a>(
         log::error!("failed to parse notification as key-value pairs");
         return Err(StatusCode::BAD_REQUEST.into_response());
     };
-    if !verify_md5(all_kv, h5_app_secret, &notification.sign) {
+    if !verify_md5(all_kv, h5_app_secret, notification.sign) {
         log::error!("MD5 signature verification failed");
         return Err(StatusCode::BAD_REQUEST.into_response());
     }

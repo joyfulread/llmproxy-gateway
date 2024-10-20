@@ -1,4 +1,4 @@
-use std::num::NonZeroU32;
+use std::num::NonZeroU8;
 
 use rust_decimal::Decimal;
 use serde::Deserialize;
@@ -16,7 +16,7 @@ pub struct KeyLimitPolicyTiers {
 pub struct KeyLimitPolicyRule {
     lo: Option<Decimal>,
     hi: Option<Decimal>,
-    key_limit: NonZeroU32,
+    key_limit: NonZeroU8,
 }
 
 impl KeyLimitPolicyTiers {
@@ -30,7 +30,7 @@ impl KeyLimitPolicyTiers {
     }
 
     /// Returns None if the model does not exist in the policy.
-    pub fn get_policy(&self, accumulated_topup: &Decimal) -> Option<NonZeroU32> {
+    pub fn get_policy(&self, accumulated_topup: &Decimal) -> Option<NonZeroU8> {
         self.tiers
             .iter()
             .find(|rule| rule.match_tier(accumulated_topup))

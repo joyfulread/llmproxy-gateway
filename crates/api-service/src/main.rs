@@ -18,13 +18,10 @@ use h2c_client::H2cClient;
 use h2c_server::run_server_h2c;
 use handlers::{
     create_api_key, delete_api_key, get_account_info, get_api_key, get_daily_usage,
-    get_transactions, topup_api_key, update_api_key,
+    get_transactions, topup_account, topup_account_cb, topup_api_key, update_api_key,
 };
 use opts::{Config, Opts, PaymentConfig};
-use policy::{
-    delete_apikey_cooldown::DeleteApiKeyCoolDown, key_limit::KeyLimitPolicyTiers,
-    service_fee::ServiceFeePolicyTiers,
-};
+use policy::{delete_apikey_cooldown::DeleteApiKeyCoolDown, service_fee::ServiceFeePolicyTiers};
 
 pub mod auth_middleware;
 pub mod handlers;
@@ -51,7 +48,6 @@ pub struct AppState {
     pub db_client: Arc<H2cClient<Body>>,
     pub http_client: Arc<reqwest::Client>,
     pub delete_apikey_cooldown: DeleteApiKeyCoolDown,
-    pub key_limit_policy: Arc<KeyLimitPolicyTiers>,
     pub service_fee_policy: Arc<ServiceFeePolicyTiers>,
     pub exch_rate: ExchangeRate,
 }
@@ -66,13 +62,6 @@ fn main() -> std::io::Result<()> {
             .expect("failed to open concurrency policy"),
     )
     .expect("failed to load concurrency policy");
-
-    let key_limit_policy = Arc::new(
-        KeyLimitPolicyTiers::from_reader(
-            std::fs::File::open(&CONF.key_limit_policy).expect("failed to open key limit policy"),
-        )
-        .expect("failed to load key limit policy"),
-    );
 
     let service_fee_policy = Arc::new(
         ServiceFeePolicyTiers::from_reader(
@@ -105,7 +94,6 @@ fn main() -> std::io::Result<()> {
             )?),
             http_client,
             delete_apikey_cooldown,
-            key_limit_policy,
             service_fee_policy,
             exch_rate,
         };
@@ -122,6 +110,8 @@ fn main() -> std::io::Result<()> {
             .route("/account", get(get_account_info))
             .route("/daily_usage", get(get_daily_usage))
             .route("/transactions", get(get_transactions))
+            .route("/topup", post(topup_account))
+            .route("/topup/_cb", post(topup_account_cb))
             .layer(middleware::from_fn(auth_middleware));
 
         let app = axum::Router::new()

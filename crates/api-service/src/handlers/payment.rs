@@ -1,0 +1,232 @@
+use axum::{
+    body::Bytes,
+    extract::State,
+    response::{IntoResponse, Response},
+    Json,
+};
+use endpoints::{DB_CREATE_PENDING_PAYMENT, DB_FINALIZE_PAYMENT, DB_GET_ACCUMULATED_TOPUP};
+use h2c_client::utils::AxumHttpClient as _;
+use h5zhifu::{verify_notification_signature, UnsignedRequest};
+use http_body_util::BodyExt;
+use hyper::{Method, StatusCode};
+use rust_decimal::prelude::*;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::{auth_middleware::UserId, AppState, PAYMENT_CONFIG};
+
+pub async fn topup_account(
+    State(app): State<AppState>,
+    UserId(user_id): UserId,
+    Json(topup): Json<TopupRequest>,
+) -> Response {
+    let accu_topup = match get_accumulated_topup(&app, user_id).await {
+        Ok(at) => at,
+        Err(rsp) => return rsp,
+    };
+    let cny_fen = app.exch_rate.usd_cent_to_rmb_fen(topup.as_usd_cent());
+    let Some(service_fee_rate) = app.service_fee_policy.get_policy(&accu_topup) else {
+        log::error!("failed to get service fee policy");
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let Some(amount_cny_fen) = (cny_fen * service_fee_rate).ceil().to_u64() else {
+        log::error!("failed to calculate CNY fen amount, overflow");
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+
+    const PAY_TYPE: &str = "wechat";
+    let order_id = uuid::Uuid::now_v7();
+    if let Err(rsp) = create_pending_payment(
+        &app,
+        CreatePendingPayment {
+            id: &order_id,
+            user_id,
+            topup_usd_cent: topup.as_usd_cent(),
+        },
+    )
+    .await
+    {
+        return rsp;
+    }
+    let create_order_response = match h5zhifu::create_order(
+        &app.http_client,
+        UnsignedRequest {
+            amount: amount_cny_fen,
+            app_id: PAYMENT_CONFIG.h5_zhifu.app_id,
+            description: topup.as_str(),
+            notify_url: endpoints::H5_ZHIFU_NOTIFICATION,
+            out_trade_no: &order_id.to_string(),
+            pay_type: PAY_TYPE,
+        },
+        &PAYMENT_CONFIG.h5_zhifu.app_secret,
+    )
+    .await
+    {
+        Ok(Some(rsp)) => rsp,
+        Ok(None) => {
+            // has already logged
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+        Err(err) => {
+            log::error!("error creating order {}", err);
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    };
+
+    (StatusCode::OK, create_order_response.code_url).into_response()
+}
+
+#[derive(Serialize)]
+pub struct PayData {
+    id: Uuid,
+    data: String,
+}
+
+pub async fn topup_account_cb(State(app): State<AppState>, body: Bytes) -> Response {
+    let notification =
+        match verify_notification_signature(&body, &PAYMENT_CONFIG.h5_zhifu.app_secret) {
+            Ok(notification) => notification,
+            Err(rsp) => return rsp,
+        };
+
+    let payment_data =
+        match serde_json::to_string(&PaymentData::H5ZhifuNotificationV1(&notification)) {
+            Ok(payment_data) => payment_data,
+            Err(error) => {
+                log::error!("failed to serialize payment data: {}", error);
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            }
+        };
+
+    let pay_id = match Uuid::parse_str(notification.out_trade_no) {
+        Ok(pay_id) => pay_id,
+        Err(error) => {
+            log::error!("failed to parse pay_id: {}", error);
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    };
+
+    app.db_client
+        .request_json(
+            Method::POST,
+            &DB_FINALIZE_PAYMENT,
+            &PayData {
+                id: pay_id,
+                data: payment_data,
+            },
+        )
+        .await
+}
+
+#[derive(Serialize, Debug)]
+pub enum PaymentData<'a> {
+    H5ZhifuNotificationV1(&'a h5zhifu::Notification<'a>),
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+pub enum TopupRequest {
+    Usd1,
+    Usd2,
+    Usd5,
+    Usd10,
+    Usd20,
+    Usd50,
+    Usd100,
+}
+
+impl TopupRequest {
+    fn as_usd_cent(&self) -> Decimal {
+        match self {
+            Self::Usd1 => Decimal::new(100, 0),
+            Self::Usd2 => Decimal::new(200, 0),
+            Self::Usd5 => Decimal::new(500, 0),
+            Self::Usd10 => Decimal::new(1000, 0),
+            Self::Usd20 => Decimal::new(2000, 0),
+            Self::Usd50 => Decimal::new(5000, 0),
+            Self::Usd100 => Decimal::new(10000, 0),
+        }
+    }
+
+    fn as_str(&self) -> &str {
+        match self {
+            Self::Usd1 => "$1",
+            Self::Usd2 => "$2",
+            Self::Usd5 => "$5",
+            Self::Usd10 => "$10",
+            Self::Usd20 => "$20",
+            Self::Usd50 => "$50",
+            Self::Usd100 => "$100",
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct CreatePendingPayment<'a> {
+    id: &'a uuid::Uuid,
+    user_id: u32,
+    topup_usd_cent: Decimal,
+}
+
+async fn create_pending_payment(
+    app: &AppState,
+    create: CreatePendingPayment<'_>,
+) -> Result<(), Response> {
+    let rsp = app
+        .db_client
+        .request_json(Method::POST, &DB_CREATE_PENDING_PAYMENT, &create)
+        .await;
+    if !rsp.status().is_success() {
+        return Err(rsp);
+    }
+    Ok(())
+}
+
+async fn get_accumulated_topup(app: &AppState, user_id: u32) -> Result<Decimal, Response> {
+    let rsp = app
+        .db_client
+        .request_bytes(
+            Method::GET,
+            &DB_GET_ACCUMULATED_TOPUP,
+            Bytes::copy_from_slice(&user_id.to_be_bytes()),
+        )
+        .await;
+    if !rsp.status().is_success() {
+        return Err(rsp);
+    }
+    let Ok(bytes) = rsp.into_body().collect().await.map(|c| c.to_bytes()) else {
+        return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+    };
+    let Ok(accu_topup) = serde_json::from_slice(&bytes) else {
+        log::error!("failed to decode accumulated topup");
+        return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+    };
+    Ok(accu_topup)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_topup_request_deserialization() {
+        let json_values = vec![
+            (r#""Usd1""#, TopupRequest::Usd1),
+            (r#""Usd2""#, TopupRequest::Usd2),
+            (r#""Usd5""#, TopupRequest::Usd5),
+            (r#""Usd10""#, TopupRequest::Usd10),
+            (r#""Usd20""#, TopupRequest::Usd20),
+            (r#""Usd50""#, TopupRequest::Usd50),
+            (r#""Usd100""#, TopupRequest::Usd100),
+        ];
+
+        for (json_str, expected_variant) in json_values {
+            let deserialized: TopupRequest =
+                serde_json::from_str(json_str).expect("Deserialization failed");
+            assert_eq!(
+                deserialized, expected_variant,
+                "Deserialization did not yield the expected variant for input: {}",
+                json_str
+            );
+        }
+    }
+}

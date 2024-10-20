@@ -35,9 +35,9 @@ pub(crate) async fn add_to_account_credits_txn<C: ConnectionTrait>(
 TOPUP: increment both credit, total_credit, and accumulated_topup.
 */
 
-async fn _topup_account_txn<C: ConnectionTrait>(
+pub(crate) async fn topup_account_txn<C: ConnectionTrait>(
     txn: &C,
-    user_id: u32,
+    user_id: i32,
     amount: Decimal,
     api_key_limit: u8,
 ) -> Result<UpdateResult, DbErr> {
@@ -55,7 +55,7 @@ async fn _topup_account_txn<C: ConnectionTrait>(
             Expr::col(account::Column::AccumulatedTopup).add(amount),
         )
         .col_expr(account::Column::ApiKeyLimit, api_key_limit.into())
-        .filter(account::Column::UserId.eq(user_id as i32))
+        .filter(account::Column::UserId.eq(user_id))
         .exec(txn)
         .await
 }

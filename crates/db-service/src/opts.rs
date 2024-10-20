@@ -21,6 +21,8 @@ pub struct Config {
     /// log sqlx
     #[serde(default = "default_sqlx_logging")]
     pub sqlx_logging: bool,
+    /// key limit policy
+    pub key_limit_policy: PathBuf,
     /// Number of workers
     #[serde(default = "default_workers")]
     pub workers: usize,

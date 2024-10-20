@@ -113,3 +113,4 @@ tower-http = { version = "0.6", default-features = false, features = [
 ] }
 tokio-crate = { package = "tokio", version = "1", features = ["full"] }
 tokio-stream = { version = "0.1", default-features = false }
+uuid = { version = "1.11", features = ["v7", "fast-rng", "serde"] }

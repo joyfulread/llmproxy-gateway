@@ -29,7 +29,7 @@ impl ExchangeRate {
 
     /// USD cent to RMB 分
     pub fn usd_cent_to_rmb_fen(&self, usd_cent: Decimal) -> Decimal {
-        let rate = self.rate.lock().unwrap().clone();
+        let rate = *self.rate.lock().unwrap();
         (rate * usd_cent).ceil()
     }
 }
@@ -44,7 +44,7 @@ fn spawn_exchange_rate_updater(
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(refresh_interval).await;
-            let update = query_usd_cny_exchange_rate(&client, &api_key).await;
+            let update = query_usd_cny_exchange_rate(&client, api_key).await;
             match update {
                 Ok(update) => {
                     log::info!("Updated exchange rate: {}", update);

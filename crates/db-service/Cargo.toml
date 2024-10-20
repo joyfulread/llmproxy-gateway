@@ -14,11 +14,13 @@ env_logger.workspace = true
 h2c-server.workspace = true
 log.workspace = true
 net-parse.workspace = true
+policy.workspace = true
 rand.workspace = true
 sea-orm.workspace = true
 sqlx.workspace = true
 serde.workspace = true
 serde_yml.workspace = true
 tokio.workspace = true
+uuid.workspace = true
 
 bcrypt = "0.15"
