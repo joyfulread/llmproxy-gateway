@@ -20,6 +20,7 @@ pub(crate) fn sign_sorted_kv<'a, I: Iterator<Item = (&'a str, IntOrStr<'a>)>>(
         };
     }
     let _ = write!(&mut data, "key={}", key);
+    println!("{}", data);
     let mut md5 = Md5::new();
     md5.update(data);
     md5.finalize_fixed()
