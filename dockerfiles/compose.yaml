@@ -92,6 +92,7 @@ services:
       - service-fee-policy
     secrets:
       - apikey_base64key
+      - payment_config
 
   email-service:
     build:
@@ -281,3 +282,5 @@ secrets:
     file: /root/.secrets/privkeys/apikey_base64key
   apikey_list:
     file: /root/.secrets/openai/apikey_list
+  payment_config:
+    file: /root/.secrets/h5zhifu/payment_config.yaml

@@ -3,3 +3,4 @@ db_query_addr: "unix:/var/run/llm4free-sockets/db-service.sock"
 api_key_secret: /run/secrets/apikey_base64key
 delete_apikey_cooldown: /delete-apikey-cooldown
 service_fee_policy: /service-fee-policy
+payment_config: /run/secrets/payment_config
