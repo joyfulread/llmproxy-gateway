@@ -31,6 +31,8 @@ pub async fn finalize_payment(
         Err(ref db_err) => return handle_sql_error(db_err, StatusCode::INTERNAL_SERVER_ERROR),
     };
 
+    let usd_amount = pending_payment.topup_usd_cent / Decimal::new(100, 0);
+
     let key_limit = {
         let accumulated_topup = match get_accumulated_topup_txn(&txn, pending_payment.user_id).await
         {
@@ -39,16 +41,15 @@ pub async fn finalize_payment(
             Err(ref db_err) => return handle_sql_error(db_err, StatusCode::INTERNAL_SERVER_ERROR),
         };
 
-        let Some(key_limit) = KEY_LIMIT_POLICY.get_policy(&accumulated_topup) else {
+        let new_accumulated_topup = accumulated_topup + usd_amount;
+        let Some(key_limit) = KEY_LIMIT_POLICY.get_policy(&new_accumulated_topup) else {
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         };
         key_limit.get()
     };
 
-    let amount = pending_payment.topup_usd_cent / Decimal::new(100, 0);
-
     if let Err(ref db_err) =
-        topup_account_txn(&txn, pending_payment.user_id, amount, key_limit).await
+        topup_account_txn(&txn, pending_payment.user_id, usd_amount, key_limit).await
     {
         return handle_sql_error(db_err, StatusCode::INTERNAL_SERVER_ERROR);
     }
