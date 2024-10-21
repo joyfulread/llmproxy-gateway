@@ -12,12 +12,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::{auth_middleware::UserId, AppState, API_KEY_SECRET};
 
+const DEFAULT_LIMIT: u64 = 32;
+
 #[derive(Deserialize)]
 pub struct GetTransactionByUserIdParams {
     is_sub_key: Option<bool>,
     date: Option<NaiveDate>,
     id_less_than: Option<u64>,
-    limit: u64,
+    limit: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -61,7 +63,7 @@ pub async fn get_transactions(
                     is_sub_key: params.is_sub_key,
                     date: params.date,
                     id_less_than: params.id_less_than,
-                    limit: params.limit,
+                    limit: params.limit.unwrap_or(DEFAULT_LIMIT),
                 },
             )
             .await

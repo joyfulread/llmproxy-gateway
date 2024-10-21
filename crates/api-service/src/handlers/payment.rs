@@ -19,6 +19,8 @@ use uuid::Uuid;
 
 use crate::{auth_middleware::UserId, AppState, PAYMENT_CONFIG};
 
+const DEFAULT_LIMIT: u64 = 32;
+
 #[derive(Serialize)]
 struct TopupResponse {
     id: Uuid,
@@ -150,7 +152,7 @@ pub struct ListPayment {
     date_start_inclusive: Option<DateTime<Utc>>,
     date_end_inclusive: Option<DateTime<Utc>>,
     id_less_than: Option<Uuid>,
-    limit: u64,
+    limit: Option<u64>,
 }
 
 #[derive(Serialize)]
@@ -191,7 +193,7 @@ pub async fn list_payment(
                     date_start_inclusive: list_payment.date_start_inclusive,
                     date_end_inclusive: list_payment.date_end_inclusive,
                     id_less_than: list_payment.id_less_than,
-                    limit: list_payment.limit,
+                    limit: list_payment.limit.unwrap_or(DEFAULT_LIMIT),
                 },
             )
             .await
