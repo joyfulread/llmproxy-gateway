@@ -11,17 +11,16 @@ impl MigrationTrait for Migration {
         manager
             .create_table(
                 table_auto(Payment::Table)
-                    .col(uuid(Payment::Id))
+                    .col(pk_uuid(Payment::Id))
                     .col(integer(Payment::UserId))
                     .col(decimal_len(Payment::TopupUsdCent, 20, 10))
                     .col(json(Payment::Data))
                     .index(
                         Index::create()
-                            .name("idx-payment-created_at")
+                            .name("idx-payment-created_at-id")
                             .col(Payment::UserId)
                             .col(Payment::CreatedAt)
-                            .col(Payment::Id)
-                            .primary(),
+                            .col(Payment::Id),
                     )
                     .foreign_key(
                         ForeignKey::create()
