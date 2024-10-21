@@ -1,6 +1,9 @@
 //! This service provides the majority of the APIs for the frontend applications.
 
-use std::sync::{Arc, LazyLock};
+use std::{
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
 
 use auth::api_key::HMACKey;
 use auth_middleware::auth_middleware;
@@ -10,14 +13,15 @@ use axum::{
     routing::{get, post},
 };
 use clap::Parser as _;
+use exch_rate::ExchangeRate;
 use h2c_client::H2cClient;
 use h2c_server::run_server_h2c;
 use handlers::{
     create_api_key, delete_api_key, get_account_info, get_api_key, get_daily_usage,
-    get_transactions, topup_api_key, update_api_key,
+    get_transactions, list_payment, topup_account, topup_account_cb, topup_api_key, update_api_key,
 };
-use opts::{Config, Opts};
-use policy::delete_apikey_cooldown::DeleteApiKeyCoolDown;
+use opts::{Config, Opts, PaymentConfig};
+use policy::{delete_apikey_cooldown::DeleteApiKeyCoolDown, service_fee::ServiceFeePolicyTiers};
 
 pub mod auth_middleware;
 pub mod handlers;
@@ -32,11 +36,20 @@ pub static API_KEY_SECRET: LazyLock<HMACKey> = LazyLock::new(|| {
     let api_key_secret = std::fs::read_to_string(&CONF.api_key_secret).unwrap();
     HMACKey::from_base64(api_key_secret.replace('\n', "").trim()).unwrap()
 });
+pub static PAYMENT_CONFIG: LazyLock<PaymentConfig> = LazyLock::new(|| {
+    let conf_file = std::fs::read(&CONF.payment_config).unwrap();
+    serde_yml::from_slice(&conf_file).unwrap()
+});
+pub const EXCH_REFRESH_RATE: Duration = Duration::from_secs(3600);
+pub const REQWEST_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Clone)]
 pub struct AppState {
     pub db_client: Arc<H2cClient<Body>>,
+    pub http_client: Arc<reqwest::Client>,
     pub delete_apikey_cooldown: DeleteApiKeyCoolDown,
+    pub service_fee_policy: Arc<ServiceFeePolicyTiers>,
+    pub exch_rate: ExchangeRate,
 }
 
 fn main() -> std::io::Result<()> {
@@ -50,31 +63,62 @@ fn main() -> std::io::Result<()> {
     )
     .expect("failed to load concurrency policy");
 
-    let state = AppState {
-        db_client: Arc::new(h2c_client::client_h2c(
-            CONF.db_query_addr.clone(),
-            Default::default(),
-        )?),
-        delete_apikey_cooldown,
-    };
-
-    let protected_api = axum::Router::new()
-        .route(
-            "/api_key",
-            post(create_api_key)
-                .get(get_api_key)
-                .put(topup_api_key)
-                .patch(update_api_key)
-                .delete(delete_api_key),
+    let service_fee_policy = Arc::new(
+        ServiceFeePolicyTiers::from_reader(
+            std::fs::File::open(&CONF.service_fee_policy)
+                .expect("failed to open service fee policy"),
         )
-        .route("/account", get(get_account_info))
-        .route("/daily_usage", get(get_daily_usage))
-        .route("/transactions", get(get_transactions))
-        .layer(middleware::from_fn(auth_middleware));
+        .expect("failed to load service fee policy"),
+    );
 
-    let app = axum::Router::new()
-        .nest("/api", protected_api)
-        .with_state(state);
+    let http_client = Arc::new(
+        reqwest::Client::builder()
+            .timeout(REQWEST_TIMEOUT)
+            .build()
+            .expect("failed to build http client"),
+    );
 
-    rt.block_on(run_server_h2c(&app, &CONF.bind, Default::default()))
+    rt.block_on(async move {
+        let exch_rate = ExchangeRate::init(
+            http_client.as_ref().clone(),
+            &PAYMENT_CONFIG.exchange_rate_api_key,
+            EXCH_REFRESH_RATE,
+        )
+        .await
+        .expect("failed to init exchange rate");
+
+        let state = AppState {
+            db_client: Arc::new(h2c_client::client_h2c(
+                CONF.db_query_addr.clone(),
+                Default::default(),
+            )?),
+            http_client,
+            delete_apikey_cooldown,
+            service_fee_policy,
+            exch_rate,
+        };
+
+        let protected_api = axum::Router::new()
+            .route(
+                "/api_key",
+                post(create_api_key)
+                    .get(get_api_key)
+                    .put(topup_api_key)
+                    .patch(update_api_key)
+                    .delete(delete_api_key),
+            )
+            .route("/account", get(get_account_info))
+            .route("/daily_usage", get(get_daily_usage))
+            .route("/transactions", get(get_transactions))
+            .route("/topup", post(topup_account))
+            .route("/payment", get(list_payment))
+            .layer(middleware::from_fn(auth_middleware));
+
+        let app = axum::Router::new()
+            .nest("/api", protected_api)
+            .route("/_cb", post(topup_account_cb))
+            .with_state(state);
+
+        run_server_h2c(&app, &CONF.bind, Default::default()).await
+    })
 }

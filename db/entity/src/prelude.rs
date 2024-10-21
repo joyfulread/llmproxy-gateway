@@ -2,6 +2,8 @@
 
 pub use super::account::Entity as Account;
 pub use super::api_key::Entity as ApiKey;
+pub use super::payment::Entity as Payment;
+pub use super::pending_payment::Entity as PendingPayment;
 pub use super::pending_transactions::Entity as PendingTransactions;
 pub use super::transactions::Entity as Transactions;
 pub use super::user::Entity as User;

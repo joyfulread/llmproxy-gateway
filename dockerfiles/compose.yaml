@@ -67,6 +67,7 @@ services:
     restart: unless-stopped
     configs:
       - db-service.conf
+      - key-limit-policy
 
   api-service:
     build:
@@ -88,8 +89,10 @@ services:
     configs:
       - api-service.conf
       - delete-apikey-cooldown
+      - service-fee-policy
     secrets:
       - apikey_base64key
+      - payment_config
 
   email-service:
     build:
@@ -255,6 +258,10 @@ configs:
     file: ./policy/concurrency.yaml
   delete-apikey-cooldown:
     file: ./policy/delete_apikey_cooldown.yaml
+  service-fee-policy:
+    file: ./policy/service_fee.yaml
+  key-limit-policy:
+    file: ./policy/key_limit.yaml
 
 secrets:
   server_cert:
@@ -275,3 +282,5 @@ secrets:
     file: /root/.secrets/privkeys/apikey_base64key
   apikey_list:
     file: /root/.secrets/openai/apikey_list
+  payment_config:
+    file: /root/.secrets/h5zhifu/payment_config.yaml

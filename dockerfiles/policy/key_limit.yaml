@@ -1,0 +1,15 @@
+# TODO: production values
+tiers:
+  - hi: "10.0"
+    key_limit: 2
+
+  - lo: "10.00"
+    hi: "100.00"
+    key_limit: 10
+
+  - lo: "100.00"
+    hi: "1000.00"
+    key_limit: 50
+
+  - lo: "1000.00"
+    key_limit: 100

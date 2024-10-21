@@ -4,6 +4,8 @@ use models_list::{model_category, GPT_MODELS_CATEGORIES};
 use rust_decimal::Decimal;
 use serde::Deserialize;
 
+use crate::{PolicyTier, TierdPolicies};
+
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
 pub struct RateLimitPolicyTiers {
@@ -12,7 +14,7 @@ pub struct RateLimitPolicyTiers {
 
 #[derive(Deserialize, Debug)]
 #[serde(deny_unknown_fields)]
-struct RateLimitPolicyRule {
+pub struct RateLimitPolicyRule {
     lo: Option<Decimal>,
     hi: Option<Decimal>,
     #[serde(with = "serde_with::rust::maps_duplicate_key_is_error")]
@@ -45,56 +47,28 @@ impl RateLimitPolicyTiers {
         let model_category = model_category(model)?;
         self.tiers
             .iter()
-            .find(|rule| rule.match_rule(accumulated_topup))
+            .find(|rule| rule.match_tier(accumulated_topup))
             .and_then(|rule| rule.policy.get(model_category))
-    }
-
-    /// Ensures that the tiers are sorted by lo, and only the first can have None lo,
-    /// and the last can have None hi, and that each lo, hi does not overlap.
-    /// and that the first rule must have None lo and the last rule must have None hi.
-    fn validate(&self) -> Result<(), &'static str> {
-        let tiers = &self.tiers;
-        if tiers.is_empty() {
-            return Err("rate limit policy tiers empty");
-        }
-        // safe unwrap because we checked that tiers is not empty
-        if tiers.first().unwrap().lo.is_some() {
-            return Err("rate limit policy rule lo is not None for the first rule");
-        }
-        // safe unwrap because we checked that tiers is not empty
-        if tiers.last().unwrap().hi.is_some() {
-            return Err("rate limit policy rule hi is not None for the last rule");
-        }
-        let tiers_len = tiers.len();
-
-        let mut prev_hi = None;
-        for (i, rule) in tiers.iter().enumerate() {
-            rule.validate()?;
-            if i != 0 && rule.lo.is_none() {
-                return Err("rate limit policy rule lo is None, but not the first rule");
-            }
-            if i != tiers_len - 1 && rule.hi.is_none() {
-                return Err("rate limit policy rule hi is None, but not the last rule");
-            }
-            if let Some(prev_hi) = prev_hi {
-                // safe unwrap because prev_hi is Some, and therefore i != 0,
-                // and therefore rule.lo.is_none() is false, since otherwise
-                // we would have returned an error above.
-                let current_lo = rule.lo.unwrap();
-                if prev_hi > current_lo {
-                    return Err("rate limit policy rule overlap");
-                }
-                if prev_hi < current_lo {
-                    return Err("rate limit policy rule has gap");
-                }
-            }
-            prev_hi = rule.hi;
-        }
-        Ok(())
     }
 }
 
-impl RateLimitPolicyRule {
+impl TierdPolicies for RateLimitPolicyTiers {
+    type Policy = RateLimitPolicyRule;
+    fn policies(&self) -> &[Self::Policy] {
+        &self.tiers
+    }
+}
+
+impl PolicyTier for RateLimitPolicyRule {
+    #[inline]
+    fn lo(&self) -> Option<&Decimal> {
+        self.lo.as_ref()
+    }
+    #[inline]
+    fn hi(&self) -> Option<&Decimal> {
+        self.hi.as_ref()
+    }
+    #[inline]
     fn validate(&self) -> Result<(), &'static str> {
         for model_category in GPT_MODELS_CATEGORIES.iter() {
             if !self.policy.contains_key(*model_category) {
@@ -107,18 +81,6 @@ impl RateLimitPolicyRule {
             }
         }
         Ok(())
-    }
-
-    fn match_rule(&self, accum_topup: &Decimal) -> bool {
-        let ge_lo = match self.lo {
-            None => true,
-            Some(lo) => &lo <= accum_topup,
-        };
-        let lt_hi = match self.hi {
-            None => true,
-            Some(hi) => &hi > accum_topup,
-        };
-        ge_lo && lt_hi
     }
 }
 
@@ -253,10 +215,7 @@ tiers:{tiers_entries}
         let cursor = Cursor::new(policy_yaml);
         let tiers = RateLimitPolicyTiers::from_reader(cursor);
         assert!(tiers.is_err());
-        assert_eq!(
-            tiers.unwrap_err(),
-            "rate limit policy rule lo is not None for the first rule"
-        );
+        assert_eq!(tiers.unwrap_err(), "tier lo is not None for the first tier");
     }
 
     #[test]
@@ -271,7 +230,7 @@ tiers:{tiers_entries}
         let cursor = Cursor::new(policy_yaml);
         let tiers = RateLimitPolicyTiers::from_reader(cursor);
         assert!(tiers.is_err());
-        assert_eq!(tiers.unwrap_err(), "rate limit policy rule overlap");
+        assert_eq!(tiers.unwrap_err(), "tierd policies overlap");
     }
 
     #[test]
@@ -286,7 +245,7 @@ tiers:{tiers_entries}
         let cursor = Cursor::new(policy_yaml);
         let tiers = RateLimitPolicyTiers::from_reader(cursor);
         assert!(tiers.is_err());
-        assert_eq!(tiers.unwrap_err(), "rate limit policy rule has gap");
+        assert_eq!(tiers.unwrap_err(), "tierd policies have gap");
     }
 
     #[test]

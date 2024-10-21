@@ -20,6 +20,10 @@ pub enum Relation {
     Account,
     #[sea_orm(has_many = "super::api_key::Entity")]
     ApiKey,
+    #[sea_orm(has_many = "super::payment::Entity")]
+    Payment,
+    #[sea_orm(has_many = "super::pending_payment::Entity")]
+    PendingPayment,
     #[sea_orm(has_many = "super::pending_transactions::Entity")]
     PendingTransactions,
     #[sea_orm(has_many = "super::user_daily_usage::Entity")]
@@ -35,6 +39,18 @@ impl Related<super::account::Entity> for Entity {
 impl Related<super::api_key::Entity> for Entity {
     fn to() -> RelationDef {
         Relation::ApiKey.def()
+    }
+}
+
+impl Related<super::payment::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Payment.def()
+    }
+}
+
+impl Related<super::pending_payment::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::PendingPayment.def()
     }
 }
 

@@ -1,0 +1,11 @@
+[package]
+name = "exch_rate"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+log.workspace = true
+reqwest.workspace = true
+rust_decimal.workspace = true
+serde.workspace = true
+tokio.workspace = true

@@ -20,13 +20,8 @@ static TOKENIZERS: LazyLock<[(Tokenizer, CoreBPE); 2]> = LazyLock::new(|| {
 });
 
 pub fn get_token_counter(model: &str) -> Result<TokenCounter, &'static str> {
-    let tokenizer = if model == "chatgpt-4o-latest" {
-        Tokenizer::O200kBase
-    } else {
-        let Some(tokenizer) = tiktoken_rs::tokenizer::get_tokenizer(model) else {
-            return Err("model not found");
-        };
-        tokenizer
+    let Some(tokenizer) = tiktoken_rs::tokenizer::get_tokenizer(model) else {
+        return Err("model not found");
     };
 
     let Some(core) = TOKENIZERS

@@ -6,8 +6,6 @@ use crate::m20240912_095558_create_user_table::User;
 #[derive(DeriveMigrationName)]
 pub struct Migration;
 
-pub const INITIAL_API_KEY_LIMIT: u8 = 5;
-
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
@@ -18,7 +16,7 @@ impl MigrationTrait for Migration {
                     .col(decimal_len(Account::Credit, 20, 10).default(Decimal::ZERO))
                     .col(decimal_len(Account::TotalCredit, 20, 10).default(Decimal::ZERO))
                     .col(decimal_len(Account::AccumulatedTopup, 20, 10).default(Decimal::ZERO))
-                    .col(tiny_unsigned(Account::ApiKeyLimit).default(INITIAL_API_KEY_LIMIT))
+                    .col(tiny_unsigned(Account::ApiKeyLimit).default(0))
                     .foreign_key(
                         ForeignKey::create()
                             .name("fk-account-user_id")
