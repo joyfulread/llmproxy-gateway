@@ -27,7 +27,7 @@ pub struct GetTransactionByApiKeyParams {
     api_key: String,
     date: Option<NaiveDate>,
     id_less_than: Option<u64>,
-    limit: u64,
+    limit: Option<u64>,
 }
 
 pub async fn get_transactions(
@@ -45,7 +45,7 @@ pub async fn get_transactions(
                         api_key_id: &api_key_info.key,
                         date: params.date,
                         id_less_than: params.id_less_than,
-                        limit: params.limit,
+                        limit: params.limit.unwrap_or(DEFAULT_LIMIT),
                     },
                 )
                 .await
