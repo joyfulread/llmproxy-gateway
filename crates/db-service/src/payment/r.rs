@@ -1,5 +1,4 @@
 use axum::{
-    body::Bytes,
     extract::State,
     http::StatusCode,
     response::{IntoResponse, Response},
@@ -92,13 +91,17 @@ pub async fn get_payment(
     (StatusCode::OK, Json(payments_response)).into_response()
 }
 
-pub async fn get_payment_by_id(State(db): State<DatabaseConnection>, id: Bytes) -> Response {
-    let Ok(id) = Uuid::from_slice(&id) else {
-        log::error!("Failed to parse payment id");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
+#[derive(Deserialize)]
+pub struct GetPaymentByIdReq {
+    user_id: u32,
+    id: Uuid,
+}
 
-    match find_payment_by_id_txn(&db, id).await {
+pub async fn get_payment_by_id(
+    State(db): State<DatabaseConnection>,
+    Json(by_id): Json<GetPaymentByIdReq>,
+) -> Response {
+    match find_payment_by_id_txn(&db, by_id.id, by_id.user_id).await {
         Ok(Some(payment)) => {
             let notification_data: PaymentData = match serde_json::from_str(&payment.data) {
                 Ok(data) => data,
@@ -111,7 +114,7 @@ pub async fn get_payment_by_id(State(db): State<DatabaseConnection>, id: Bytes) 
                 StatusCode::OK,
                 Json(PaymentResponse {
                     created_at: payment.created_at,
-                    id,
+                    id: by_id.id,
                     topup_usd_cent: payment.topup_usd_cent,
                     cny_fen: notification_data.cny_fen(),
                 }),
@@ -155,9 +158,11 @@ async fn find_payment_txn<C: ConnectionTrait>(
 async fn find_payment_by_id_txn<C: ConnectionTrait>(
     txn: &C,
     payment_id: Uuid,
+    user_id: u32,
 ) -> Result<Option<payment::Model>, DbErr> {
     Payment::find()
         .filter(payment::Column::Id.eq(payment_id))
+        .filter(payment::Column::UserId.eq(user_id))
         .one(txn)
         .await
 }

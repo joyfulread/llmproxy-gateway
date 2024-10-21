@@ -162,6 +162,12 @@ pub struct ListPaymentReq {
     limit: u64,
 }
 
+#[derive(Serialize)]
+pub struct GetPaymentByIdReq {
+    user_id: u32,
+    id: Uuid,
+}
+
 pub async fn list_payment(
     State(app): State<AppState>,
     UserId(user_id): UserId,
@@ -169,10 +175,10 @@ pub async fn list_payment(
 ) -> Response {
     if let Some(id) = list_payment.id {
         app.db_client
-            .request_bytes(
+            .request_json(
                 Method::GET,
                 &DB_GET_PAYMENT_BY_ID,
-                Bytes::copy_from_slice(id.as_bytes()),
+                &GetPaymentByIdReq { user_id, id },
             )
             .await
     } else {
