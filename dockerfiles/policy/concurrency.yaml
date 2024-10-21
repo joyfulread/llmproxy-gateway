@@ -1,3 +1,4 @@
+# TODO: production values
 tiers:
   - hi: "10.00"
     concurrency: 1

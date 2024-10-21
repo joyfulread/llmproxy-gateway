@@ -22,6 +22,16 @@ pub static DB_DELETE_API_KEY: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/delete_api_key"));
 pub static DB_GET_ACCOUNT: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/get_account"));
+pub static DB_GET_ACCUMULATED_TOPUP: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/get_accumulated_topup"));
+pub static DB_CREATE_PENDING_PAYMENT: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/create_pending_payment"));
+pub static DB_FINALIZE_PAYMENT: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/finalize_payment"));
+pub static DB_GET_PAYMENT: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/get_payment"));
+pub static DB_GET_PAYMENT_BY_ID: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/get_payment_by_id"));
 pub static DB_GET_DAILY_USAGE: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/get_daily_usage"));
 pub static DB_CREATE_PENDING_TRANSACTION: LazyLock<Uri> =
@@ -46,3 +56,6 @@ pub static KEY_MANAGER_GET_API_KEY: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.key_manager/get_api_key"));
 pub static KEY_MANAGER_UPDATE_RATE_LIMIT: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.key_manager/update_rate_limit"));
+
+// payment
+pub const H5_ZHIFU_NOTIFICATION: &str = "https://payment.finance-survey.cn/_cb";

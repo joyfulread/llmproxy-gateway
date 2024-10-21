@@ -1,0 +1,19 @@
+[package]
+name = "h5zhifu"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+axum.workspace = true
+env_logger.workspace = true
+log.workspace = true
+reqwest.workspace = true
+rust_decimal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+md-5 = "0.10"
+
+[dev-dependencies]
+dotenvy = "0.15.7"
