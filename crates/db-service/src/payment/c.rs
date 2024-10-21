@@ -53,6 +53,8 @@ pub async fn finalize_payment(
         return handle_sql_error(db_err, StatusCode::INTERNAL_SERVER_ERROR);
     }
 
+    println!("prior to create_payment_txn");
+
     if let Err(ref db_err) = create_payment_txn(
         &txn,
         &pay_data.id,
@@ -64,6 +66,8 @@ pub async fn finalize_payment(
     {
         return handle_sql_error(db_err, StatusCode::INTERNAL_SERVER_ERROR);
     }
+
+    println!("post create_payment_txn");
 
     if let Err(ref db_err) = delete_pending_payment_txn(&txn, &pay_data.id).await {
         return handle_sql_error(db_err, StatusCode::INTERNAL_SERVER_ERROR);
@@ -81,6 +85,11 @@ async fn create_payment_txn<C: ConnectionTrait>(
     topup_usd_cent: Decimal,
     data: String,
 ) -> Result<(), DbErr> {
+    println!("id len: {}", pay_id.as_bytes().len());
+    println!("user_id: {}", user_id);
+    println!("topup_usd_cent: {}", topup_usd_cent);
+    println!("data: {}", data);
+
     payment::ActiveModel {
         id: Set(pay_id.as_bytes().into()),
         user_id: Set(user_id),
