@@ -1,4 +1,5 @@
 use axum::{
+    body::Bytes,
     extract::State,
     http::StatusCode,
     response::{IntoResponse, Response},
@@ -17,7 +18,7 @@ pub struct ListPayment {
     user_id: u32,
     date_start_inclusive: Option<DateTimeUtc>,
     date_end_inclusive: Option<DateTimeUtc>,
-    id_less_than: Option<u64>,
+    id_less_than: Option<Uuid>,
     limit: u64,
 }
 
@@ -91,12 +92,43 @@ pub async fn get_payment(
     (StatusCode::OK, Json(payments_response)).into_response()
 }
 
+pub async fn get_payment_by_id(State(db): State<DatabaseConnection>, id: Bytes) -> Response {
+    let Ok(id) = Uuid::from_slice(&id) else {
+        log::error!("Failed to parse payment id");
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+
+    match find_payment_by_id_txn(&db, id).await {
+        Ok(Some(payment)) => {
+            let notification_data: PaymentData = match serde_json::from_str(&payment.data) {
+                Ok(data) => data,
+                Err(error) => {
+                    log::error!("Failed to parse payment data: {}", error);
+                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                }
+            };
+            (
+                StatusCode::OK,
+                Json(PaymentResponse {
+                    created_at: payment.created_at,
+                    id,
+                    topup_usd_cent: payment.topup_usd_cent,
+                    cny_fen: notification_data.cny_fen(),
+                }),
+            )
+                .into_response()
+        }
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(ref db_err) => handle_sql_error(db_err, StatusCode::INTERNAL_SERVER_ERROR),
+    }
+}
+
 async fn find_payment_txn<C: ConnectionTrait>(
     txn: &C,
     user_id: u32,
     date_start_inclusive: Option<DateTimeUtc>,
     date_end_inclusive: Option<DateTimeUtc>,
-    id_less_than: Option<u64>,
+    id_less_than: Option<Uuid>,
     limit: u64,
 ) -> Result<Vec<payment::Model>, DbErr> {
     let mut query_filter = Payment::find().filter(payment::Column::UserId.eq(user_id as i32));
@@ -117,5 +149,15 @@ async fn find_payment_txn<C: ConnectionTrait>(
         .order_by_desc(payment::Column::Id)
         .limit(limit.min(MAX_LIMIT))
         .all(txn)
+        .await
+}
+
+async fn find_payment_by_id_txn<C: ConnectionTrait>(
+    txn: &C,
+    payment_id: Uuid,
+) -> Result<Option<payment::Model>, DbErr> {
+    Payment::find()
+        .filter(payment::Column::Id.eq(payment_id))
+        .one(txn)
         .await
 }

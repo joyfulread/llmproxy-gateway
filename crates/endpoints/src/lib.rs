@@ -30,6 +30,8 @@ pub static DB_FINALIZE_PAYMENT: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/finalize_payment"));
 pub static DB_GET_PAYMENT: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/get_payment"));
+pub static DB_GET_PAYMENT_BY_ID: LazyLock<Uri> =
+    LazyLock::new(|| Uri::from_static("http://internal.db/get_payment_by_id"));
 pub static DB_GET_DAILY_USAGE: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.db/get_daily_usage"));
 pub static DB_CREATE_PENDING_TRANSACTION: LazyLock<Uri> =

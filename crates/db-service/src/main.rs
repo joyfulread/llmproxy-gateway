@@ -82,7 +82,8 @@ fn main() -> std::io::Result<()> {
                 post(pending_payment::create_pending_payment),
             )
             .route(DB_FINALIZE_PAYMENT.path(), post(payment::finalize_payment))
-            .route(DB_GET_PAYMENT.path(), post(payment::get_payment))
+            .route(DB_GET_PAYMENT.path(), get(payment::get_payment))
+            .route(DB_GET_PAYMENT_BY_ID.path(), get(payment::get_payment_by_id))
             // USER DAILY USAGE endpoints
             .route(
                 DB_GET_DAILY_USAGE.path(),

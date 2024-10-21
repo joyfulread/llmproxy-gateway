@@ -7,6 +7,7 @@ use axum::{
 use chrono::{DateTime, Utc};
 use endpoints::{
     DB_CREATE_PENDING_PAYMENT, DB_FINALIZE_PAYMENT, DB_GET_ACCUMULATED_TOPUP, DB_GET_PAYMENT,
+    DB_GET_PAYMENT_BY_ID,
 };
 use h2c_client::utils::AxumHttpClient as _;
 use h5zhifu::{verify_notification_signature, UnsignedRequest};
@@ -20,6 +21,7 @@ use crate::{auth_middleware::UserId, AppState, PAYMENT_CONFIG};
 
 #[derive(Serialize)]
 struct TopupResponse {
+    id: Uuid,
     topup: TopupRequest,
     amount_cny_fen: u64,
     code_url: String,
@@ -86,6 +88,7 @@ pub async fn topup_account(
     (
         StatusCode::OK,
         Json(TopupResponse {
+            id: order_id,
             topup,
             code_url: create_order_response.code_url,
             amount_cny_fen,
@@ -143,9 +146,10 @@ pub enum PaymentData<'a> {
 
 #[derive(Deserialize)]
 pub struct ListPayment {
+    id: Option<Uuid>,
     date_start_inclusive: Option<DateTime<Utc>>,
     date_end_inclusive: Option<DateTime<Utc>>,
-    id_less_than: Option<u64>,
+    id_less_than: Option<Uuid>,
     limit: u64,
 }
 
@@ -154,7 +158,7 @@ pub struct ListPaymentReq {
     user_id: u32,
     date_start_inclusive: Option<DateTime<Utc>>,
     date_end_inclusive: Option<DateTime<Utc>>,
-    id_less_than: Option<u64>,
+    id_less_than: Option<Uuid>,
     limit: u64,
 }
 
@@ -163,19 +167,29 @@ pub async fn list_payment(
     UserId(user_id): UserId,
     Json(list_payment): Json<ListPayment>,
 ) -> Response {
-    app.db_client
-        .request_json(
-            Method::POST,
-            &DB_GET_PAYMENT,
-            &ListPaymentReq {
-                user_id,
-                date_start_inclusive: list_payment.date_start_inclusive,
-                date_end_inclusive: list_payment.date_end_inclusive,
-                id_less_than: list_payment.id_less_than,
-                limit: list_payment.limit,
-            },
-        )
-        .await
+    if let Some(id) = list_payment.id {
+        app.db_client
+            .request_bytes(
+                Method::GET,
+                &DB_GET_PAYMENT_BY_ID,
+                Bytes::copy_from_slice(id.as_bytes()),
+            )
+            .await
+    } else {
+        app.db_client
+            .request_json(
+                Method::GET,
+                &DB_GET_PAYMENT,
+                &ListPaymentReq {
+                    user_id,
+                    date_start_inclusive: list_payment.date_start_inclusive,
+                    date_end_inclusive: list_payment.date_end_inclusive,
+                    id_less_than: list_payment.id_less_than,
+                    limit: list_payment.limit,
+                },
+            )
+            .await
+    }
 }
 
 #[derive(Deserialize, Serialize, Debug, PartialEq, Eq)]
