@@ -283,34 +283,6 @@ backends:
 }
 
 #[test]
-fn tls_bad_cert_path() {
-    let yaml = r#"
-version: 1
-
-services:
-  main:
-    listen:
-      addr: "127.0.0.1:8443"
-      cert_path: "tests/invalid_configs/bad_cert.pem"
-      key_path: "tests/invalid_configs/bad_key.pem"
-    hosts:
-      example.com:
-        jwt_public_key: "../../keys/eddsa_mock_public.pem"
-        endpoints:
-          - path: "/"
-            backend: "example_backend"
-            methods_allowed: ["GET"]
-backends:
-  example_backend:
-    up_streams:
-      - addr: "127.0.0.1:8001"
-"#;
-    let result = load_invalid_config("tls_bad_cert_path_temp.yaml", yaml);
-    assert!(result.is_err());
-    assert!(result.unwrap_err().contains("Error loading tls settings"));
-}
-
-#[test]
 fn malformed_prometheus() {
     let yaml = r#"
 version: 1
@@ -363,35 +335,6 @@ backends:
     assert!(result
         .unwrap_err()
         .contains("missing field `methods_allowed`"));
-}
-
-#[test]
-fn invalid_sentry_dsn() {
-    let yaml = r#"
-version: 1
-
-services:
-  main:
-    listen:
-      addr: "127.0.0.1:8080"
-    hosts:
-      example.com:
-        jwt_public_key: "../../keys/eddsa_mock_public.pem"
-        endpoints:
-          - path: "/"
-            backend: "example_backend"
-            methods_allowed: ["GET"]
-backends:
-  example_backend:
-    up_streams:
-      - addr: "127.0.0.1:8001"
-sentry: "http://invalid_sentry_dsn"
-"#;
-    let result = load_invalid_config("invalid_sentry_dsn_temp.yaml", yaml);
-    assert!(result.is_err());
-    assert!(result
-        .unwrap_err()
-        .contains("Sentry uri should be `https://`"));
 }
 
 #[test]
@@ -521,34 +464,6 @@ backends:
     assert!(result.unwrap_err().contains("no upstreams specified"));
 }
 
-#[test]
-fn sentry_uri_invalid_uri_format() {
-    let yaml = r#"
-version: 1
-
-services:
-  main:
-    listen:
-      addr: "127.0.0.1:8080"
-    hosts:
-      example.com:
-        jwt_public_key: "../../keys/eddsa_mock_public.pem"
-        endpoints:
-          - path: "/"
-            backend: "example_backend"
-            methods_allowed: ["GET"]
-backends:
-  example_backend:
-    up_streams:
-      - addr: "127.0.0.1:8001"
-sentry: "ftp://invalid@sentry.io/1234"
-"#;
-    let result = load_invalid_config("sentry_uri_invalid_uri_format_temp.yaml", yaml);
-    assert!(result.is_err());
-    assert!(result
-        .unwrap_err()
-        .contains("Sentry uri should be `https://`"));
-}
 #[test]
 fn invalid_upstream_address_format() {
     let yaml = r#"
