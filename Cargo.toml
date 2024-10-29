@@ -24,6 +24,7 @@ members = [
     "crates/openai-apikey-manager",
     "crates/h5zhifu",
     "crates/exch_rate",
+    "crates/rustls-ring",
 ]
 resolver = "2"
 
@@ -122,4 +123,4 @@ tokio-stream = { version = "0.1", default-features = false }
 uuid = { version = "1.11", features = ["v7", "fast-rng", "serde"] }
 
 [patch.crates-io]
-rustls = { git = "https://github.com/Congyuwang/rustls-ring", tag = "v/0.23.16" }
+rustls = { path = "crates/rustls-ring" }
