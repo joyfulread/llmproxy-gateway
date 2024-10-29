@@ -90,7 +90,6 @@ const fn default_peer_options() -> PeerOptions {
         }),
         tcp_recv_buf: Some(65536),
         dscp: None,
-        no_header_eos: false,
         h2_ping_interval: DEFAULT_H2_KEEP_ALIVE_INTERVAL,
         max_h2_streams: DEFAULT_MAX_H2_STREAMS,
         extra_proxy_headers: BTreeMap::new(),
