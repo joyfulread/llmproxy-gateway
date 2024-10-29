@@ -30,7 +30,8 @@ pub struct Config {
     pub verification_code_valid_duration: u64,
     pub verification_code_length: usize,
 
-    pub captcha_endpoint: reqwest::Url,
+    #[serde(deserialize_with = "deserialize_uri")]
+    pub captcha_endpoint: Uri,
     /// path to the secret key
     pub captcha_secret: String,
     /// accepted host names

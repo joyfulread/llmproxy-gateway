@@ -154,12 +154,3 @@ backends:
 # Required fields: false
 # Default values: None
 # prometheus: "127.0.0.1:9090"
-
-# sentry:
-#
-# Sentry DSN for error reporting.
-#
-# Note: Sentry URI should be `https://`.
-# Required fields: false
-# Default values: None
-# sentry: "https://example@sentry.io/123456"

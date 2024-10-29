@@ -34,7 +34,7 @@ impl AppState {
     ) -> bool {
         let req = self
             .outgoing_client
-            .post(CONF.captcha_endpoint.clone())
+            .post(CONF.captcha_endpoint.to_string())
             .json(&Verify {
                 secret: &CAPTCHA_SECRET,
                 response: captcha_token,
