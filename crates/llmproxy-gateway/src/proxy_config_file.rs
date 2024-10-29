@@ -1,5 +1,4 @@
 use crate::defaults::*;
-use http::{uri::Scheme, Uri};
 use net_parse::{EndpointMatch, EndpointPath, Host, SocketAddr};
 use serde::Deserialize;
 use std::{
@@ -24,8 +23,6 @@ pub struct ProxyConfigFile {
     pub backends: BTreeMap<String, BackEndGroup>,
     /// Prometheus metrics scraping address.
     pub prometheus: Option<std::net::SocketAddr>,
-    /// Sentry DSN for error reporting.
-    pub sentry: Option<SentryUri>,
 }
 
 /// Configuration for proxy settings, including host mappings and endpoint definitions.
@@ -85,25 +82,6 @@ pub enum ListenConfig {
         #[serde(default = "default_h2c")]
         h2c: bool,
     },
-}
-
-#[derive(Deserialize, Debug)]
-#[serde(try_from = "&str")]
-pub struct SentryUri(pub String);
-
-impl TryFrom<&str> for SentryUri {
-    type Error = &'static str;
-
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
-        let Ok(uri) = Uri::try_from(value) else {
-            return Err("invalid Sentry uri");
-        };
-        if uri.scheme().is_some_and(|scheme| scheme == &Scheme::HTTPS) {
-            Ok(Self(uri.to_string()))
-        } else {
-            Err("Sentry uri should be `https://`")
-        }
-    }
 }
 
 impl ProxyConfigFile {

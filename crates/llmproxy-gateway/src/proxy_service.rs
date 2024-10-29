@@ -12,7 +12,7 @@ use http::{Extensions, Method};
 use net_parse::{EndpointMatch, Host, SocketAddr};
 use pingora_core::{
     apps::prometheus_http_app::PrometheusServer,
-    listeners::TlsSettings,
+    listeners::tls::TlsSettings,
     prelude::*,
     protocols::l4,
     services::{listening, Service},
@@ -34,7 +34,6 @@ pub struct ProxyServices {
     pub services: Vec<ProxyService>,
     pub health_check_tasks: Vec<Box<dyn Service>>,
     pub prometheus: Option<listening::Service<PrometheusServer>>,
-    pub sentry: Option<String>,
 }
 
 pub struct ProxyService {
@@ -107,11 +106,9 @@ impl TryFrom<ProxyConfigFile> for ProxyServices {
             service.add_tcp(&addr.to_string());
             service
         });
-        let sentry = conf.sentry.map(|s| s.0);
         Ok(Self {
             services,
             prometheus,
-            sentry,
             health_check_tasks,
         })
     }
@@ -444,7 +441,6 @@ impl Debug for ProxyServices {
         f.debug_struct("ProxyService")
             .field("number of services", &self.services.len())
             .field("prometheus", &self.prometheus.is_some())
-            .field("sentry", &self.sentry)
             .field("health_check_tasks", &self.health_check_tasks.len())
             .finish()
     }
