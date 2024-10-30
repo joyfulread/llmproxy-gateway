@@ -1,5 +1,6 @@
 use clap::Parser;
-use net_parse::SocketAddr;
+use hyper::Uri;
+use net_parse::{deserialize_uri, SocketAddr};
 use serde::Deserialize;
 use std::{path::PathBuf, thread::available_parallelism};
 
@@ -24,6 +25,9 @@ pub struct Config {
     pub delete_apikey_cooldown: PathBuf,
     /// payment
     pub payment_config: PathBuf,
+    /// payment callback uri
+    #[serde(deserialize_with = "deserialize_uri")]
+    pub payment_callback: Uri,
     /// policies
     pub service_fee_policy: PathBuf,
     /// workers

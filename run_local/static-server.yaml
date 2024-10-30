@@ -1,4 +1,0 @@
-bind: unix:/tmp/static-server.sock
-root: ../../WebProjects/llm4free/.output/public/
-fallback: ../../WebProjects/llm4free/.output/public/index.html
-workers: 1

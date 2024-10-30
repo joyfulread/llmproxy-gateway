@@ -17,7 +17,7 @@ use rust_decimal::prelude::*;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{auth_middleware::UserId, AppState, PAYMENT_CONFIG};
+use crate::{auth_middleware::UserId, AppState, PAYMENT_CALLBACK, PAYMENT_CONFIG};
 
 const DEFAULT_LIMIT: u64 = 32;
 
@@ -68,7 +68,7 @@ pub async fn topup_account(
             amount: amount_cny_fen,
             app_id: PAYMENT_CONFIG.h5_zhifu.app_id,
             description: topup.as_str(),
-            notify_url: endpoints::H5_ZHIFU_NOTIFICATION,
+            notify_url: &PAYMENT_CALLBACK,
             out_trade_no: &order_id.to_string(),
             pay_type: PAY_TYPE,
         },
