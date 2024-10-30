@@ -25,6 +25,9 @@ pub struct Config {
     pub delete_apikey_cooldown: PathBuf,
     /// payment
     pub payment_config: PathBuf,
+    /// payment create order api uri
+    #[serde(deserialize_with = "deserialize_uri")]
+    pub payment_create_order: Uri,
     /// payment callback uri
     #[serde(deserialize_with = "deserialize_uri")]
     pub payment_callback: Uri,
