@@ -10,7 +10,8 @@ verification_code_length: 6
 captcha_endpoint: https://challenges.cloudflare.com/turnstile/v0/siteverify
 captcha_secret: "/run/secrets/captcha_secret_key"
 captcha_expected_hostnames:
-  - "dev.llm4free.com"
+  - "llm4free.com"
+  - "www.llm4free.com"
 
 auth_signin: "/auth/signin"
 auth_private_key: "/run/secrets/auth_private_key"
