@@ -1,14 +1,13 @@
 use crate::{types, UnsignedRequest};
 
-const H5_URL: &str = "https://open.h5zhifu.com/api/native";
-
 pub async fn create_order(
     client: &reqwest::Client,
+    h5_zhifu_uri: &str,
     req: UnsignedRequest<'_>,
     key: &str,
 ) -> Result<Option<types::ResponseData>, reqwest::Error> {
     let req = req.sign(key);
-    let rsp = client.post(H5_URL).json(&req).send().await?;
+    let rsp = client.post(h5_zhifu_uri).json(&req).send().await?;
     let rsp = rsp.error_for_status()?;
     let rsp: types::Response = rsp.json().await?;
     if rsp.code != 200 {
@@ -35,6 +34,7 @@ mod tests {
         let _ = env_logger::try_init();
         create_order(
             &CLIENT,
+            "https://open.h5zhifu.com/api/native",
             UnsignedRequest {
                 amount: 500,
                 app_id: *APP_ID,
