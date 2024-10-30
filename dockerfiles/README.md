@@ -14,7 +14,7 @@ apt update
 apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 service docker start
 
-docker pull ubuntu:20.04
+docker pull ubuntu:22.04
 ```
 
 ### 2. host机创建socket文件夹
