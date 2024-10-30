@@ -4,6 +4,5 @@ api_key_secret: /run/secrets/apikey_base64key
 delete_apikey_cooldown: /delete-apikey-cooldown
 service_fee_policy: /service-fee-policy
 payment_config: /run/secrets/payment_config
-# https://open.h5zhifu.com/api/native for production
-payment_create_order: https://mock-h5zhifu.finance-survey.cn/native
-payment_callback: https://dev-payment.finance-survey.cn/_cb
+payment_create_order: https://open.h5zhifu.com/api/native
+payment_callback: https://payment.finance-survey.cn/_cb
