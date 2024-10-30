@@ -4,4 +4,4 @@ api_key_secret: /run/secrets/apikey_base64key
 delete_apikey_cooldown: /delete-apikey-cooldown
 service_fee_policy: /service-fee-policy
 payment_config: /run/secrets/payment_config
-payment_callback: https://payment.finance-survey.cn/_cb
+payment_callback: https://dev-payment.finance-survey.cn/_cb
