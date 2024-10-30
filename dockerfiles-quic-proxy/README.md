@@ -7,7 +7,7 @@ curl -fsSL https://get.docker.com -o get-docker.sh
 sudo sh get-docker.sh
 service docker start
 
-docker pull ubuntu:20.04
+docker pull ubuntu:22.04
 ```
 
 ### 2. 部署服务
