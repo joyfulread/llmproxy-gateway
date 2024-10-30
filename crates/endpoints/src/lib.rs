@@ -56,3 +56,6 @@ pub static KEY_MANAGER_GET_API_KEY: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.key_manager/get_api_key"));
 pub static KEY_MANAGER_UPDATE_RATE_LIMIT: LazyLock<Uri> =
     LazyLock::new(|| Uri::from_static("http://internal.key_manager/update_rate_limit"));
+
+// payment
+pub const H5_ZHIFU_NOTIFICATION: &str = "https://payment.finance-survey.cn/_cb";
