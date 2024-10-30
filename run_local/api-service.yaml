@@ -1,3 +1,0 @@
-bind: "unix:/tmp/api-service.sock"
-db_query_addr: "unix:/tmp/db-service.sock"
-api_key_secret: "keys/apikey_base64key"
