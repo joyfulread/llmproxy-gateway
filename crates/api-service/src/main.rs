@@ -40,6 +40,8 @@ pub static PAYMENT_CONFIG: LazyLock<PaymentConfig> = LazyLock::new(|| {
     let conf_file = std::fs::read(&CONF.payment_config).unwrap();
     serde_yml::from_slice(&conf_file).unwrap()
 });
+pub static PAYMENT_CREATE_ORDER: LazyLock<String> =
+    LazyLock::new(|| CONF.payment_create_order.to_string());
 pub static PAYMENT_CALLBACK: LazyLock<String> = LazyLock::new(|| CONF.payment_callback.to_string());
 pub const EXCH_REFRESH_RATE: Duration = Duration::from_secs(3600);
 pub const REQWEST_TIMEOUT: Duration = Duration::from_secs(5);

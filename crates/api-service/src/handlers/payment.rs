@@ -17,7 +17,9 @@ use rust_decimal::prelude::*;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{auth_middleware::UserId, AppState, PAYMENT_CALLBACK, PAYMENT_CONFIG};
+use crate::{
+    auth_middleware::UserId, AppState, PAYMENT_CALLBACK, PAYMENT_CONFIG, PAYMENT_CREATE_ORDER,
+};
 
 const DEFAULT_LIMIT: u64 = 32;
 
@@ -64,6 +66,7 @@ pub async fn topup_account(
     }
     let create_order_response = match h5zhifu::create_order(
         &app.http_client,
+        &PAYMENT_CREATE_ORDER,
         UnsignedRequest {
             amount: amount_cny_fen,
             app_id: PAYMENT_CONFIG.h5_zhifu.app_id,
