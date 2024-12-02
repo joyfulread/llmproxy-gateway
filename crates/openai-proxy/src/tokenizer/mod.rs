@@ -73,7 +73,7 @@ pub enum TokenCountInfo<'a> {
     TokenPerMessage,
 }
 
-impl TokenCountInfo<'_> {
+impl<'a> TokenCountInfo<'a> {
     fn token_count(&self, counter: &TokenCounter) -> Result<i32, &'static str> {
         match self {
             TokenCountInfo::Text(text) => {
