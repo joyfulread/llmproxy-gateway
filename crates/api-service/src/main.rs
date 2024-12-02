@@ -111,10 +111,10 @@ fn main() -> std::io::Result<()> {
                     .delete(delete_api_key),
             )
             .route("/account", get(get_account_info))
-            .route("/daily_usage", get(get_daily_usage))
-            .route("/transactions", get(get_transactions))
+            .route("/daily_usage", post(get_daily_usage))
+            .route("/transactions", post(get_transactions))
             .route("/topup", post(topup_account))
-            .route("/payment", get(list_payment))
+            .route("/payment", post(list_payment))
             .layer(middleware::from_fn(auth_middleware));
 
         let app = axum::Router::new()
