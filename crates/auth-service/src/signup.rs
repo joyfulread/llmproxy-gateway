@@ -135,12 +135,11 @@ pub async fn email_signup_verify(
     let Some(data) = state.key_store.hgetall(&key).await else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    if !data.get(CODE).is_some_and(|c| c == &code.code) {
+    if data.get(CODE).is_none_or(|c| c != &code.code) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
-    if !data
-        .get(PASSWORD)
-        .is_some_and(|pswd| pswd == verify.password())
+    if data
+        .get(PASSWORD).is_none_or(|pswd| pswd != verify.password())
     {
         return (
             StatusCode::UNPROCESSABLE_ENTITY,
