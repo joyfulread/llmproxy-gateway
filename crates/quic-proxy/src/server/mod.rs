@@ -172,11 +172,10 @@ async fn proxy_to_addr(
     };
     let mut tls_stream = match timeout(tcp_connect_timeout, connect_task).await {
         Ok(Ok(Ok(tls_stream))) => {
-            if !tls_stream
+            if tls_stream
                 .get_ref()
                 .1
-                .alpn_protocol()
-                .is_some_and(|alpn| alpn == ALPN_H2)
+                .alpn_protocol().is_none_or(|alpn| alpn != ALPN_H2)
             {
                 log::debug!("alpn error, we only support h2");
                 let _ = quic_connection.shutdown().await;
