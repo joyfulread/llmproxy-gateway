@@ -1,86 +1,127 @@
 tiers:
-  # basically Tier1 / 3
-  - hi: "5.00"
+  - hi: "10.00"
     policy:
       gpt-3.5-turbo:
-        rpm: 60
-        tpm: 66000 # 66K
-        ipm: 0
-        rpd: 1000
-        tpd: 1000000 # 1M, $3
-        ipd: 0
+        rpm: 6
+        tpm: 4096
+        ipm: 3
+        rpd: 12
+        tpd: 8192
+        ipd: 5
 
       gpt-4:
-        rpm: 60
-        tpm: 3300
-        ipm: 0
-        rpd: 1800
-        tpd: 100000 # 100K, $3-6
-        ipd: 0
+        rpm: 6
+        tpm: 4096
+        ipm: 3
+        rpd: 12
+        tpd: 8192
+        ipd: 5
 
       gpt-4-turbo:
-        rpm: 60
-        tpm: 10000
-        ipm: 0
-        rpd: 3000
-        tpd: 500000 # 500K, $5
-        ipd: 0
+        rpm: 6
+        tpm: 4096
+        ipm: 3
+        rpd: 12
+        tpd: 8192
+        ipd: 5
 
       gpt-4o:
-        rpm: 60
-        tpm: 10000 # 10K
-        ipm: 1
-        rpd: 12000
-        tpd: 2000000 # 2M, $5-10
-        ipd: 200
+        rpm: 6
+        tpm: 4096
+        ipm: 3
+        rpd: 12
+        tpd: 8192
+        ipd: 5
 
       gpt-4o-mini:
-        rpm: 60
-        tpm: 66000 # 66K
-        ipm: 1
-        rpd: 12000
-        tpd: 12000000 # 12M, $1.8
-        ipd: 200
+        rpm: 6
+        tpm: 4096
+        ipm: 3
+        rpd: 12
+        tpd: 8192
+        ipd: 5
 
-  # basically Tier1
-  - lo: "5.00"
+  - lo: "10.00"
+    hi: "50.00"
     policy:
       gpt-3.5-turbo:
-        rpm: 180
-        tpm: 200000 # 200K
-        ipm: 0
-        rpd: 3000
-        tpd: 3000000 # 3M, $9
-        ipd: 0
+        rpm: 9
+        tpm: 8192
+        ipm: 6
+        rpd: 24
+        tpd: 16384
+        ipd: 12
 
       gpt-4:
-        rpm: 180
-        tpm: 10000 # 10K
-        ipm: 0
-        rpd: 5400
-        tpd: 300000 # 300K, $9-18
-        ipd: 0
+        rpm: 9
+        tpm: 8192
+        ipm: 6
+        rpd: 24
+        tpd: 16384
+        ipd: 12
 
       gpt-4-turbo:
-        rpm: 180
-        tpm: 30000 # 30K
-        ipm: 0
-        rpd: 9000
-        tpd: 1500000 # 1.5M, $15
-        ipd: 0
+        rpm: 9
+        tpm: 8192
+        ipm: 6
+        rpd: 24
+        tpd: 16384
+        ipd: 12
 
       gpt-4o:
-        rpm: 180
-        tpm: 30000 # 30K
-        ipm: 5
-        rpd: 36000
-        tpd: 6000000 # 6M, $15-30
-        ipd: 1000
+        rpm: 9
+        tpm: 8192
+        ipm: 6
+        rpd: 24
+        tpd: 16384
+        ipd: 12
 
       gpt-4o-mini:
-        rpm: 180
-        tpm: 200000 # 200K
-        ipm: 5
-        rpd: 36000
-        tpd: 48000000 # 48M, $7.2
-        ipd: 1000
+        rpm: 9
+        tpm: 8192
+        ipm: 6
+        rpd: 24
+        tpd: 16384
+        ipd: 12
+
+  - lo: "50.00"
+    policy:
+      gpt-3.5-turbo:
+        rpm: 12
+        tpm: 16384
+        ipm: 10
+        rpd: 72
+        tpd: 16384
+        ipd: 30
+
+      gpt-4:
+        rpm: 12
+        tpm: 16384
+        ipm: 10
+        rpd: 72
+        tpd: 16384
+        ipd: 30
+
+      gpt-4-turbo:
+        rpm: 12
+        tpm: 16384
+        ipm: 10
+        rpd: 72
+        tpd: 16384
+        ipd: 30
+
+      gpt-4o:
+        rpm: 12
+        tpm: 16384
+        ipm: 10
+        rpd: 72
+        tpd: 16384
+        ipd: 30
+
+      gpt-4o-mini:
+        rpm: 12
+        tpm: 16384
+        ipm: 10
+        rpd: 72
+        tpd: 16384
+        ipd: 30

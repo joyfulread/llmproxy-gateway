@@ -1,7 +1,11 @@
 # TODO: production values
 tiers:
-  - hi: "5.00"
+  - hi: "10.00"
     concurrency: 1
 
-  - lo: "5.00"
+  - lo: "10.00"
+    hi: "50.00"
     concurrency: 2
+
+  - lo: "50.00"
+    concurrency: 3
