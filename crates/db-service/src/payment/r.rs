@@ -35,7 +35,7 @@ pub enum PaymentData<'a> {
     H5ZhifuNotificationV1(h5zhifu::Notification<'a>),
 }
 
-impl PaymentData<'_> {
+impl<'a> PaymentData<'a> {
     fn cny_fen(&self) -> u32 {
         match self {
             PaymentData::H5ZhifuNotificationV1(data) => data.amount as u32,
