@@ -8,6 +8,7 @@ use quinn::{
     rustls::{self, pki_types::ServerName},
     Connection, Endpoint, Incoming,
 };
+use rustls_platform_verifier::ConfigVerifierExt as _;
 use std::{io, net::SocketAddr, sync::Arc, time::Duration};
 use tokio::{io::AsyncWriteExt, net::TcpStream, sync::watch, time::timeout};
 use tokio_rustls::TlsConnector;
@@ -175,7 +176,8 @@ async fn proxy_to_addr(
             if tls_stream
                 .get_ref()
                 .1
-                .alpn_protocol().is_none_or(|alpn| alpn != ALPN_H2)
+                .alpn_protocol()
+                .is_none_or(|alpn| alpn != ALPN_H2)
             {
                 log::debug!("alpn error, we only support h2");
                 let _ = quic_connection.shutdown().await;
@@ -289,7 +291,7 @@ const ALPN_H2: &[u8] = b"h2";
 
 /// Initialize a h2/h1 platform tls verifier.
 fn tls_config() -> Arc<rustls::ClientConfig> {
-    let mut config = rustls_platform_verifier::tls_config();
+    let mut config = rustls::ClientConfig::with_platform_verifier();
     config.alpn_protocols = vec![ALPN_H2.into()];
     Arc::new(config)
 }

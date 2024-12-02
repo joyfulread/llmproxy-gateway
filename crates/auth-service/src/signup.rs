@@ -139,7 +139,8 @@ pub async fn email_signup_verify(
         return StatusCode::UNAUTHORIZED.into_response();
     }
     if data
-        .get(PASSWORD).is_none_or(|pswd| pswd != verify.password())
+        .get(PASSWORD)
+        .is_none_or(|pswd| pswd != verify.password())
     {
         return (
             StatusCode::UNPROCESSABLE_ENTITY,
