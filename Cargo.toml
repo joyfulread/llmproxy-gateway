@@ -86,17 +86,17 @@ hyper-util = { version = "0.1", default-features = false, features = [
 jsonwebtoken = "9.3"
 log = "0.4"
 mime = "0.3"
-pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "7157ff69ef04c974a81a199c3db51ea052c92d8b" }
-pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "7157ff69ef04c974a81a199c3db51ea052c92d8b" }
+pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "2f59947fe9612766fbc4e85699e0e729e3c04c3f" }
+pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "2f59947fe9612766fbc4e85699e0e729e3c04c3f" }
 pingora-core = { git = "https://github.com/Congyuwang/pingora", features = [
     "rustls",
-], rev = "7157ff69ef04c974a81a199c3db51ea052c92d8b" }
+], rev = "2f59947fe9612766fbc4e85699e0e729e3c04c3f" }
 pingora-load-balancing = { git = "https://github.com/Congyuwang/pingora", features = [
     "rustls",
-], rev = "7157ff69ef04c974a81a199c3db51ea052c92d8b" }
+], rev = "2f59947fe9612766fbc4e85699e0e729e3c04c3f" }
 pingora-proxy = { git = "https://github.com/Congyuwang/pingora", features = [
     "rustls",
-], rev = "7157ff69ef04c974a81a199c3db51ea052c92d8b" }
+], rev = "2f59947fe9612766fbc4e85699e0e729e3c04c3f" }
 quinn = "0.11.5"
 rand = "0.8"
 redis = { version = "0.26.1", features = ["tokio-comp"] }
@@ -122,4 +122,4 @@ tokio-stream = { version = "0.1", default-features = false }
 uuid = { version = "1.11", features = ["v7", "fast-rng", "serde"] }
 
 [patch.crates-io]
-rustls = { git = "https://github.com/Congyuwang/rustls-ring", tag = "v/0.23.16" }
+rustls = { git = "https://github.com/Congyuwang/rustls-ring", tag = "v/0.23.18" }
