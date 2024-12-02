@@ -26,10 +26,7 @@ impl AppState {
         account: &AccountInfo<'_>,
         redirect_url: &Uri,
     ) -> Response {
-        let rsp = self
-            .db_client
-            .request_json(method, &DB_USER, account)
-            .await;
+        let rsp = self.db_client.request_json(method, &DB_USER, account).await;
 
         if rsp.status().is_success() {
             let Ok(collected) = rsp.into_body().collect().await else {
