@@ -43,4 +43,4 @@ thiserror = "2"
 tiktoken-rs = { version = "0.6", default-features = false }
 tokio-util = { version = "0.7.12", features = ["io", "compat"] }
 encoding_rs = "0.8.34"
-ureq = { version = "2.10", default-features = false, features = ["tls"] }
+ureq = { version = "2.12", default-features = false, features = ["tls"] }
