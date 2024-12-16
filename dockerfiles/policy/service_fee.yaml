@@ -5,7 +5,7 @@ tiers:
 
   - lo: "100.00"
     hi: "1000.00"
-    service_fee_percentage: 35
+    service_fee_percentage: 25
 
   - lo: "1000.00"
     service_fee_percentage: 20
