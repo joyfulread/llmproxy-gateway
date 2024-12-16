@@ -27,9 +27,9 @@ use crate::{
 const DEFAULT_LIMIT: u64 = 32;
 
 pub const ORDER_ID_HEADER: &str = "X-ORDER-ID";
-pub const TOPUP_HEADER: &str = "X-TOPUP-ID";
-pub const AMOUNT_CNY_FEN_HEADER: &str = "X-AMOUNT-CNY-FEN-ID";
-pub const SERVICE_FEE_RATE_HEADER: &str = "X-SERVICE-FEE-RATE-ID";
+pub const TOPUP_AMOUNT_HEADER: &str = "X-TOPUP-AMOUNT";
+pub const AMOUNT_CNY_FEN_HEADER: &str = "X-AMOUNT-CNY-FEN";
+pub const SERVICE_FEE_RATE_HEADER: &str = "X-SERVICE-FEE-RATE";
 
 pub async fn topup_account(
     State(app): State<AppState>,
@@ -110,7 +110,7 @@ pub async fn topup_account(
         log::error!("failed to init topup header");
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    headers_mut.append(TOPUP_HEADER, topup_header);
+    headers_mut.append(TOPUP_AMOUNT_HEADER, topup_header);
     let Ok(amount_cny_fen_header) = HeaderValue::from_maybe_shared(amount_cny_fen.to_string())
     else {
         log::error!("failed to init amount_cny_fen header");
