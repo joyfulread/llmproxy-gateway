@@ -83,6 +83,7 @@ hyper-util = { version = "0.1", default-features = false, features = [
     "tokio",
     "service",
 ] }
+image = { version = "0.25", default-features = false, features = ["png"] }
 jsonwebtoken = "9.3"
 log = "0.4"
 mime = "0.3"
@@ -97,6 +98,7 @@ pingora-load-balancing = { git = "https://github.com/Congyuwang/pingora", featur
 pingora-proxy = { git = "https://github.com/Congyuwang/pingora", features = [
     "rustls",
 ], rev = "2f59947fe9612766fbc4e85699e0e729e3c04c3f" }
+qrcode = { version = "0.14", default-features = false, features = ["image"] }
 quinn = "0.11.5"
 rand = "0.8"
 redis = { version = "0.26.1", features = ["tokio-comp"] }
