@@ -41,13 +41,11 @@ apt install python3 python3-venv libaugeas0
 apt-get remove certbot
 
 # install certbot
-python3 -m venv /opt/certbot/
-/opt/certbot/bin/pip install --upgrade pip
-/opt/certbot/bin/pip install certbot certbot
-ln -s /opt/certbot/bin/certbot /usr/bin/certbot
+sudo snap install --classic certbot
+sudo ln -s /snap/bin/certbot /usr/bin/certbot
 
 # install DNS plugin (DIGITAL OCEAN)
-/opt/certbot/bin/pip install certbot-dns-digitalocean
+sudo snap install certbot-dns-digitalocean
 
 # digital ocean secrets
 mkdir -p .secrets/certbot
@@ -61,9 +59,6 @@ certbot certonly \
   --dns-digitalocean-credentials ~/.secrets/certbot/digitalocean.ini \
   -d llm4free.com \
   -d '*.llm4free.com'
-
-# upgrade occasionally
-/opt/certbot/bin/pip install --upgrade certbot certbot-dns-digitalocean
 ```
 
 ### 5. 配置DNS A记录 指向服务器
