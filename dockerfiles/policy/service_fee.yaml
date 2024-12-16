@@ -1,11 +1,11 @@
 # TODO: production values
 tiers:
   - hi: "100.00"
-    service_fee_percentage: 35
+    service_fee_percentage: 30
 
   - lo: "100.00"
     hi: "1000.00"
-    service_fee_percentage: 30
+    service_fee_percentage: 25
 
   - lo: "1000.00"
-    service_fee_percentage: 25
+    service_fee_percentage: 20
