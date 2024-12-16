@@ -17,10 +17,12 @@ h2c-client = { workspace = true, features = ["axum-utils"] }
 h5zhifu.workspace = true
 http-body-util.workspace = true
 hyper.workspace = true
+image.workspace = true
 log.workspace = true
 models_list.workspace = true
 net-parse.workspace = true
 policy.workspace = true
+qrcode.workspace = true
 rand.workspace = true
 reqwest.workspace = true
 rust_decimal.workspace = true

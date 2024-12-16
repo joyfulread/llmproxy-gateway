@@ -1,6 +1,7 @@
 use axum::{
     body::Bytes,
     extract::State,
+    http::HeaderValue,
     response::{IntoResponse, Response},
     Json,
 };
@@ -13,6 +14,8 @@ use h2c_client::utils::AxumHttpClient as _;
 use h5zhifu::{verify_notification_signature, UnsignedRequest};
 use http_body_util::BodyExt;
 use hyper::{Method, StatusCode};
+use image::{codecs::png::PngEncoder, Luma};
+use qrcode::QrCode;
 use rust_decimal::prelude::*;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -23,13 +26,10 @@ use crate::{
 
 const DEFAULT_LIMIT: u64 = 32;
 
-#[derive(Serialize)]
-struct TopupResponse {
-    id: Uuid,
-    topup: TopupRequest,
-    amount_cny_fen: u64,
-    code_url: String,
-}
+pub const ORDER_ID_HEADER: &str = "X-ORDER-ID";
+pub const TOPUP_HEADER: &str = "X-TOPUP-ID";
+pub const AMOUNT_CNY_FEN_HEADER: &str = "X-AMOUNT-CNY-FEN-ID";
+pub const SERVICE_FEE_RATE_HEADER: &str = "X-SERVICE-FEE-RATE-ID";
 
 pub async fn topup_account(
     State(app): State<AppState>,
@@ -90,16 +90,41 @@ pub async fn topup_account(
         }
     };
 
-    (
-        StatusCode::OK,
-        Json(TopupResponse {
-            id: order_id,
-            topup,
-            code_url: create_order_response.code_url,
-            amount_cny_fen,
-        }),
-    )
-        .into_response()
+    let qrcode_png = match get_payment_qrcode_png(&create_order_response.code_url) {
+        Err(e) => {
+            log::error!("error creating qrcode: {}", e);
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+        Ok(code) => code,
+    };
+
+    // prepare response (add headers)
+    let mut response = (StatusCode::OK, qrcode_png).into_response();
+    let headers_mut = response.headers_mut();
+    let Ok(order_id_header) = HeaderValue::from_maybe_shared(order_id.to_string()) else {
+        log::error!("failed to init order_id header");
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    headers_mut.append(ORDER_ID_HEADER, order_id_header);
+    let Ok(topup_header) = HeaderValue::from_str(topup.as_str()) else {
+        log::error!("failed to init topup header");
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    headers_mut.append(TOPUP_HEADER, topup_header);
+    let Ok(amount_cny_fen_header) = HeaderValue::from_maybe_shared(amount_cny_fen.to_string())
+    else {
+        log::error!("failed to init amount_cny_fen header");
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    headers_mut.append(AMOUNT_CNY_FEN_HEADER, amount_cny_fen_header);
+    let Ok(service_fee_rate_header) = HeaderValue::from_maybe_shared(service_fee_rate.to_string())
+    else {
+        log::error!("failed to init service_fee_rate header");
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    headers_mut.append(SERVICE_FEE_RATE_HEADER, service_fee_rate_header);
+
+    response
 }
 
 #[derive(Serialize)]
@@ -281,6 +306,23 @@ async fn get_accumulated_topup(app: &AppState, user_id: u32) -> Result<Decimal, 
         return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
     };
     Ok(accu_topup)
+}
+
+fn get_payment_qrcode_png(data: &str) -> Result<Vec<u8>, &str> {
+    const INIT_ALLOC: usize = 1024;
+    const QRCODE_VERSION: qrcode::Version = qrcode::Version::Normal(3);
+    let mut buffer = Vec::with_capacity(INIT_ALLOC);
+    let Ok(qrcode) = QrCode::with_version(data, QRCODE_VERSION, qrcode::EcLevel::M) else {
+        return Err("failed to create new QrCode");
+    };
+    let image = qrcode.render::<Luma<u8>>().build();
+    if image
+        .write_with_encoder(PngEncoder::new(&mut buffer))
+        .is_err()
+    {
+        return Err("failed to render new QrCode");
+    }
+    Ok(buffer)
 }
 
 #[cfg(test)]
