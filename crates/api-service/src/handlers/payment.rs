@@ -14,7 +14,7 @@ use h2c_client::utils::AxumHttpClient as _;
 use h5zhifu::{verify_notification_signature, UnsignedRequest};
 use http_body_util::BodyExt;
 use hyper::{Method, StatusCode};
-use image::{codecs::png::PngEncoder, Luma};
+use image::{codecs::png, Luma};
 use qrcode::QrCode;
 use rust_decimal::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -317,7 +317,11 @@ fn get_payment_qrcode_png(data: &str) -> Result<Vec<u8>, &str> {
     };
     let image = qrcode.render::<Luma<u8>>().build();
     if image
-        .write_with_encoder(PngEncoder::new(&mut buffer))
+        .write_with_encoder(png::PngEncoder::new_with_quality(
+            &mut buffer,
+            png::CompressionType::Best,
+            png::FilterType::NoFilter,
+        ))
         .is_err()
     {
         return Err("failed to render new QrCode");
