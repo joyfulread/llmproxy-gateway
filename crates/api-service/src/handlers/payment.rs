@@ -36,18 +36,9 @@ pub async fn topup_account(
     UserId(user_id): UserId,
     Json(topup): Json<TopupRequest>,
 ) -> Response {
-    let accu_topup = match get_accumulated_topup(&app, user_id).await {
-        Ok(at) => at,
-        Err(rsp) => return rsp,
-    };
-    let cny_fen = app.exch_rate.usd_cent_to_rmb_fen(topup.as_usd_cent());
-    let Some(service_fee_rate) = app.service_fee_policy.get_policy(&accu_topup) else {
-        log::error!("failed to get service fee policy");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    let Some(amount_cny_fen) = (cny_fen * service_fee_rate).ceil().to_u64() else {
-        log::error!("failed to calculate CNY fen amount, overflow");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    let pay_amount = match query_pay_amount(&app, user_id, &topup).await {
+        Ok(pay_amount) => pay_amount,
+        Err(err) => return err,
     };
 
     const PAY_TYPE: &str = "wechat";
@@ -68,7 +59,7 @@ pub async fn topup_account(
         &app.http_client,
         &PAYMENT_CREATE_ORDER,
         UnsignedRequest {
-            amount: amount_cny_fen,
+            amount: pay_amount.amount_cny_fen,
             app_id: PAYMENT_CONFIG.h5_zhifu.app_id,
             description: topup.as_str(),
             notify_url: &PAYMENT_CALLBACK,
@@ -111,13 +102,15 @@ pub async fn topup_account(
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
     headers_mut.append(TOPUP_AMOUNT_HEADER, topup_header);
-    let Ok(amount_cny_fen_header) = HeaderValue::from_maybe_shared(amount_cny_fen.to_string())
+    let Ok(amount_cny_fen_header) =
+        HeaderValue::from_maybe_shared(pay_amount.amount_cny_fen.to_string())
     else {
         log::error!("failed to init amount_cny_fen header");
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
     headers_mut.append(AMOUNT_CNY_FEN_HEADER, amount_cny_fen_header);
-    let Ok(service_fee_rate_header) = HeaderValue::from_maybe_shared(service_fee_rate.to_string())
+    let Ok(service_fee_rate_header) =
+        HeaderValue::from_maybe_shared(pay_amount.service_fee_rate.to_string())
     else {
         log::error!("failed to init service_fee_rate header");
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -125,6 +118,36 @@ pub async fn topup_account(
     headers_mut.append(SERVICE_FEE_RATE_HEADER, service_fee_rate_header);
 
     response
+}
+
+struct PayAmount {
+    amount_cny_fen: u64,
+    service_fee_rate: Decimal,
+}
+
+// TODO: make this a separate API, to test for mobile payment.
+async fn query_pay_amount(
+    app: &AppState,
+    user_id: u32,
+    topup: &TopupRequest,
+) -> Result<PayAmount, Response> {
+    let accu_topup = match get_accumulated_topup(&app, user_id).await {
+        Ok(at) => at,
+        Err(rsp) => return Err(rsp),
+    };
+    let cny_fen = app.exch_rate.usd_cent_to_rmb_fen(topup.as_usd_cent());
+    let Some(service_fee_rate) = app.service_fee_policy.get_policy(&accu_topup) else {
+        log::error!("failed to get service fee policy");
+        return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+    };
+    let Some(amount_cny_fen) = (cny_fen * service_fee_rate).ceil().to_u64() else {
+        log::error!("failed to calculate CNY fen amount, overflow");
+        return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+    };
+    Ok(PayAmount {
+        amount_cny_fen,
+        service_fee_rate,
+    })
 }
 
 #[derive(Serialize)]
