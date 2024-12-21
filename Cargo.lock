@@ -2732,7 +2732,7 @@ checksum = "8b870d8c151b6f2fb93e84a13146138f05d02ed11c7e7c54f8826aaaf7c9f184"
 [[package]]
 name = "pingora-cache"
 version = "0.4.0"
-source = "git+https://github.com/Congyuwang/pingora?rev=2f59947fe9612766fbc4e85699e0e729e3c04c3f#2f59947fe9612766fbc4e85699e0e729e3c04c3f"
+source = "git+https://github.com/Congyuwang/pingora?rev=c06aaed1bd1a7d7f959c33a4cbf77c27aa465022#c06aaed1bd1a7d7f959c33a4cbf77c27aa465022"
 dependencies = [
  "ahash 0.8.11",
  "async-trait",
@@ -2766,7 +2766,7 @@ dependencies = [
 [[package]]
 name = "pingora-core"
 version = "0.4.0"
-source = "git+https://github.com/Congyuwang/pingora?rev=2f59947fe9612766fbc4e85699e0e729e3c04c3f#2f59947fe9612766fbc4e85699e0e729e3c04c3f"
+source = "git+https://github.com/Congyuwang/pingora?rev=c06aaed1bd1a7d7f959c33a4cbf77c27aa465022#c06aaed1bd1a7d7f959c33a4cbf77c27aa465022"
 dependencies = [
  "ahash 0.8.11",
  "async-trait",
@@ -2815,12 +2815,12 @@ dependencies = [
 [[package]]
 name = "pingora-error"
 version = "0.4.0"
-source = "git+https://github.com/Congyuwang/pingora?rev=2f59947fe9612766fbc4e85699e0e729e3c04c3f#2f59947fe9612766fbc4e85699e0e729e3c04c3f"
+source = "git+https://github.com/Congyuwang/pingora?rev=c06aaed1bd1a7d7f959c33a4cbf77c27aa465022#c06aaed1bd1a7d7f959c33a4cbf77c27aa465022"
 
 [[package]]
 name = "pingora-header-serde"
 version = "0.4.0"
-source = "git+https://github.com/Congyuwang/pingora?rev=2f59947fe9612766fbc4e85699e0e729e3c04c3f#2f59947fe9612766fbc4e85699e0e729e3c04c3f"
+source = "git+https://github.com/Congyuwang/pingora?rev=c06aaed1bd1a7d7f959c33a4cbf77c27aa465022#c06aaed1bd1a7d7f959c33a4cbf77c27aa465022"
 dependencies = [
  "bytes",
  "http",
@@ -2835,7 +2835,7 @@ dependencies = [
 [[package]]
 name = "pingora-http"
 version = "0.4.0"
-source = "git+https://github.com/Congyuwang/pingora?rev=2f59947fe9612766fbc4e85699e0e729e3c04c3f#2f59947fe9612766fbc4e85699e0e729e3c04c3f"
+source = "git+https://github.com/Congyuwang/pingora?rev=c06aaed1bd1a7d7f959c33a4cbf77c27aa465022#c06aaed1bd1a7d7f959c33a4cbf77c27aa465022"
 dependencies = [
  "bytes",
  "http",
@@ -2845,7 +2845,7 @@ dependencies = [
 [[package]]
 name = "pingora-ketama"
 version = "0.4.0"
-source = "git+https://github.com/Congyuwang/pingora?rev=2f59947fe9612766fbc4e85699e0e729e3c04c3f#2f59947fe9612766fbc4e85699e0e729e3c04c3f"
+source = "git+https://github.com/Congyuwang/pingora?rev=c06aaed1bd1a7d7f959c33a4cbf77c27aa465022#c06aaed1bd1a7d7f959c33a4cbf77c27aa465022"
 dependencies = [
  "crc32fast",
 ]
@@ -2853,7 +2853,7 @@ dependencies = [
 [[package]]
 name = "pingora-limits"
 version = "0.4.0"
-source = "git+https://github.com/Congyuwang/pingora?rev=2f59947fe9612766fbc4e85699e0e729e3c04c3f#2f59947fe9612766fbc4e85699e0e729e3c04c3f"
+source = "git+https://github.com/Congyuwang/pingora?rev=c06aaed1bd1a7d7f959c33a4cbf77c27aa465022#c06aaed1bd1a7d7f959c33a4cbf77c27aa465022"
 dependencies = [
  "ahash 0.8.11",
 ]
@@ -2861,7 +2861,7 @@ dependencies = [
 [[package]]
 name = "pingora-load-balancing"
 version = "0.4.0"
-source = "git+https://github.com/Congyuwang/pingora?rev=2f59947fe9612766fbc4e85699e0e729e3c04c3f#2f59947fe9612766fbc4e85699e0e729e3c04c3f"
+source = "git+https://github.com/Congyuwang/pingora?rev=c06aaed1bd1a7d7f959c33a4cbf77c27aa465022#c06aaed1bd1a7d7f959c33a4cbf77c27aa465022"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -2882,7 +2882,7 @@ dependencies = [
 [[package]]
 name = "pingora-lru"
 version = "0.4.0"
-source = "git+https://github.com/Congyuwang/pingora?rev=2f59947fe9612766fbc4e85699e0e729e3c04c3f#2f59947fe9612766fbc4e85699e0e729e3c04c3f"
+source = "git+https://github.com/Congyuwang/pingora?rev=c06aaed1bd1a7d7f959c33a4cbf77c27aa465022#c06aaed1bd1a7d7f959c33a4cbf77c27aa465022"
 dependencies = [
  "arrayvec",
  "hashbrown 0.15.2",
@@ -2893,7 +2893,7 @@ dependencies = [
 [[package]]
 name = "pingora-pool"
 version = "0.4.0"
-source = "git+https://github.com/Congyuwang/pingora?rev=2f59947fe9612766fbc4e85699e0e729e3c04c3f#2f59947fe9612766fbc4e85699e0e729e3c04c3f"
+source = "git+https://github.com/Congyuwang/pingora?rev=c06aaed1bd1a7d7f959c33a4cbf77c27aa465022#c06aaed1bd1a7d7f959c33a4cbf77c27aa465022"
 dependencies = [
  "crossbeam-queue",
  "log",
@@ -2907,7 +2907,7 @@ dependencies = [
 [[package]]
 name = "pingora-proxy"
 version = "0.4.0"
-source = "git+https://github.com/Congyuwang/pingora?rev=2f59947fe9612766fbc4e85699e0e729e3c04c3f#2f59947fe9612766fbc4e85699e0e729e3c04c3f"
+source = "git+https://github.com/Congyuwang/pingora?rev=c06aaed1bd1a7d7f959c33a4cbf77c27aa465022#c06aaed1bd1a7d7f959c33a4cbf77c27aa465022"
 dependencies = [
  "async-trait",
  "bytes",
@@ -2928,7 +2928,7 @@ dependencies = [
 [[package]]
 name = "pingora-runtime"
 version = "0.4.0"
-source = "git+https://github.com/Congyuwang/pingora?rev=2f59947fe9612766fbc4e85699e0e729e3c04c3f#2f59947fe9612766fbc4e85699e0e729e3c04c3f"
+source = "git+https://github.com/Congyuwang/pingora?rev=c06aaed1bd1a7d7f959c33a4cbf77c27aa465022#c06aaed1bd1a7d7f959c33a4cbf77c27aa465022"
 dependencies = [
  "once_cell",
  "rand",
@@ -2939,7 +2939,7 @@ dependencies = [
 [[package]]
 name = "pingora-rustls"
 version = "0.4.0"
-source = "git+https://github.com/Congyuwang/pingora?rev=2f59947fe9612766fbc4e85699e0e729e3c04c3f#2f59947fe9612766fbc4e85699e0e729e3c04c3f"
+source = "git+https://github.com/Congyuwang/pingora?rev=c06aaed1bd1a7d7f959c33a4cbf77c27aa465022#c06aaed1bd1a7d7f959c33a4cbf77c27aa465022"
 dependencies = [
  "log",
  "no_debug",
@@ -2955,7 +2955,7 @@ dependencies = [
 [[package]]
 name = "pingora-timeout"
 version = "0.4.0"
-source = "git+https://github.com/Congyuwang/pingora?rev=2f59947fe9612766fbc4e85699e0e729e3c04c3f#2f59947fe9612766fbc4e85699e0e729e3c04c3f"
+source = "git+https://github.com/Congyuwang/pingora?rev=c06aaed1bd1a7d7f959c33a4cbf77c27aa465022#c06aaed1bd1a7d7f959c33a4cbf77c27aa465022"
 dependencies = [
  "once_cell",
  "parking_lot",
