@@ -131,7 +131,7 @@ async fn query_pay_amount(
     user_id: u32,
     topup: &TopupRequest,
 ) -> Result<PayAmount, Response> {
-    let accu_topup = match get_accumulated_topup(&app, user_id).await {
+    let accu_topup = match get_accumulated_topup(app, user_id).await {
         Ok(at) => at,
         Err(rsp) => return Err(rsp),
     };
