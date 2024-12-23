@@ -64,7 +64,7 @@ chrono = { version = "0.4", default-features = false, features = [
 clap = { version = "4.5", features = ["derive"] }
 cookie = "0.18"
 rust_decimal = "1.36"
-env_logger = "0.11.5"
+env_logger = "0.11.6"
 eventsource-stream = "0.2.3"
 exch_rate = { path = "crates/exch_rate" }
 futures = { version = "0.3", default-features = false }

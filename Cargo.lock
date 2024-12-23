@@ -1226,9 +1226,9 @@ dependencies = [
 
 [[package]]
 name = "env_logger"
-version = "0.11.5"
+version = "0.11.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e13fa619b91fb2381732789fc5de83b45675e882f66623b7d8cb4f643017018d"
+checksum = "dcaee3d8e3cfc3fd92428d477bc97fc29ec8716d180c0d74c643bb26166660e0"
 dependencies = [
  "anstream",
  "anstyle",
@@ -2885,7 +2885,7 @@ version = "0.4.0"
 source = "git+https://github.com/Congyuwang/pingora?rev=2f59947fe9612766fbc4e85699e0e729e3c04c3f#2f59947fe9612766fbc4e85699e0e729e3c04c3f"
 dependencies = [
  "arrayvec",
- "hashbrown 0.12.3",
+ "hashbrown 0.15.2",
  "parking_lot",
  "rand",
 ]
