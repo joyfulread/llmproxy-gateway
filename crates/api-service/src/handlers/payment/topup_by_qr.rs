@@ -5,9 +5,10 @@ use axum::{
     Json,
 };
 use h5zhifu::UnsignedRequest;
-use hyper::StatusCode;
+use hyper::{HeaderMap, StatusCode};
 use image::{codecs::png, Luma};
 use qrcode::QrCode;
+use uuid::Uuid;
 
 use crate::{
     auth_middleware::UserId,
@@ -18,7 +19,7 @@ use crate::{
     AppState, PAYMENT_CALLBACK, PAYMENT_CONFIG, PAYMENT_CREATE_ORDER,
 };
 
-use super::TopupRequest;
+use super::{query_price::PayAmount, TopupRequest};
 
 pub const ORDER_ID_HEADER: &str = "X-ORDER-ID";
 pub const TOPUP_AMOUNT_HEADER: &str = "X-TOPUP-AMOUNT";
@@ -85,33 +86,58 @@ pub async fn topup_account_qr(
 
     // prepare response (add headers)
     let mut response = (StatusCode::OK, qrcode_png).into_response();
-    let headers_mut = response.headers_mut();
-    let Ok(order_id_header) = HeaderValue::from_maybe_shared(order_id.to_string()) else {
-        log::error!("failed to init order_id header");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    headers_mut.append(ORDER_ID_HEADER, order_id_header);
-    let Ok(topup_header) = HeaderValue::from_str(topup.as_str()) else {
-        log::error!("failed to init topup header");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    headers_mut.append(TOPUP_AMOUNT_HEADER, topup_header);
-    let Ok(amount_cny_fen_header) =
-        HeaderValue::from_maybe_shared(pay_amount.amount_cny_fen.to_string())
-    else {
-        log::error!("failed to init amount_cny_fen header");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    headers_mut.append(AMOUNT_CNY_FEN_HEADER, amount_cny_fen_header);
-    let Ok(service_fee_rate_header) =
-        HeaderValue::from_maybe_shared(pay_amount.service_fee_rate.to_string())
-    else {
-        log::error!("failed to init service_fee_rate header");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    headers_mut.append(SERVICE_FEE_RATE_HEADER, service_fee_rate_header);
+    if let Err(rsp) = append_headers(response.headers_mut(), &order_id, &topup, &pay_amount) {
+        return rsp;
+    }
 
     response
+}
+
+fn append_headers(
+    headers_mut: &mut HeaderMap,
+    order_id: &Uuid,
+    topup: &TopupRequest,
+    pay_amount: &PayAmount,
+) -> Result<(), Response> {
+    append_string_header(headers_mut, ORDER_ID_HEADER, order_id.to_string())?;
+    append_str_header(headers_mut, TOPUP_AMOUNT_HEADER, topup.as_str())?;
+    append_string_header(
+        headers_mut,
+        AMOUNT_CNY_FEN_HEADER,
+        pay_amount.amount_cny_fen.to_string(),
+    )?;
+    append_string_header(
+        headers_mut,
+        SERVICE_FEE_RATE_HEADER,
+        pay_amount.service_fee_rate.to_string(),
+    )?;
+    Ok(())
+}
+
+fn append_str_header(
+    headers_mut: &mut HeaderMap,
+    header: &'static str,
+    value: &'static str,
+) -> Result<(), Response> {
+    let Ok(header_value) = HeaderValue::from_str(value) else {
+        log::error!("failed insert header");
+        return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+    };
+    headers_mut.append(header, header_value);
+    Ok(())
+}
+
+fn append_string_header(
+    headers_mut: &mut HeaderMap,
+    header: &'static str,
+    value: String,
+) -> Result<(), Response> {
+    let Ok(header_value) = HeaderValue::from_maybe_shared(value) else {
+        log::error!("failed insert header");
+        return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+    };
+    headers_mut.append(header, header_value);
+    Ok(())
 }
 
 fn get_payment_qrcode_png(data: &str) -> Result<Vec<u8>, &str> {

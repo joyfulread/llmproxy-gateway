@@ -44,7 +44,7 @@ impl TopupRequest {
         }
     }
 
-    fn as_str(&self) -> &str {
+    fn as_str(&self) -> &'static str {
         match self {
             Self::Usd1 => "$1",
             Self::Usd2 => "$2",
