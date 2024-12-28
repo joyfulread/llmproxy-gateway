@@ -15,7 +15,7 @@ use crate::{
         payment::{create_pending_payment, query_price::query_pay_amount},
         CreatePendingPayment,
     },
-    AppState, PAYMENT_CALLBACK, PAYMENT_CONFIG, PAYMENT_CREATE_ORDER,
+    AppState, PAYMENT_CALLBACK, PAYMENT_CONFIG, PAYMENT_CREATE_ORDER_MOBILE,
 };
 
 use super::TopupRequest;
@@ -55,7 +55,7 @@ pub async fn topup_account_mobile(
     }
     let create_order_response = match h5zhifu::create_order_mobile(
         &app.http_client,
-        &PAYMENT_CREATE_ORDER,
+        &PAYMENT_CREATE_ORDER_MOBILE,
         UnsignedRequest {
             amount: pay_amount.amount_cny_fen,
             app_id: PAYMENT_CONFIG.h5_zhifu.app_id,
