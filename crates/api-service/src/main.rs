@@ -18,7 +18,8 @@ use h2c_client::H2cClient;
 use h2c_server::run_server_h2c;
 use handlers::{
     create_api_key, delete_api_key, get_account_info, get_api_key, get_daily_usage,
-    get_transactions, list_payment, topup_account, topup_account_cb, topup_api_key, update_api_key,
+    get_transactions, list_payment, query_price, topup_account_cb, topup_account_mobile,
+    topup_account_qr, topup_api_key, update_api_key,
 };
 use opts::{Config, Opts, PaymentConfig};
 use policy::{delete_apikey_cooldown::DeleteApiKeyCoolDown, service_fee::ServiceFeePolicyTiers};
@@ -42,6 +43,8 @@ pub static PAYMENT_CONFIG: LazyLock<PaymentConfig> = LazyLock::new(|| {
 });
 pub static PAYMENT_CREATE_ORDER: LazyLock<String> =
     LazyLock::new(|| CONF.payment_create_order.to_string());
+pub static PAYMENT_CREATE_ORDER_MOBILE: LazyLock<String> =
+    LazyLock::new(|| CONF.payment_create_order_mobile.to_string());
 pub static PAYMENT_CALLBACK: LazyLock<String> = LazyLock::new(|| CONF.payment_callback.to_string());
 pub const EXCH_REFRESH_RATE: Duration = Duration::from_secs(3600);
 pub const REQWEST_TIMEOUT: Duration = Duration::from_secs(5);
@@ -113,7 +116,9 @@ fn main() -> std::io::Result<()> {
             .route("/account", get(get_account_info))
             .route("/daily_usage", post(get_daily_usage))
             .route("/transactions", post(get_transactions))
-            .route("/topup", post(topup_account))
+            .route("/topup_qr", post(topup_account_qr))
+            .route("/topup_mobile", post(topup_account_mobile))
+            .route("/price", post(query_price))
             .route("/payment", post(list_payment))
             .layer(middleware::from_fn(auth_middleware));
 
