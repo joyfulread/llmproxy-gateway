@@ -76,6 +76,20 @@ pub struct ResponseData {
     pub trade_no: String,
 }
 
+#[derive(Deserialize, Debug)]
+pub struct ResponseMobile {
+    pub code: i64,
+    pub data: Option<ResponseDataMobile>,
+    pub msg: String,
+}
+
+#[derive(Deserialize, Debug)]
+pub struct ResponseDataMobile {
+    pub jump_url: String,
+    pub expire_time: String,
+    pub trade_no: String,
+}
+
 #[derive(Deserialize, Serialize, Debug)]
 pub struct Notification<'a> {
     pub amount: i64,
