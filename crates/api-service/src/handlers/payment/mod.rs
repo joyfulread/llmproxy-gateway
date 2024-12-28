@@ -5,7 +5,6 @@ mod topup_by_qr;
 mod topup_cb;
 
 pub use list_payment::list_payment;
-pub use query_price::query_price;
 pub use topup_by_mobile::topup_account_mobile;
 pub use topup_by_qr::topup_account_qr;
 pub use topup_cb::topup_account_cb;

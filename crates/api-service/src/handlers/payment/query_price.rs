@@ -1,33 +1,17 @@
 use axum::{
     body::Bytes,
-    extract::State,
     response::{IntoResponse, Response},
-    Json,
 };
 use endpoints::DB_GET_ACCUMULATED_TOPUP;
 use h2c_client::utils::AxumHttpClient as _;
 use http_body_util::BodyExt;
 use hyper::{Method, StatusCode};
 use rust_decimal::prelude::*;
-use serde::Serialize;
 
-use crate::{auth_middleware::UserId, AppState};
+use crate::AppState;
 
 use super::TopupRequest;
 
-pub async fn query_price(
-    State(app): State<AppState>,
-    UserId(user_id): UserId,
-    Json(topup): Json<TopupRequest>,
-) -> Response {
-    let pay_amount = match query_pay_amount(&app, user_id, &topup).await {
-        Ok(pay_amount) => pay_amount,
-        Err(rsp) => return rsp,
-    };
-    (StatusCode::OK, Json(pay_amount)).into_response()
-}
-
-#[derive(Serialize)]
 pub(crate) struct PayAmount {
     pub(crate) amount_cny_fen: u64,
     pub(crate) service_fee_rate: Decimal,

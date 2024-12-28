@@ -18,8 +18,8 @@ use h2c_client::H2cClient;
 use h2c_server::run_server_h2c;
 use handlers::{
     create_api_key, delete_api_key, get_account_info, get_api_key, get_daily_usage,
-    get_transactions, list_payment, query_price, topup_account_cb, topup_account_mobile,
-    topup_account_qr, topup_api_key, update_api_key,
+    get_transactions, list_payment, topup_account_cb, topup_account_mobile, topup_account_qr,
+    topup_api_key, update_api_key,
 };
 use opts::{Config, Opts, PaymentConfig};
 use policy::{delete_apikey_cooldown::DeleteApiKeyCoolDown, service_fee::ServiceFeePolicyTiers};
@@ -118,7 +118,6 @@ fn main() -> std::io::Result<()> {
             .route("/transactions", post(get_transactions))
             .route("/topup_qr", post(topup_account_qr))
             .route("/topup_mobile", post(topup_account_mobile))
-            .route("/price", post(query_price))
             .route("/payment", post(list_payment))
             .layer(middleware::from_fn(auth_middleware));
 
