@@ -5,4 +5,5 @@ delete_apikey_cooldown: /delete-apikey-cooldown
 service_fee_policy: /service-fee-policy
 payment_config: /run/secrets/payment_config
 payment_create_order: https://open.h5zhifu.com/api/native
+payment_create_order_mobile: https://open.h5zhifu.com/api/h5
 payment_callback: https://payment.finance-survey.cn/_cb

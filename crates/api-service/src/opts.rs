@@ -28,6 +28,9 @@ pub struct Config {
     /// payment create order api uri
     #[serde(deserialize_with = "deserialize_uri")]
     pub payment_create_order: Uri,
+    /// payment create order api uri
+    #[serde(deserialize_with = "deserialize_uri")]
+    pub payment_create_order_mobile: Uri,
     /// payment callback uri
     #[serde(deserialize_with = "deserialize_uri")]
     pub payment_callback: Uri,
