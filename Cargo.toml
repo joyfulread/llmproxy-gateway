@@ -87,17 +87,17 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 jsonwebtoken = "9.3"
 log = "0.4"
 mime = "0.3"
-pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "2f59947fe9612766fbc4e85699e0e729e3c04c3f" }
-pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "2f59947fe9612766fbc4e85699e0e729e3c04c3f" }
+pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "c06aaed1bd1a7d7f959c33a4cbf77c27aa465022" }
+pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "c06aaed1bd1a7d7f959c33a4cbf77c27aa465022" }
 pingora-core = { git = "https://github.com/Congyuwang/pingora", features = [
     "rustls",
-], rev = "2f59947fe9612766fbc4e85699e0e729e3c04c3f" }
+], rev = "c06aaed1bd1a7d7f959c33a4cbf77c27aa465022" }
 pingora-load-balancing = { git = "https://github.com/Congyuwang/pingora", features = [
     "rustls",
-], rev = "2f59947fe9612766fbc4e85699e0e729e3c04c3f" }
+], rev = "c06aaed1bd1a7d7f959c33a4cbf77c27aa465022" }
 pingora-proxy = { git = "https://github.com/Congyuwang/pingora", features = [
     "rustls",
-], rev = "2f59947fe9612766fbc4e85699e0e729e3c04c3f" }
+], rev = "c06aaed1bd1a7d7f959c33a4cbf77c27aa465022" }
 qrcode = { version = "0.14", default-features = false, features = ["image"] }
 quinn = "0.11.5"
 rand = "0.8"
@@ -124,4 +124,4 @@ tokio-stream = { version = "0.1", default-features = false }
 uuid = { version = "1.11", features = ["v7", "fast-rng", "serde"] }
 
 [patch.crates-io]
-rustls = { git = "https://github.com/Congyuwang/rustls-ring", tag = "v/0.23.19" }
+rustls = { git = "https://github.com/Congyuwang/rustls-ring", tag = "v/0.23.20" }
