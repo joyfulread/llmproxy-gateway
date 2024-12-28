@@ -6,4 +6,5 @@ service_fee_policy: /service-fee-policy
 payment_config: /run/secrets/payment_config
 # https://open.h5zhifu.com/api/native for production
 payment_create_order: https://mock-h5zhifu.finance-survey.cn:441/native
+payment_create_order_mobile: https://mock-h5zhifu.finance-survey.cn:441/h5
 payment_callback: https://dev-payment.finance-survey.cn:442/_cb
