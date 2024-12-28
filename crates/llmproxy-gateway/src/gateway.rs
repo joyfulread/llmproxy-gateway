@@ -272,7 +272,11 @@ impl GateWay {
                 // Unknown client address
                 return Self::reject(StatusCode::INTERNAL_SERVER_ERROR, session, ctx).await;
             };
-            if !ip_rate_limiter.should_allow(client_addrs) {
+            let Some(client_ip) = client_addrs.as_inet() else {
+                // Unknown client ip
+                return Self::reject(StatusCode::INTERNAL_SERVER_ERROR, session, ctx).await;
+            };
+            if !ip_rate_limiter.should_allow(&client_ip.ip()) {
                 // Rate limit exceeded
                 return Self::rate_limit_response(ip_rate_limiter.duration, session, ctx).await;
             }
