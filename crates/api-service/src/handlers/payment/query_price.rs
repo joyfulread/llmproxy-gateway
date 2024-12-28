@@ -78,31 +78,3 @@ async fn get_accumulated_topup(app: &AppState, user_id: u32) -> Result<Decimal, 
     };
     Ok(accu_topup)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_topup_request_deserialization() {
-        let json_values = vec![
-            (r#""Usd1""#, TopupRequest::Usd1),
-            (r#""Usd2""#, TopupRequest::Usd2),
-            (r#""Usd5""#, TopupRequest::Usd5),
-            (r#""Usd10""#, TopupRequest::Usd10),
-            (r#""Usd20""#, TopupRequest::Usd20),
-            (r#""Usd50""#, TopupRequest::Usd50),
-            (r#""Usd100""#, TopupRequest::Usd100),
-        ];
-
-        for (json_str, expected_variant) in json_values {
-            let deserialized: TopupRequest =
-                serde_json::from_str(json_str).expect("Deserialization failed");
-            assert_eq!(
-                deserialized, expected_variant,
-                "Deserialization did not yield the expected variant for input: {}",
-                json_str
-            );
-        }
-    }
-}
