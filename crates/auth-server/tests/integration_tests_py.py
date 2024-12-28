@@ -1,5 +1,5 @@
-from typing import Dict, Tuple, List
-from test_utils import *
+from typing import Dict, List
+from test_utils import run_all_services
 import time
 import csv
 from requests import Session
