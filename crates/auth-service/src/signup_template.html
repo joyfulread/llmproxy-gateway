@@ -1,54 +1,52 @@
 <html>
-<head>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background-color: #f9f9f9;
-            color: #333;
-            margin: 0;
-            padding: 20px;
-        }
-        h2 {
-            color: #4CAF50;
-        }
-        .container {
-            max-width: 600px;
-            margin: auto;
-            background: white;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px #ccc;
-            padding: 20px;
-        }
-        .code {
-            text-align: center;
-            padding: 20px;
-            font-size: 24px;
-            font-weight: bold;
-            background-color: #e7f3fe;
-            border: 1px solid #a3d7ff;
-            border-radius: 5px;
-            color: #31708f;
-            margin: 20px 0;
-        }
-        footer {
-            margin-top: 20px;
-            font-size: 12px;
-            text-align: center;
-            color: #aaa;
-        }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h2>感谢注册LLM4FREE🤗</h2>
-        <p>您的注册验证码是（有效期：{{verification_code_duration}}分钟）：</p>
-        <div class="code">
-            {{verification_code}}
+    <head>
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                background-color: #f9f9f9;
+                color: #333;
+                margin: 0;
+                padding: 20px;
+            }
+            h2 {
+                color: #4caf50;
+            }
+            .container {
+                max-width: 600px;
+                margin: auto;
+                background: white;
+                border-radius: 8px;
+                box-shadow: 0 2px 10px #ccc;
+                padding: 20px;
+            }
+            .code {
+                text-align: center;
+                padding: 20px;
+                font-size: 24px;
+                font-weight: bold;
+                background-color: #e7f3fe;
+                border: 1px solid #a3d7ff;
+                border-radius: 5px;
+                color: #31708f;
+                margin: 20px 0;
+            }
+            footer {
+                margin-top: 20px;
+                font-size: 12px;
+                text-align: center;
+                color: #aaa;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <h2>感谢注册LLM4FREE🤗</h2>
+            <p>
+                您的注册验证码是（有效期：{{verification_code_duration}}分钟）：
+            </p>
+            <div class="code">{{verification_code}}</div>
+            <p>（切勿转发他人）</p>
         </div>
-        <p>（切勿转发他人）</p>
-    </div>
-    <footer>
-        &copy; 2023 LLM4FREE. All rights reserved.
-    </footer>
-</body>
+        <footer>&copy; 2024 LLM4FREE. All rights reserved.</footer>
+    </body>
 </html>

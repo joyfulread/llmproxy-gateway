@@ -52,6 +52,7 @@ pub const REQWEST_TIMEOUT: Duration = Duration::from_secs(5);
 #[derive(Clone)]
 pub struct AppState {
     pub db_client: Arc<H2cClient<Body>>,
+    pub email_client: Arc<H2cClient<Body>>,
     pub http_client: Arc<reqwest::Client>,
     pub delete_apikey_cooldown: DeleteApiKeyCoolDown,
     pub service_fee_policy: Arc<ServiceFeePolicyTiers>,
@@ -84,6 +85,16 @@ fn main() -> std::io::Result<()> {
             .expect("failed to build http client"),
     );
 
+    let db_client = Arc::new(
+        h2c_client::client_h2c(CONF.db_query_addr.clone(), Default::default())
+            .expect("failed to create db client"),
+    );
+
+    let email_client = Arc::new(
+        h2c_client::client_h2c(CONF.email_service_addr.clone(), Default::default())
+            .expect("failed to create mailer"),
+    );
+
     rt.block_on(async move {
         let exch_rate = ExchangeRate::init(
             http_client.as_ref().clone(),
@@ -94,11 +105,9 @@ fn main() -> std::io::Result<()> {
         .expect("failed to init exchange rate");
 
         let state = AppState {
-            db_client: Arc::new(h2c_client::client_h2c(
-                CONF.db_query_addr.clone(),
-                Default::default(),
-            )?),
+            db_client,
             http_client,
+            email_client,
             delete_apikey_cooldown,
             service_fee_policy,
             exch_rate,
