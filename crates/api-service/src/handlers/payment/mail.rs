@@ -101,9 +101,9 @@ fn topup_mail_body(
                     <p>您的充值金额为：</p>
                     <div class="amount">${}</div>
                     <p>您当前的余额为：</p>
-                    <div class="balance">{}</div>
+                    <div class="balance">${}</div>
                     <p>您当前的总余额为（包含子密钥）：</p>
-                    <div class="balance">{}</div>
+                    <div class="balance">${}</div>
                     <p>账单编号：</p>
                     <div class="amount">{}</div>
                 </div>
