@@ -53,7 +53,7 @@ fn topup_mail_body(
     total_credit: &Decimal,
 ) -> String {
     format!(
-        r#"""
+        r#"
         <html>
             <head>
                 <style>
@@ -99,18 +99,21 @@ fn topup_mail_body(
                     <h2>充值成功</h2>
                     <p>感谢您使用LLM4FREE😊</p>
                     <p>您的充值金额为：</p>
-                    <div class="amount">{}</div>
-                    <p>您的账单编号是：</p>
-                    <div class="amount">{}</div>
+                    <div class="amount">${}</div>
                     <p>您当前的余额为：</p>
                     <div class="balance">{}</div>
                     <p>您当前的总余额为（包含子密钥）：</p>
                     <div class="balance">{}</div>
+                    <p>账单编号：</p>
+                    <div class="amount">{}</div>
                 </div>
                 <footer>&copy; 2024 LLM4FREE. All rights reserved.</footer>
             </body>
         </html>
-        """#,
-        topup_amount, order_id, credit, total_credit
+        "#,
+        topup_amount.trunc_with_scale(2),
+        credit.trunc_with_scale(2),
+        total_credit.trunc_with_scale(2),
+        order_id
     )
 }
