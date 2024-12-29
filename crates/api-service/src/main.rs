@@ -80,6 +80,7 @@ fn main() -> std::io::Result<()> {
     let http_client = Arc::new(
         reqwest::Client::builder()
             .timeout(REQWEST_TIMEOUT)
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .expect("failed to build http client"),
     );

@@ -4,7 +4,7 @@ use axum::{
     Json,
 };
 use h5zhifu::UnsignedRequest;
-use hyper::StatusCode;
+use hyper::{header::LOCATION, StatusCode};
 use rust_decimal::Decimal;
 use serde::Serialize;
 use uuid::Uuid;
@@ -79,6 +79,21 @@ pub async fn topup_account_mobile(
         }
     };
 
+    // get redirect url
+    let Ok(redirect_rsp) = app
+        .http_client
+        .get(create_order_response.jump_url)
+        .send()
+        .await
+    else {
+        log::error!("failed to get redirect url");
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let Some(redirected_url) = redirect_rsp.headers().get(LOCATION) else {
+        log::error!("redirect url not found in headers");
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+
     (
         StatusCode::OK,
         Json(TopupAccountMobileResponse {
@@ -86,7 +101,7 @@ pub async fn topup_account_mobile(
             topup_amount: topup.as_str(),
             amount_cny_fen: pay_amount.amount_cny_fen,
             service_fee_rate: pay_amount.service_fee_rate,
-            jump_url: &create_order_response.jump_url,
+            jump_url: redirected_url.to_str().unwrap_or_default(),
         }),
     )
         .into_response()
