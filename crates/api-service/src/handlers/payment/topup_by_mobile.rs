@@ -90,7 +90,10 @@ pub async fn topup_account_mobile(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let Some(redirected_url) = redirect_rsp.headers().get(LOCATION) else {
-        log::error!("redirect url not found in headers");
+        log::error!(
+            "redirect url not found in headers, code: {}",
+            redirect_rsp.status()
+        );
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
 
