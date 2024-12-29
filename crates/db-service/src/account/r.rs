@@ -61,10 +61,10 @@ pub async fn get_account_txn<C: ConnectionTrait>(
     user_id: u32,
 ) -> Result<Option<GetAccountResponse>, DbErr> {
     let result = User::find()
+        .column(user::Column::Email)
         .find_also_related(Account)
         .filter(account::Column::UserId.eq(user_id as i32))
         .select_only()
-        .column(user::Column::Email)
         .columns([
             account::Column::CreatedAt,
             account::Column::UpdatedAt,
