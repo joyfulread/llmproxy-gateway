@@ -19,6 +19,7 @@ http-body-util.workspace = true
 hyper.workspace = true
 image.workspace = true
 log.workspace = true
+email-service.workspace = true
 models_list.workspace = true
 net-parse.workspace = true
 policy.workspace = true
