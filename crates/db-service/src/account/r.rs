@@ -15,24 +15,9 @@ use serde::Serialize;
 
 use crate::utils::get_user_id_from_bytes;
 
-#[derive(Serialize)]
+#[derive(FromQueryResult, Serialize)]
 pub struct GetAccountResponse {
     pub email: String,
-    pub created_at: DateTimeUtc,
-    pub updated_at: DateTimeUtc,
-    pub credit: Decimal,
-    pub total_credit: Decimal,
-    pub accumulated_topup: Decimal,
-    pub api_key_limit: u8,
-}
-
-#[derive(FromQueryResult)]
-struct GetUser {
-    pub email: String,
-}
-
-#[derive(FromQueryResult)]
-struct GetAccount {
     pub created_at: DateTimeUtc,
     pub updated_at: DateTimeUtc,
     pub credit: Decimal,
@@ -60,12 +45,11 @@ pub async fn get_account_txn<C: ConnectionTrait>(
     txn: &C,
     user_id: u32,
 ) -> Result<Option<GetAccountResponse>, DbErr> {
-    let result = User::find()
+    User::find()
         .filter(account::Column::UserId.eq(user_id as i32))
+        .inner_join(Account)
         .select_only()
         .column(user::Column::Email)
-        .find_also_related(Account)
-        .select_only()
         .columns([
             account::Column::CreatedAt,
             account::Column::UpdatedAt,
@@ -74,22 +58,9 @@ pub async fn get_account_txn<C: ConnectionTrait>(
             account::Column::AccumulatedTopup,
             account::Column::ApiKeyLimit,
         ])
-        .into_model::<GetUser, GetAccount>()
+        .into_model::<GetAccountResponse>()
         .one(txn)
-        .await?;
-    if let Some((user, Some(account))) = result {
-        Ok(Some(GetAccountResponse {
-            email: user.email,
-            created_at: account.created_at,
-            updated_at: account.updated_at,
-            credit: account.credit,
-            total_credit: account.total_credit,
-            accumulated_topup: account.accumulated_topup,
-            api_key_limit: account.api_key_limit,
-        }))
-    } else {
-        Ok(None)
-    }
+        .await
 }
 
 pub async fn get_accumulated_topup(
