@@ -18,8 +18,8 @@ use h2c_client::H2cClient;
 use h2c_server::run_server_h2c;
 use handlers::{
     create_api_key, delete_api_key, get_account_info, get_api_key, get_daily_usage,
-    get_transactions, list_payment, query_price, topup_account_cb, topup_account_mobile,
-    topup_account_qr, topup_api_key, update_api_key,
+    get_transactions, list_payment, topup_account_cb, topup_account_mobile, topup_account_qr,
+    topup_api_key, update_api_key,
 };
 use opts::{Config, Opts, PaymentConfig};
 use policy::{delete_apikey_cooldown::DeleteApiKeyCoolDown, service_fee::ServiceFeePolicyTiers};
@@ -52,6 +52,7 @@ pub const REQWEST_TIMEOUT: Duration = Duration::from_secs(5);
 #[derive(Clone)]
 pub struct AppState {
     pub db_client: Arc<H2cClient<Body>>,
+    pub email_client: Arc<H2cClient<Body>>,
     pub http_client: Arc<reqwest::Client>,
     pub delete_apikey_cooldown: DeleteApiKeyCoolDown,
     pub service_fee_policy: Arc<ServiceFeePolicyTiers>,
@@ -84,6 +85,16 @@ fn main() -> std::io::Result<()> {
             .expect("failed to build http client"),
     );
 
+    let db_client = Arc::new(
+        h2c_client::client_h2c(CONF.db_query_addr.clone(), Default::default())
+            .expect("failed to create db client"),
+    );
+
+    let email_client = Arc::new(
+        h2c_client::client_h2c(CONF.email_service_addr.clone(), Default::default())
+            .expect("failed to create mailer"),
+    );
+
     rt.block_on(async move {
         let exch_rate = ExchangeRate::init(
             http_client.as_ref().clone(),
@@ -94,11 +105,9 @@ fn main() -> std::io::Result<()> {
         .expect("failed to init exchange rate");
 
         let state = AppState {
-            db_client: Arc::new(h2c_client::client_h2c(
-                CONF.db_query_addr.clone(),
-                Default::default(),
-            )?),
+            db_client,
             http_client,
+            email_client,
             delete_apikey_cooldown,
             service_fee_policy,
             exch_rate,
@@ -118,7 +127,6 @@ fn main() -> std::io::Result<()> {
             .route("/transactions", post(get_transactions))
             .route("/topup_qr", post(topup_account_qr))
             .route("/topup_mobile", post(topup_account_mobile))
-            .route("/price", post(query_price))
             .route("/payment", post(list_payment))
             .layer(middleware::from_fn(auth_middleware));
 

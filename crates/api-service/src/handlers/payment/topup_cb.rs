@@ -6,8 +6,10 @@ use axum::{
 use endpoints::DB_FINALIZE_PAYMENT;
 use h2c_client::utils::AxumHttpClient as _;
 use h5zhifu::verify_notification_signature;
+use http_body_util::BodyExt;
 use hyper::{Method, StatusCode};
-use serde::Serialize;
+use rust_decimal::Decimal;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{AppState, PAYMENT_CONFIG};
@@ -16,6 +18,14 @@ use crate::{AppState, PAYMENT_CONFIG};
 pub struct PayData {
     id: Uuid,
     data: String,
+}
+
+#[derive(Deserialize)]
+pub struct FinalizeResponse {
+    email: String,
+    topup_amount: Decimal,
+    credit: Decimal,
+    total_credit: Decimal,
 }
 
 #[derive(Serialize, Debug)]
@@ -47,7 +57,8 @@ pub async fn topup_account_cb(State(app): State<AppState>, body: Bytes) -> Respo
         }
     };
 
-    app.db_client
+    let rsp = app
+        .db_client
         .request_json(
             Method::POST,
             &DB_FINALIZE_PAYMENT,
@@ -56,5 +67,35 @@ pub async fn topup_account_cb(State(app): State<AppState>, body: Bytes) -> Respo
                 data: payment_data,
             },
         )
-        .await
+        .await;
+
+    if rsp.status().is_success() {
+        let Ok(finalize) = decode_finalize_response(rsp).await else {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        };
+        let _ = app
+            .send_topup_email(
+                &finalize.email,
+                &finalize.topup_amount,
+                &pay_id,
+                &finalize.credit,
+                &finalize.total_credit,
+            )
+            .await;
+        (StatusCode::OK, "success").into_response()
+    } else {
+        rsp.status().into_response()
+    }
+}
+
+async fn decode_finalize_response(finalize_rsp: Response) -> Result<FinalizeResponse, ()> {
+    let Ok(db_bytes) = finalize_rsp.into_body().into_data_stream().collect().await else {
+        log::error!("error reading json from finalize response");
+        return Err(());
+    };
+    let Ok(rsp) = serde_json::from_slice(&db_bytes.to_bytes()) else {
+        log::error!("error decoding json from finalize response");
+        return Err(());
+    };
+    Ok(rsp)
 }

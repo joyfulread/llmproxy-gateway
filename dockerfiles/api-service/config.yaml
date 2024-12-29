@@ -7,3 +7,5 @@ payment_config: /run/secrets/payment_config
 payment_create_order: https://open.h5zhifu.com/api/native
 payment_create_order_mobile: https://open.h5zhifu.com/api/h5
 payment_callback: https://payment.finance-survey.cn/_cb
+email_service_addr: "unix:/var/run/llm4free-sockets/email-service.sock"
+support_mailbox: "LLM4FREE Support <support@llm4free.info>"

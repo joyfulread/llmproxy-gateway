@@ -1,4 +1,5 @@
 use clap::Parser;
+use email_service::lettre::message::Mailbox;
 use hyper::Uri;
 use net_parse::{deserialize_uri, SocketAddr};
 use serde::Deserialize;
@@ -19,6 +20,10 @@ pub struct Config {
     pub bind: SocketAddr,
     /// downstream db query
     pub db_query_addr: SocketAddr,
+    /// email service
+    pub email_service_addr: SocketAddr,
+    /// format: Some Name <user@domain.tld>
+    pub support_mailbox: Mailbox,
     /// api key secret key
     pub api_key_secret: PathBuf,
     /// delete api key cooldown
