@@ -1,12 +1,12 @@
 use axum::{extract::State, response::Response, Json};
 use entity::payment;
 use sea_orm::{prelude::*, DatabaseConnection, Set};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sqlx::types::Decimal;
 use uuid::Uuid;
 
 use crate::{
-    account::{get_accumulated_topup_txn, topup_account_txn},
+    account::{get_account_txn, get_accumulated_topup_txn, topup_account_txn},
     begin_txn, commit_txn,
     pending_payment::{delete_pending_payment_txn, get_pending_payment_txn},
     utils::handle_sql_error,
@@ -17,6 +17,14 @@ use crate::{
 pub struct PayData {
     id: Uuid,
     data: String,
+}
+
+#[derive(Serialize)]
+pub struct FinalizeResponse<'a> {
+    email: &'a str,
+    topup_amount: &'a Decimal,
+    credit: &'a Decimal,
+    total_credit: &'a Decimal,
 }
 
 pub async fn finalize_payment(
@@ -70,9 +78,28 @@ pub async fn finalize_payment(
         return handle_sql_error(db_err, StatusCode::INTERNAL_SERVER_ERROR);
     }
 
+    let query_user = match get_account_txn(&txn, pending_payment.user_id as u32).await {
+        Ok(Some(user)) => user,
+        Ok(None) => {
+            return StatusCode::NOT_FOUND.into_response();
+        }
+        Err(ref db_err) => {
+            return handle_sql_error(db_err, StatusCode::INTERNAL_SERVER_ERROR);
+        }
+    };
+
     commit_txn!(txn);
 
-    (StatusCode::OK, "success").into_response()
+    (
+        StatusCode::OK,
+        Json(FinalizeResponse {
+            email: &query_user.email,
+            topup_amount: &usd_amount,
+            credit: &query_user.credit,
+            total_credit: &query_user.total_credit,
+        }),
+    )
+        .into_response()
 }
 
 async fn create_payment_txn<C: ConnectionTrait>(

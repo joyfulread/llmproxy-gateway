@@ -156,6 +156,7 @@ dependencies = [
  "axum",
  "chrono",
  "clap",
+ "email-service",
  "endpoints",
  "env_logger",
  "exch_rate",

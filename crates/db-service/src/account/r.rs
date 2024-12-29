@@ -5,14 +5,19 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use entity::{account, prelude::Account};
+use entity::{
+    account,
+    prelude::{Account, User},
+    user,
+};
 use sea_orm::{prelude::*, FromQueryResult, QuerySelect};
 use serde::Serialize;
 
 use crate::utils::get_user_id_from_bytes;
 
-#[derive(Serialize, FromQueryResult)]
-struct GetAccountResponse {
+#[derive(FromQueryResult, Serialize)]
+pub struct GetAccountResponse {
+    pub email: String,
     pub created_at: DateTimeUtc,
     pub updated_at: DateTimeUtc,
     pub credit: Decimal,
@@ -36,13 +41,15 @@ pub async fn get_account(State(db): State<DatabaseConnection>, user_id: Bytes) -
     }
 }
 
-async fn get_account_txn<C: ConnectionTrait>(
+pub async fn get_account_txn<C: ConnectionTrait>(
     txn: &C,
     user_id: u32,
 ) -> Result<Option<GetAccountResponse>, DbErr> {
-    Account::find()
+    User::find()
         .filter(account::Column::UserId.eq(user_id as i32))
+        .inner_join(Account)
         .select_only()
+        .column(user::Column::Email)
         .columns([
             account::Column::CreatedAt,
             account::Column::UpdatedAt,

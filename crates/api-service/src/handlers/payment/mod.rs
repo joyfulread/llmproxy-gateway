@@ -1,4 +1,5 @@
 mod list_payment;
+mod mail;
 mod query_price;
 mod topup_by_mobile;
 mod topup_by_qr;
