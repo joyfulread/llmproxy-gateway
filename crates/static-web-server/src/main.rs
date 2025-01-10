@@ -20,8 +20,7 @@ fn main() -> std::io::Result<()> {
     let rt = tokio::init_runtime(CONF.workers).expect("failed to start runtime");
 
     rt.block_on(async move {
-        let app = axum::Router::new().nest_service(
-            "/",
+        let app = axum::Router::new().fallback_service(
             ServeDir::new(&CONF.root)
                 .precompressed_br()
                 .precompressed_gzip()
