@@ -10,7 +10,6 @@ serde.workspace = true
 serde_yml.workspace = true
 h2c-server.workspace = true
 tokio.workspace = true
-log.workspace = true
 env_logger.workspace = true
 net-parse.workspace = true
 mime.workspace = true

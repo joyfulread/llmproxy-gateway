@@ -151,7 +151,6 @@ checksum = "34ac096ce696dc2fcabef30516bb13c0a68a11d30131d3df6f04711467681b04"
 name = "api-service"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "auth",
  "axum",
  "chrono",
@@ -1192,15 +1191,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e079f19b08ca6239f47f8ba8509c11cf3ea30095831f7fed61441475edd8c449"
 
 [[package]]
-name = "encoding_rs"
-version = "0.8.35"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75030f3c4f45dafd7586dd6780965a8c7e8e285a5ecb86713e63a79c5b2766f3"
-dependencies = [
- "cfg-if",
-]
-
-[[package]]
 name = "endpoints"
 version = "0.1.0"
 dependencies = [
@@ -1565,7 +1555,6 @@ dependencies = [
  "log",
  "md-5",
  "reqwest",
- "rust_decimal",
  "serde",
  "serde_json",
  "tokio-runtime",
@@ -2130,7 +2119,6 @@ dependencies = [
 name = "keystore"
 version = "0.1.0"
 dependencies = [
- "hyper",
  "log",
  "redis",
 ]
@@ -2582,7 +2570,6 @@ dependencies = [
  "bytes",
  "clap",
  "data-url",
- "encoding_rs",
  "endpoints",
  "env_logger",
  "eventsource-stream",
@@ -2596,7 +2583,6 @@ dependencies = [
  "keystore",
  "log",
  "mime",
- "models_list",
  "net-parse",
  "openai-apikey-manager",
  "policy",
@@ -2611,7 +2597,6 @@ dependencies = [
  "tiktoken-rs",
  "tokio-runtime",
  "tokio-stream",
- "tokio-util",
  "tower-http",
  "ureq",
 ]
@@ -3007,11 +2992,9 @@ dependencies = [
 name = "policy"
 version = "0.1.0"
 dependencies = [
- "log",
  "models_list",
  "rust_decimal",
  "serde",
- "serde_json",
  "serde_with",
  "serde_yml",
 ]
@@ -4404,7 +4387,6 @@ dependencies = [
  "clap",
  "env_logger",
  "h2c-server",
- "log",
  "mime",
  "net-parse",
  "serde",
@@ -4746,7 +4728,6 @@ checksum = "d7fcaa8d55a2bdd6b83ace262b016eca0d79ee02818c5c1bcdf0305114081078"
 dependencies = [
  "bytes",
  "futures-core",
- "futures-io",
  "futures-sink",
  "pin-project-lite",
  "tokio",
