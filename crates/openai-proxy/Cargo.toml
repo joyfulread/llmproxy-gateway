@@ -20,7 +20,6 @@ hyper-util.workspace = true
 keystore.workspace = true
 log.workspace = true
 mime.workspace = true
-models_list.workspace = true
 net-parse.workspace = true
 openai-apikey-manager.workspace = true
 policy.workspace = true
@@ -41,6 +40,4 @@ imagesize = "0.13.0"
 regex = "1.10"
 thiserror = "2"
 tiktoken-rs = { version = "0.6", default-features = false }
-tokio-util = { version = "0.7.13", features = ["io", "compat"] }
-encoding_rs = "0.8.34"
 ureq = { version = "2.12", default-features = false, features = ["tls"] }

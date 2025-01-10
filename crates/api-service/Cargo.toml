@@ -6,7 +6,6 @@ edition = "2021"
 [dependencies]
 auth.workspace = true
 axum.workspace = true
-async-trait.workspace = true
 chrono.workspace = true
 clap.workspace = true
 endpoints.workspace = true
