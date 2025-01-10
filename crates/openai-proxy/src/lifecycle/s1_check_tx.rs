@@ -82,8 +82,8 @@ fn step0_get_rate_limit_policy<'a>(
     }
 }
 
-async fn step1_execute_rate_limit<'a>(
-    app: &'a AppState,
+async fn step1_execute_rate_limit(
+    app: &AppState,
     policy: &RateLimitPolicy,
     info: &TxInfoWithTokenEstimate,
 ) -> Result<MinuteDayRateLimit, Response> {
