@@ -44,14 +44,14 @@ quic-proxy = { path = "crates/quic-proxy" }
 tokio = { package = "tokio-runtime", path = "crates/tokio-runtime" }
 
 async-trait = "0.1"
-axum = { version = "0.7", default-features = false, features = [
+axum = { version = "0.8", default-features = false, features = [
     "tokio",
     "http2",
     "json",
     "query",
     "macros",
 ] }
-axum-extra = { version = "0.9", default-features = false, features = [
+axum-extra = { version = "0.10", default-features = false, features = [
     "typed-header",
 ] }
 base64 = "0.22"
