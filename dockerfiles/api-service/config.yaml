@@ -4,8 +4,8 @@ api_key_secret: /run/secrets/apikey_base64key
 delete_apikey_cooldown: /delete-apikey-cooldown
 service_fee_policy: /service-fee-policy
 payment_config: /run/secrets/payment_config
-payment_create_order: https://open.h5zhifu.com/api/native
-payment_create_order_mobile: https://open.h5zhifu.com/api/h5
+payment_create_order: https://service-mljis9nw-1252021128.gz.apigw.tencentcs.com/api/native
+payment_create_order_mobile: https://service-mljis9nw-1252021128.gz.apigw.tencentcs.com/api/h5
 payment_callback: https://payment.finance-survey.cn/_cb
 email_service_addr: "unix:/var/run/llm4free-sockets/email-service.sock"
 support_mailbox: "LLM4FREE Support <support@llm4free.info>"
