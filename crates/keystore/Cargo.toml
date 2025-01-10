@@ -6,4 +6,3 @@ edition = "2021"
 [dependencies]
 redis.workspace = true
 log.workspace = true
-hyper.workspace = true
