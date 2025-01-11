@@ -87,17 +87,17 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 jsonwebtoken = "9.3"
 log = "0.4"
 mime = "0.3"
-pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "c06aaed1bd1a7d7f959c33a4cbf77c27aa465022" }
-pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "c06aaed1bd1a7d7f959c33a4cbf77c27aa465022" }
+pingora-http = { git = "https://github.com/Congyuwang/pingora", rev = "541090fe22638d00a27119c492fca3540f19b830" }
+pingora-limits = { git = "https://github.com/Congyuwang/pingora", rev = "541090fe22638d00a27119c492fca3540f19b830" }
 pingora-core = { git = "https://github.com/Congyuwang/pingora", features = [
     "rustls",
-], rev = "c06aaed1bd1a7d7f959c33a4cbf77c27aa465022" }
+], rev = "541090fe22638d00a27119c492fca3540f19b830" }
 pingora-load-balancing = { git = "https://github.com/Congyuwang/pingora", features = [
     "rustls",
-], rev = "c06aaed1bd1a7d7f959c33a4cbf77c27aa465022" }
+], rev = "541090fe22638d00a27119c492fca3540f19b830" }
 pingora-proxy = { git = "https://github.com/Congyuwang/pingora", features = [
     "rustls",
-], rev = "c06aaed1bd1a7d7f959c33a4cbf77c27aa465022" }
+], rev = "541090fe22638d00a27119c492fca3540f19b830" }
 qrcode = { version = "0.14", default-features = false, features = ["image"] }
 quinn = "0.11.5"
 rand = "0.8"
