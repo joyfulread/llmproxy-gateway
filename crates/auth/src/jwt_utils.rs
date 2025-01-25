@@ -33,7 +33,7 @@ pub fn load_encoding_key<P: AsRef<Path>>(path: P) -> Result<EncodingKey, String>
     })?;
     let key = EncodingKey::from_ed_pem(&key).map_err(|e| {
         format!(
-            "error decoding jwt public key from `{}`: {}",
+            "error decoding jwt private key from `{}`: {}",
             path.as_ref().display(),
             e
         )

@@ -6,7 +6,7 @@ use rand::Rng;
 use ring::hmac::HMAC_SHA256;
 use serde::Serialize;
 
-use crate::RandBytes;
+use crate::{RandBytes, SECRET_LEN};
 
 pub struct HMACKey(ring::hmac::Key);
 
@@ -24,6 +24,7 @@ pub struct ApiKeyInfo {
     pub is_sub_key: bool,
 }
 
+const PRIVATE_KEY_LEN: usize = 64;
 const U32_BYTES: usize = u32::BITS as usize / 8;
 const IS_SUB_KEY_SHIFT: u8 = 0;
 const IS_SUB_KEY: u8 = 1 << IS_SUB_KEY_SHIFT;
@@ -39,18 +40,19 @@ pub fn is_sub_key(key: &RandBytes) -> bool {
 
 impl HMACKey {
     pub fn from_base64(base64: &str) -> Result<Self, &'static str> {
-        let mut key = [0; 64];
+        let mut key = [0u8; PRIVATE_KEY_LEN];
         let decoded_length = BASE64_STANDARD
             .decode_slice(base64, &mut key)
             .map_err(|_| "error decoding base64 key")?;
-        if decoded_length != 64 {
+        if decoded_length != PRIVATE_KEY_LEN {
             return Err("decoded key is not 64 bytes");
         }
         Ok(Self(ring::hmac::Key::new(HMAC_SHA256, &key)))
     }
 
+    #[inline]
     fn new_api_key<R: Rng>(&self, user_id: u32, is_sub_key: bool, rng: &mut R) -> ApiKey {
-        let mut rand_bytes = [0u8; 32];
+        let mut rand_bytes = [0u8; SECRET_LEN];
         Self::write_user_id(&mut rand_bytes, user_id);
         Self::write_is_sub_key(&mut rand_bytes, is_sub_key);
         Self::write_rand_bytes(&mut rand_bytes, rng);
@@ -64,20 +66,20 @@ impl HMACKey {
         }
     }
 
-    fn write_user_id(rand_bytes: &mut [u8; 32], user_id: u32) {
+    fn write_user_id(rand_bytes: &mut RandBytes, user_id: u32) {
         let user_id_be = user_id.to_be_bytes();
         rand_bytes[..U32_BYTES].copy_from_slice(&user_id_be[..U32_BYTES]);
     }
 
-    fn write_is_sub_key(rand_bytes: &mut [u8; 32], is_sub_key: bool) {
+    fn write_is_sub_key(rand_bytes: &mut RandBytes, is_sub_key: bool) {
         rand_bytes[U32_BYTES] |= (is_sub_key as u8) << IS_SUB_KEY_SHIFT;
     }
 
-    fn write_rand_bytes<R: Rng>(rand_bytes: &mut [u8; 32], rng: &mut R) {
+    fn write_rand_bytes<R: Rng>(rand_bytes: &mut RandBytes, rng: &mut R) {
         rng.fill(&mut rand_bytes[U32_BYTES + 1..]);
     }
 
-    fn sign(&self, rand_bytes: &[u8; 32]) -> RandBytes {
+    fn sign(&self, rand_bytes: &RandBytes) -> RandBytes {
         ring::hmac::sign(&self.0, rand_bytes)
             .as_ref()
             .try_into()
@@ -105,11 +107,11 @@ impl HMACKey {
         })
     }
 
-    fn read_user_id(key: &[u8; 32]) -> u32 {
+    fn read_user_id(key: &RandBytes) -> u32 {
         u32::from_be_bytes([key[0], key[1], key[2], key[3]])
     }
 
-    fn split_key_sign(full_key: &str) -> Result<([u8; 32], [u8; 32]), &'static str> {
+    fn split_key_sign(full_key: &str) -> Result<(RandBytes, RandBytes), &'static str> {
         let Some((key, sign)) = full_key.split_once('.') else {
             return Err("invalid full key, missing `.`");
         };
@@ -118,7 +120,7 @@ impl HMACKey {
         Ok((key, sign))
     }
 
-    fn verify_sign(&self, key: &[u8; 32], sign: &[u8; 32]) -> Result<(), &'static str> {
+    fn verify_sign(&self, key: &RandBytes, sign: &RandBytes) -> Result<(), &'static str> {
         let verify_sign: RandBytes = self.sign(key);
         if &verify_sign != sign {
             Err("signature not match")
@@ -138,12 +140,12 @@ impl HMACKey {
     }
 
     #[inline]
-    fn bytes_32_from_base64(base64: &str) -> Result<[u8; 32], &'static str> {
-        let mut bytes = [0u8; 32];
+    fn bytes_32_from_base64(base64: &str) -> Result<RandBytes, &'static str> {
+        let mut bytes = [0u8; SECRET_LEN];
         let decoded_length = BASE64_URL_SAFE_NO_PAD
             .decode_slice(base64, &mut bytes)
             .map_err(|_| "error decoding base64 key")?;
-        if decoded_length != 32 {
+        if decoded_length != SECRET_LEN {
             return Err("decoded key is not 32 bytes");
         }
         Ok(bytes)
