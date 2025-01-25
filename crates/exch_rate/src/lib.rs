@@ -1,5 +1,5 @@
 use std::{
-    sync::{Arc, Mutex},
+    sync::{Arc, RwLock},
     time::Duration,
 };
 
@@ -12,7 +12,7 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Clone)]
 pub struct ExchangeRate {
-    rate: Arc<Mutex<Decimal>>,
+    rate: Arc<RwLock<Decimal>>,
 }
 
 impl ExchangeRate {
@@ -22,14 +22,14 @@ impl ExchangeRate {
         refresh_interval: Duration,
     ) -> Result<Self, reqwest::Error> {
         let initial_rate = query_usd_cny_exchange_rate(&client, api_key).await?;
-        let rate = Arc::new(Mutex::new(initial_rate));
+        let rate = Arc::new(RwLock::new(initial_rate));
         spawn_exchange_rate_updater(client, api_key, &rate, refresh_interval);
         Ok(ExchangeRate { rate })
     }
 
     /// USD cent to RMB 分
     pub fn usd_cent_to_rmb_fen(&self, usd_cent: Decimal) -> Decimal {
-        let rate = *self.rate.lock().unwrap();
+        let rate = *self.rate.read().unwrap();
         (rate * usd_cent).ceil()
     }
 }
@@ -37,7 +37,7 @@ impl ExchangeRate {
 fn spawn_exchange_rate_updater(
     client: reqwest::Client,
     api_key: &'static str,
-    rate: &Arc<Mutex<Decimal>>,
+    rate: &Arc<RwLock<Decimal>>,
     refresh_interval: Duration,
 ) {
     let rate = rate.clone();
@@ -48,7 +48,7 @@ fn spawn_exchange_rate_updater(
             match update {
                 Ok(update) => {
                     log::info!("Updated exchange rate: {}", update);
-                    *rate.lock().unwrap() = update;
+                    *rate.write().unwrap() = update;
                 }
                 Err(e) => {
                     log::error!("Failed to update exchange rate: {}", e);
