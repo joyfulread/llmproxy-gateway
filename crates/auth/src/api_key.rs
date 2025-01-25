@@ -34,7 +34,7 @@ const IS_SUB_KEY: u8 = 1 << IS_SUB_KEY_SHIFT;
 
 #[inline]
 pub fn is_sub_key(key: &RandBytes) -> bool {
-    (key[4] & IS_SUB_KEY) != 0
+    (key[U32_BYTES] & IS_SUB_KEY) != 0
 }
 
 impl HMACKey {
