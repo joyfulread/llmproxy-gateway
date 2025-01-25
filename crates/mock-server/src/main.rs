@@ -12,18 +12,13 @@ use axum::{
 use futures::StreamExt as _;
 use h2c_server::{run_server_h2c, ServerConfig};
 use net_parse::SocketAddr;
-use regex::Regex;
 use serde::Deserialize;
 use std::{
     collections::HashMap,
     env::args,
-    fmt::Display,
     sync::{atomic::AtomicU32, Arc, LazyLock, Mutex},
     time::Duration,
 };
-
-static EMAIL_REGEX: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$").unwrap());
 
 struct AppState {
     request_count: AtomicU32,
@@ -65,10 +60,7 @@ fn main() -> std::io::Result<()> {
     let app = axum::Router::new()
         .route("/signup", post(signup))
         .route("/signin", post(signin))
-        .route("/db/email", post(db_email))
-        .route("/db/signup", post(db_signup))
-        .route("/db/signin", post(db_signin))
-        .route("/query", get(query))
+        .route("/query", get(just_return_query))
         .route("/drain", post(drain))
         .route("/one_byte", post(one_byte))
         .route(
@@ -89,7 +81,7 @@ fn main() -> std::io::Result<()> {
                 .trace(api)
                 .delete(api),
         )
-        .route("/refresh", post(refresh))
+        .route("/refresh", post(just_return_auth_header))
         .route("/query_test", get(query_jwt_test))
         .nest(
             "/wildcard",
@@ -110,22 +102,11 @@ async fn root(State(state): State<Arc<AppState>>) -> impl IntoResponse {
 
 async fn api(State(state): State<Arc<AppState>>, req: Request) -> impl IntoResponse {
     let mut response = (StatusCode::OK, state.inc().to_string()).into_response();
-
-    if let Some(auth) = req
-        .headers()
-        .get(AUTHORIZATION)
-        .and_then(|header| header.to_str().ok())
-    {
-        response
-            .headers_mut()
-            .insert(AUTHORIZATION, HeaderValue::from_str(auth).unwrap());
-    } else {
-        response.headers_mut().remove(AUTHORIZATION);
-    }
+    insert_req_auth_into_rsp(&req, &mut response);
     response
 }
 
-async fn query(RawQuery(query): RawQuery) -> impl IntoResponse {
+async fn just_return_query(RawQuery(query): RawQuery) -> impl IntoResponse {
     if let Some(query) = query {
         (StatusCode::OK, query).into_response()
     } else {
@@ -133,38 +114,29 @@ async fn query(RawQuery(query): RawQuery) -> impl IntoResponse {
     }
 }
 
-async fn refresh(req: Request) -> impl IntoResponse {
+async fn just_return_auth_header(req: Request) -> impl IntoResponse {
     let mut response = StatusCode::OK.into_response();
-
-    if let Some(auth) = req
-        .headers()
-        .get(AUTHORIZATION)
-        .and_then(|header| header.to_str().ok())
-    {
-        response
-            .headers_mut()
-            .insert(AUTHORIZATION, HeaderValue::from_str(auth).unwrap());
-    } else {
-        response.headers_mut().remove(AUTHORIZATION);
-    }
+    insert_req_auth_into_rsp(&req, &mut response);
     response
 }
 
 async fn query_jwt_test(RawQuery(query): RawQuery, req: Request) -> impl IntoResponse {
     let mut response = (StatusCode::OK, query.unwrap_or_default()).into_response();
+    insert_req_auth_into_rsp(&req, &mut response);
+    response
+}
 
+fn insert_req_auth_into_rsp(req: &Request, rsp: &mut Response) {
     if let Some(auth) = req
         .headers()
         .get(AUTHORIZATION)
         .and_then(|header| header.to_str().ok())
     {
-        response
-            .headers_mut()
+        rsp.headers_mut()
             .insert(AUTHORIZATION, HeaderValue::from_str(auth).unwrap());
     } else {
-        response.headers_mut().remove(AUTHORIZATION);
+        rsp.headers_mut().remove(AUTHORIZATION);
     }
-    response
 }
 
 async fn drain(req: Request) -> impl IntoResponse {
@@ -241,82 +213,10 @@ fn redirect_to_auth(user_id: u32, state: Arc<AppState>, url: &str) -> Response {
         .into_response()
 }
 
-async fn db_signup(
-    State(state): State<Arc<AppState>>,
-    Json(account): Json<AccountBodyOwned>,
-) -> impl IntoResponse {
-    let (password, user_id) = match state.mock_accounts.lock().unwrap().entry(account.email) {
-        std::collections::hash_map::Entry::Occupied(_) => {
-            return (StatusCode::UNPROCESSABLE_ENTITY, "account exists").into_response();
-        }
-        std::collections::hash_map::Entry::Vacant(slot) => {
-            // create account if not exist.
-            let user_id = state
-                .user_count
-                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            slot.insert((account.password.clone(), user_id));
-            (account.password, user_id)
-        }
-    };
-
-    // write to passwords vault
-    state
-        .passwords
-        .lock()
-        .unwrap()
-        .insert(user_id, password.clone());
-
-    (StatusCode::OK, user_id.to_be_bytes()).into_response()
-}
-
-async fn db_signin(
-    State(state): State<Arc<AppState>>,
-    Json(account): Json<AccountBodyOwned>,
-) -> impl IntoResponse {
-    let user_id = match state.mock_accounts.lock().unwrap().entry(account.email) {
-        std::collections::hash_map::Entry::Occupied(info) => info.get().1,
-        std::collections::hash_map::Entry::Vacant(_) => {
-            return StatusCode::UNAUTHORIZED.into_response();
-        }
-    };
-
-    if state
-        .passwords
-        .lock()
-        .unwrap()
-        .get(&user_id)
-        .is_some_and(|pswd| pswd == &account.password)
-    {
-        (StatusCode::OK, user_id.to_be_bytes()).into_response()
-    } else {
-        StatusCode::UNAUTHORIZED.into_response()
-    }
-}
-
-async fn db_email(State(state): State<Arc<AppState>>, email: String) -> impl IntoResponse {
-    if state.mock_accounts.lock().unwrap().contains_key(&email) {
-        StatusCode::OK.into_response()
-    } else {
-        StatusCode::NOT_FOUND.into_response()
-    }
-}
-
 async fn signup(
     State(state): State<Arc<AppState>>,
     Json(account): Json<AccountBodyOwned>,
 ) -> impl IntoResponse {
-    if !is_valid_email(&account.email) {
-        return (StatusCode::UNPROCESSABLE_ENTITY, "invalid email").into_response();
-    }
-
-    if let Err(e) = is_valid_pswd(&account.password) {
-        return (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            format!("invalid password: {e}"),
-        )
-            .into_response();
-    }
-
     let (password, user_id) = match state.mock_accounts.lock().unwrap().entry(account.email) {
         std::collections::hash_map::Entry::Occupied(_) => {
             return (StatusCode::UNPROCESSABLE_ENTITY, "account exists").into_response();
@@ -345,99 +245,21 @@ async fn signin(
     State(state): State<Arc<AppState>>,
     Json(account): Json<AccountBodyOwned>,
 ) -> impl IntoResponse {
-    let user_id = match state.mock_accounts.lock().unwrap().entry(account.email) {
-        std::collections::hash_map::Entry::Occupied(info) => info.get().1,
-        std::collections::hash_map::Entry::Vacant(_) => {
-            return StatusCode::UNAUTHORIZED.into_response();
-        }
+    let Some(user_id) = state
+        .mock_accounts
+        .lock()
+        .unwrap()
+        .get(&account.email)
+        .map(|(_, user_id)| *user_id)
+    else {
+        return StatusCode::UNAUTHORIZED.into_response();
     };
 
     redirect_to_auth(user_id, state, AUTH_SIGNIN)
-}
-
-fn is_valid_email(email: &str) -> bool {
-    // Check if the email matches the regex
-    EMAIL_REGEX.is_match(email)
 }
 
 #[derive(Deserialize)]
 pub struct AccountBodyOwned {
     pub email: String,
     pub password: String,
-}
-
-enum PasswordError {
-    InvalidLength,
-    MissingUppercase,
-    MissingLowercase,
-    MissingDigit,
-    MissingSpecial,
-    IllegalCharacter,
-}
-
-impl Display for PasswordError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            PasswordError::InvalidLength => {
-                write!(f, "Password must be between 8 and 64 characters")
-            }
-            PasswordError::MissingUppercase => {
-                write!(f, "Password must contain at least one uppercase letter")
-            }
-            PasswordError::MissingLowercase => {
-                write!(f, "Password must contain at least one lowercase letter")
-            }
-            PasswordError::MissingDigit => write!(f, "Password must contain at least one digit"),
-            PasswordError::MissingSpecial => {
-                write!(f, "Password must contain at least one special character")
-            }
-            PasswordError::IllegalCharacter => write!(f, "Password contains illegal characters"),
-        }
-    }
-}
-
-/// at least one uppercase letter
-/// at least one lowercase letter
-/// at least one digit
-/// at least one special character "!@#$%^&*()-_+=~`[]{}|;:,.<>?"
-/// at most 64 characters
-/// at least 8 characters
-/// no whitespace or other illegal characters
-fn is_valid_pswd(password: &str) -> Result<(), PasswordError> {
-    // length between 8 and 64
-    if password.len() < 8 || password.len() > 64 {
-        return Err(PasswordError::InvalidLength);
-    }
-    const SPECIAL_CHARS: &str = "!@#$%^&*()-_+=~`[]<>{}|;:,.<>?'/";
-    let mut has_upper = false;
-    let mut has_lower = false;
-    let mut has_digit = false;
-    let mut has_special = false;
-    for c in password.chars() {
-        if c.is_ascii_uppercase() {
-            has_upper = true;
-        } else if c.is_ascii_lowercase() {
-            has_lower = true;
-        } else if c.is_ascii_digit() {
-            has_digit = true;
-        } else if SPECIAL_CHARS.contains(c) {
-            has_special = true;
-        } else {
-            // invalid character
-            return Err(PasswordError::IllegalCharacter);
-        }
-    }
-    if !has_upper {
-        return Err(PasswordError::MissingUppercase);
-    }
-    if !has_lower {
-        return Err(PasswordError::MissingLowercase);
-    }
-    if !has_digit {
-        return Err(PasswordError::MissingDigit);
-    }
-    if !has_special {
-        return Err(PasswordError::MissingSpecial);
-    }
-    Ok(())
 }

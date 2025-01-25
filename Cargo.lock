@@ -2390,7 +2390,6 @@ dependencies = [
  "h2c-server",
  "net-parse",
  "rand",
- "regex",
  "serde",
  "tokio-runtime",
 ]
