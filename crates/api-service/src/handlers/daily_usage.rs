@@ -7,11 +7,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::{auth_middleware::UserId, AppState};
 
+// queries
+
 #[derive(Deserialize)]
 pub struct DailyUsageQuery {
     start_date_inclusive: NaiveDate,
     end_date_inclusive: NaiveDate,
 }
+
+// db-queries
 
 #[derive(Serialize)]
 pub struct DailyUsageQueryDB<'a> {
@@ -19,6 +23,8 @@ pub struct DailyUsageQueryDB<'a> {
     start_date_inclusive: &'a NaiveDate,
     end_date_inclusive: &'a NaiveDate,
 }
+
+// handlers
 
 pub async fn get_daily_usage(
     State(app): State<AppState>,

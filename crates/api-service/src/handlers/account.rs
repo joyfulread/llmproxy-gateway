@@ -5,6 +5,8 @@ use hyper::Method;
 
 use crate::{auth_middleware::UserId, AppState};
 
+// handlers
+
 pub async fn get_account_info(State(app): State<AppState>, UserId(user_id): UserId) -> Response {
     app.db_client
         .request_bytes(
