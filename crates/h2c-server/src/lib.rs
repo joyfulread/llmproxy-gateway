@@ -1,5 +1,4 @@
 //! All server related code
-pub mod macros;
 use axum::{body::Body, Router};
 use hyper::server::conn::http2::Builder;
 use hyper::{body::Incoming, Request};

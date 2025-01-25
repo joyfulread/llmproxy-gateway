@@ -4,7 +4,6 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use base64::{prelude::BASE64_STANDARD, Engine as _};
-use h2c_server::OK;
 use hyper::{
     header::{AUTHORIZATION, SET_COOKIE},
     StatusCode,
@@ -19,29 +18,27 @@ use crate::{
 
 // handlers
 
-pub async fn signin(State(app): State<AuthApp>, req: Request) -> impl IntoResponse {
-    let (code, signin_code) = OK!(extract::<SigninChallengeToken>(&req));
-    OK!(app.check_signin_code_exists(&signin_code).await);
-    let refresh_token = OK!(app.gen_refresh_token(code.sub).await);
-    let access_token = OK!(AuthApp::gen_access_token(code.sub));
-    signin_response(refresh_token, access_token)
+pub async fn signin(State(app): State<AuthApp>, req: Request) -> Result<Response, Response> {
+    let (code, signin_code) = extract::<SigninChallengeToken>(&req)?;
+    app.check_signin_code_exists(&signin_code).await?;
+    let refresh_token = app.gen_refresh_token(code.sub).await?;
+    let access_token = AuthApp::gen_access_token(code.sub)?;
+    Ok(signin_response(refresh_token, access_token))
 }
 
-pub async fn signout(State(app): State<AuthApp>, req: Request) -> impl IntoResponse {
-    let (refresh_token, jti_bytes) = OK!(extract::<RefreshToken>(&req));
-    OK!(app
-        .check_refresh_token_and_remove(refresh_token.sub, &jti_bytes)
-        .await);
-    signout_response()
+pub async fn signout(State(app): State<AuthApp>, req: Request) -> Result<Response, Response> {
+    let (refresh_token, jti_bytes) = extract::<RefreshToken>(&req)?;
+    app.check_refresh_token_and_remove(refresh_token.sub, &jti_bytes)
+        .await?;
+    Ok(signout_response())
 }
 
-pub async fn refresh(State(app): State<AuthApp>, req: Request) -> impl IntoResponse {
-    let (refresh_token, jti_bytes) = OK!(extract::<RefreshToken>(&req));
-    OK!(app
-        .check_refresh_token_exists(refresh_token.sub, &jti_bytes)
-        .await);
-    let access_token = OK!(AuthApp::gen_access_token(refresh_token.sub));
-    (StatusCode::OK, access_token).into_response()
+pub async fn refresh(State(app): State<AuthApp>, req: Request) -> Result<Response, Response> {
+    let (refresh_token, jti_bytes) = extract::<RefreshToken>(&req)?;
+    app.check_refresh_token_exists(refresh_token.sub, &jti_bytes)
+        .await?;
+    let access_token = AuthApp::gen_access_token(refresh_token.sub)?;
+    Ok((StatusCode::OK, access_token).into_response())
 }
 
 // responses
