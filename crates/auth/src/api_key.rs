@@ -25,7 +25,8 @@ pub struct ApiKeyInfo {
 }
 
 const U32_BYTES: usize = u32::BITS as usize / 8;
-const IS_SUB_KEY: u8 = 1 << 0;
+const IS_SUB_KEY_SHIFT: u8 = 0;
+const IS_SUB_KEY: u8 = 1 << IS_SUB_KEY_SHIFT;
 
 // API KEY STRUCTRE
 // [0  ..4] [ 4] [5..32]
@@ -50,26 +51,37 @@ impl HMACKey {
 
     fn new_api_key<R: Rng>(&self, user_id: u32, is_sub_key: bool, rng: &mut R) -> ApiKey {
         let mut rand_bytes = [0u8; 32];
-        let user_id_be = user_id.to_be_bytes();
-        // the starting bytes are filled using user_id
-        rand_bytes[..U32_BYTES].copy_from_slice(&user_id_be[..U32_BYTES]);
-        // write the meta byte
-        if is_sub_key {
-            rand_bytes[U32_BYTES] |= IS_SUB_KEY;
-        }
-        // the ending bytes are filled with random bytes
-        rng.fill(&mut rand_bytes[U32_BYTES + 1..]);
-        let sign: RandBytes = ring::hmac::sign(&self.0, &rand_bytes)
-            .as_ref()
-            .try_into()
-            .expect("expect 32 bytes signature");
-        let full_key = Self::full_key(&rand_bytes, &sign);
+        Self::write_user_id(&mut rand_bytes, user_id);
+        Self::write_is_sub_key(&mut rand_bytes, is_sub_key);
+        Self::write_rand_bytes(&mut rand_bytes, rng);
+        let sign: RandBytes = self.sign(&rand_bytes);
+        let full_key = Self::full_string_key(&rand_bytes, &sign);
         ApiKey {
             key: rand_bytes,
             user_id,
             is_sub_key,
             full_key,
         }
+    }
+
+    fn write_user_id(rand_bytes: &mut [u8; 32], user_id: u32) {
+        let user_id_be = user_id.to_be_bytes();
+        rand_bytes[..U32_BYTES].copy_from_slice(&user_id_be[..U32_BYTES]);
+    }
+
+    fn write_is_sub_key(rand_bytes: &mut [u8; 32], is_sub_key: bool) {
+        rand_bytes[U32_BYTES] |= (is_sub_key as u8) << IS_SUB_KEY_SHIFT;
+    }
+
+    fn write_rand_bytes<R: Rng>(rand_bytes: &mut [u8; 32], rng: &mut R) {
+        rng.fill(&mut rand_bytes[U32_BYTES + 1..]);
+    }
+
+    fn sign(&self, rand_bytes: &[u8; 32]) -> RandBytes {
+        ring::hmac::sign(&self.0, rand_bytes)
+            .as_ref()
+            .try_into()
+            .expect("expect 32 bytes signature")
     }
 
     pub fn new_main_api_key<R: Rng>(&self, user_id: u32, rng: &mut R) -> ApiKey {
@@ -126,7 +138,7 @@ impl HMACKey {
     }
 
     #[inline]
-    fn full_key(key: &RandBytes, sign: &RandBytes) -> String {
+    fn full_string_key(key: &RandBytes, sign: &RandBytes) -> String {
         let key = BASE64_URL_SAFE_NO_PAD.encode(key);
         let sign = BASE64_URL_SAFE_NO_PAD.encode(sign);
         format!("{}.{}", key, sign)
