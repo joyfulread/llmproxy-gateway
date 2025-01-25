@@ -6,6 +6,22 @@ pub const REFRESH_TOKEN_NAME: &str = "refresh_token";
 pub const SECRET_LEN: usize = 32;
 pub type RandBytes = [u8; SECRET_LEN];
 
+pub trait Token {
+    fn code_bytes(&self) -> &[u8];
+}
+
+impl Token for SigninChallengeToken {
+    fn code_bytes(&self) -> &[u8] {
+        self.ext.code.as_bytes()
+    }
+}
+
+impl Token for RefreshToken {
+    fn code_bytes(&self) -> &[u8] {
+        self.ext.jti.as_bytes()
+    }
+}
+
 /// General JWtClaims.
 #[derive(Serialize, Deserialize, Hash)]
 pub struct JWTClaims<Extension> {

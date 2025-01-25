@@ -9,12 +9,12 @@ pub static DELETE_COOKIE_REFRESH_TOKEN: LazyLock<String> =
 static REFRESH_TOKEN_VALID_FOR: LazyLock<time::Duration> =
     LazyLock::new(|| time::Duration::seconds(CONF.refresh_token_valid_for_secs as i64));
 
-pub fn new_access_token(sub: u32) -> Result<String, String> {
+pub(crate) fn new_access_token(sub: u32) -> Result<String, String> {
     let claims = auth::AccessToken::new(sub, CONF.access_token_valid_for_secs);
     auth::encode_claims(&claims, &ACCESS_PRIVATE_KEY).map_err(|e| e.to_string())
 }
 
-pub fn new_refresh_token<R: Rng>(
+pub(crate) fn new_refresh_token<R: Rng>(
     sub: u32,
     rng: &mut R,
 ) -> Result<(String, auth::RefreshToken, RandBytes), String> {

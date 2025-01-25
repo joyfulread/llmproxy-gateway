@@ -57,7 +57,7 @@ impl AppState {
         // register challenge
         if !self
             .key_store
-            .set_ex(&signin_redis_key(code), CONF.signin_challenge_valid_for)
+            .set_ex(&signin_redis_key(&code), CONF.signin_challenge_valid_for)
             .await
         {
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();

@@ -21,7 +21,7 @@ pub fn refresh_redis_key(sub: u32) -> [u8; 12] {
 }
 
 #[inline]
-pub fn signin_redis_key(code: [u8; 32]) -> [u8; 40] {
+pub fn signin_redis_key(code: &[u8; 32]) -> [u8; 40] {
     let mut key = [0u8; 40];
     key[0] = SIGNIN_PREFIX[0];
     key[1] = SIGNIN_PREFIX[1];
@@ -31,6 +31,6 @@ pub fn signin_redis_key(code: [u8; 32]) -> [u8; 40] {
     key[5] = SIGNIN_PREFIX[5];
     key[6] = SIGNIN_PREFIX[6];
     key[7] = SIGNIN_PREFIX[7];
-    key[8..].copy_from_slice(&code);
+    key[8..].copy_from_slice(code);
     key
 }
