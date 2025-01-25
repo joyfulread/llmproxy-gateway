@@ -94,25 +94,37 @@ impl HMACKey {
 
     #[inline]
     pub fn verify_without_check_user(&self, full_key: &str) -> Result<ApiKeyInfo, &'static str> {
-        let Some((key, sign)) = full_key.split_once('.') else {
-            return Err("invalid full key, missing `.`");
-        };
-        let key = Self::bytes_32_from_base64(key)?;
-        let user_id = u32::from_be_bytes([key[0], key[1], key[2], key[3]]);
+        let (key, sign) = Self::split_key_sign(full_key)?;
+        self.verify_sign(&key, &sign)?;
+        let user_id = Self::read_user_id(&key);
         let is_sub_key = is_sub_key(&key);
-        let sign = Self::bytes_32_from_base64(sign)?;
-        let verify_sign: RandBytes = ring::hmac::sign(&self.0, &key)
-            .as_ref()
-            .try_into()
-            .map_err(|_| "expect 32 bytes signature")?;
-        if verify_sign != sign {
-            return Err("signature not match");
-        }
         Ok(ApiKeyInfo {
             key,
             user_id,
             is_sub_key,
         })
+    }
+
+    fn read_user_id(key: &[u8; 32]) -> u32 {
+        u32::from_be_bytes([key[0], key[1], key[2], key[3]])
+    }
+
+    fn split_key_sign(full_key: &str) -> Result<([u8; 32], [u8; 32]), &'static str> {
+        let Some((key, sign)) = full_key.split_once('.') else {
+            return Err("invalid full key, missing `.`");
+        };
+        let key = Self::bytes_32_from_base64(key)?;
+        let sign = Self::bytes_32_from_base64(sign)?;
+        Ok((key, sign))
+    }
+
+    fn verify_sign(&self, key: &[u8; 32], sign: &[u8; 32]) -> Result<(), &'static str> {
+        let verify_sign: RandBytes = self.sign(key);
+        if &verify_sign != sign {
+            Err("signature not match")
+        } else {
+            Ok(())
+        }
     }
 
     /// This not only verifies the signature, but also verifies that
