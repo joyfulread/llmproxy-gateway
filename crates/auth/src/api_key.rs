@@ -50,6 +50,36 @@ impl HMACKey {
         Ok(Self(ring::hmac::Key::new(HMAC_SHA256, &key)))
     }
 
+    pub fn new_main_api_key<R: Rng>(&self, user_id: u32, rng: &mut R) -> ApiKey {
+        self.new_api_key(user_id, false, rng)
+    }
+
+    pub fn new_sub_api_key<R: Rng>(&self, user_id: u32, rng: &mut R) -> ApiKey {
+        self.new_api_key(user_id, true, rng)
+    }
+
+    pub fn verify_without_check_user(&self, full_key: &str) -> Result<ApiKeyInfo, &'static str> {
+        let (key, sign) = Self::split_key_sign(full_key)?;
+        self.verify_sign(&key, &sign)?;
+        let user_id = Self::read_user_id(&key);
+        let is_sub_key = is_sub_key(&key);
+        Ok(ApiKeyInfo {
+            key,
+            user_id,
+            is_sub_key,
+        })
+    }
+
+    /// This not only verifies the signature, but also verifies that
+    /// the api key belongs to a certain user id.
+    pub fn verify(&self, user_id: u32, full_key: &str) -> Result<ApiKeyInfo, &'static str> {
+        let key = self.verify_without_check_user(full_key)?;
+        if key.user_id != user_id {
+            return Err("Api key does not belong to user");
+        }
+        Ok(key)
+    }
+
     #[inline]
     fn new_api_key<R: Rng>(&self, user_id: u32, is_sub_key: bool, rng: &mut R) -> ApiKey {
         let mut rand_bytes = [0u8; SECRET_LEN];
@@ -86,27 +116,6 @@ impl HMACKey {
             .expect("expect 32 bytes signature")
     }
 
-    pub fn new_main_api_key<R: Rng>(&self, user_id: u32, rng: &mut R) -> ApiKey {
-        self.new_api_key(user_id, false, rng)
-    }
-
-    pub fn new_sub_api_key<R: Rng>(&self, user_id: u32, rng: &mut R) -> ApiKey {
-        self.new_api_key(user_id, true, rng)
-    }
-
-    #[inline]
-    pub fn verify_without_check_user(&self, full_key: &str) -> Result<ApiKeyInfo, &'static str> {
-        let (key, sign) = Self::split_key_sign(full_key)?;
-        self.verify_sign(&key, &sign)?;
-        let user_id = Self::read_user_id(&key);
-        let is_sub_key = is_sub_key(&key);
-        Ok(ApiKeyInfo {
-            key,
-            user_id,
-            is_sub_key,
-        })
-    }
-
     fn read_user_id(key: &RandBytes) -> u32 {
         u32::from_be_bytes([key[0], key[1], key[2], key[3]])
     }
@@ -127,16 +136,6 @@ impl HMACKey {
         } else {
             Ok(())
         }
-    }
-
-    /// This not only verifies the signature, but also verifies that
-    /// the api key belongs to a certain user id.
-    pub fn verify(&self, user_id: u32, full_key: &str) -> Result<ApiKeyInfo, &'static str> {
-        let key = self.verify_without_check_user(full_key)?;
-        if key.user_id != user_id {
-            return Err("Api key does not belong to user");
-        }
-        Ok(key)
     }
 
     #[inline]
