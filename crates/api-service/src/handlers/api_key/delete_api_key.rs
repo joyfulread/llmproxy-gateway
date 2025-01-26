@@ -12,14 +12,20 @@ use serde::Serialize;
 
 use crate::{auth_middleware::UserId, AppState, API_KEY_SECRET};
 
+// queries
+
 use super::ApiKeyQuery;
 
+// db-queries
+
 #[derive(Serialize)]
-pub struct DeleteApiKey {
+pub struct DeleteApiKeyQueryDB {
     user_id: u32,
     api_key_id: RandBytes,
     delete_apikey_cooldown: Option<Duration>,
 }
+
+// handlers
 
 pub async fn delete_api_key(
     State(app): State<AppState>,
@@ -39,7 +45,7 @@ pub async fn delete_api_key(
         .request_json(
             Method::DELETE,
             &DB_DELETE_API_KEY,
-            &DeleteApiKey {
+            &DeleteApiKeyQueryDB {
                 user_id,
                 api_key_id: api_key.key,
                 delete_apikey_cooldown,
