@@ -16,6 +16,7 @@ pub(crate) struct PayAmount {
 }
 
 #[derive(Deserialize)]
+#[serde(transparent)]
 struct AccumulatedTopup(Decimal);
 
 impl AppState {
