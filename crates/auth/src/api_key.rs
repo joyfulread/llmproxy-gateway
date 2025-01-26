@@ -51,11 +51,11 @@ impl HMACKey {
     }
 
     pub fn new_main_api_key<R: Rng>(&self, user_id: u32, rng: &mut R) -> ApiKey {
-        self.new_api_key(user_id, false, rng)
+        self.new_api_key::<false, _>(user_id, rng)
     }
 
     pub fn new_sub_api_key<R: Rng>(&self, user_id: u32, rng: &mut R) -> ApiKey {
-        self.new_api_key(user_id, true, rng)
+        self.new_api_key::<true, _>(user_id, rng)
     }
 
     pub fn verify_without_check_user(&self, full_key: &str) -> Result<ApiKeyInfo, &'static str> {
@@ -80,18 +80,18 @@ impl HMACKey {
         Ok(key)
     }
 
-    #[inline]
-    fn new_api_key<R: Rng>(&self, user_id: u32, is_sub_key: bool, rng: &mut R) -> ApiKey {
+    #[inline(always)]
+    fn new_api_key<const SUB_KEY: bool, R: Rng>(&self, user_id: u32, rng: &mut R) -> ApiKey {
         let mut rand_bytes = [0u8; SECRET_LEN];
         Self::write_user_id(&mut rand_bytes, user_id);
-        Self::write_is_sub_key(&mut rand_bytes, is_sub_key);
+        Self::write_is_sub_key(&mut rand_bytes, SUB_KEY);
         Self::write_rand_bytes(&mut rand_bytes, rng);
         let sign: RandBytes = self.sign(&rand_bytes);
         let full_key = Self::full_string_key(&rand_bytes, &sign);
         ApiKey {
             key: rand_bytes,
             user_id,
-            is_sub_key,
+            is_sub_key: SUB_KEY,
             full_key,
         }
     }
@@ -177,7 +177,11 @@ mod tests {
             let mut rng = rand::thread_rng();
             let is_sub_key = rng.gen();
             let user_id: u32 = rng.gen();
-            let api_key = key.new_api_key(user_id, is_sub_key, &mut rng);
+            let api_key = if is_sub_key {
+                key.new_sub_api_key(user_id, &mut rng)
+            } else {
+                key.new_main_api_key(user_id, &mut rng)
+            };
             let full_key = api_key.full_key.clone();
             assert_eq!(full_key.len(), 87);
             let api_key = key.verify(user_id, &full_key).unwrap();
