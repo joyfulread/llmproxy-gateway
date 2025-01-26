@@ -5,21 +5,21 @@ use hyper::Method;
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
-use crate::{AppState, CONF};
+use crate::{handlers::payment::topup_cb::FinalizeResponse, AppState, CONF};
 
 const SUBJECT: &str = "成功充值🎉";
 
 impl AppState {
-    pub async fn send_topup_email(
+    pub(crate) async fn send_topup_email(
         &self,
-        to_mail: &str,
-        topup_amount: &Decimal,
         order_id: &Uuid,
-        credit: &Decimal,
-        total_credit: &Decimal,
+        finalize: &FinalizeResponse,
     ) -> Result<(), ()> {
-        let Ok(to_address) = to_mail.parse() else {
-            log::error!("invalid mail address: {}", to_mail);
+        let Ok(to_address) = finalize.email.parse() else {
+            log::error!(
+                "failed to send topup email: invalid mail address ({})",
+                finalize.email
+            );
             return Err(());
         };
         let rsp = self
@@ -31,7 +31,12 @@ impl AppState {
                     from: CONF.support_mailbox.clone(),
                     to: Mailbox::new(None, to_address),
                     subject: SUBJECT.into(),
-                    body: topup_mail_body(topup_amount, order_id, credit, total_credit),
+                    body: topup_mail_body(
+                        &finalize.topup_amount,
+                        order_id,
+                        &finalize.credit,
+                        &finalize.total_credit,
+                    ),
                 },
             )
             .await;

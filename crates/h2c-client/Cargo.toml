@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+http-body-util.workspace = true
 tokio.workspace = true
 tower.workspace = true
 net-parse.workspace = true
@@ -15,6 +16,8 @@ log = { workspace = true, optional = true }
 mime = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+
+http-body = "1.0.1"
 
 [features]
 default = ["axum-utils"]

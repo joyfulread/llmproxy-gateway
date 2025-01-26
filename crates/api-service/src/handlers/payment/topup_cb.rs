@@ -4,9 +4,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use endpoints::DB_FINALIZE_PAYMENT;
-use h2c_client::utils::AxumHttpClient as _;
-use h5zhifu::verify_notification_signature;
-use http_body_util::BodyExt;
+use h2c_client::{parse_json_rsp, utils::AxumHttpClient as _};
+use h5zhifu::{verify_notification_signature, Notification};
 use hyper::{Method, StatusCode};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -22,41 +21,39 @@ pub struct PayData {
 
 #[derive(Deserialize)]
 pub struct FinalizeResponse {
-    email: String,
-    topup_amount: Decimal,
-    credit: Decimal,
-    total_credit: Decimal,
+    pub email: String,
+    pub topup_amount: Decimal,
+    pub credit: Decimal,
+    pub total_credit: Decimal,
 }
 
+/// This is used for serializing complete topup data in DB.
 #[derive(Serialize, Debug)]
 pub enum PaymentData<'a> {
     H5ZhifuNotificationV1(&'a h5zhifu::Notification<'a>),
 }
 
-pub async fn topup_account_cb(State(app): State<AppState>, body: Bytes) -> Response {
-    let notification =
-        match verify_notification_signature(&body, &PAYMENT_CONFIG.h5_zhifu.app_secret) {
-            Ok(notification) => notification,
-            Err(rsp) => return rsp,
-        };
+// handlers
 
-    let payment_data =
-        match serde_json::to_string(&PaymentData::H5ZhifuNotificationV1(&notification)) {
-            Ok(payment_data) => payment_data,
-            Err(error) => {
-                log::error!("failed to serialize payment data: {}", error);
-                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-            }
-        };
+pub async fn topup_account_cb(
+    State(app): State<AppState>,
+    body: Bytes,
+) -> Result<Response, Response> {
+    let notification = verify_notification_signature(&body, &PAYMENT_CONFIG.h5_zhifu.app_secret)?;
+    let payment_data = get_payment_data_str(&notification)?;
+    let pay_id = get_pay_id(&notification)?;
+    let finalize = finalize_payment_db(&app, pay_id, payment_data).await?;
+    let _ = app.send_topup_email(&pay_id, &finalize).await;
+    Ok((StatusCode::OK, "success").into_response())
+}
 
-    let pay_id = match Uuid::parse_str(notification.out_trade_no) {
-        Ok(pay_id) => pay_id,
-        Err(error) => {
-            log::error!("failed to parse pay_id: {}", error);
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-    };
+// utils
 
+async fn finalize_payment_db(
+    app: &AppState,
+    pay_id: Uuid,
+    payment_data: String,
+) -> Result<FinalizeResponse, Response> {
     let rsp = app
         .db_client
         .request_json(
@@ -68,34 +65,33 @@ pub async fn topup_account_cb(State(app): State<AppState>, body: Bytes) -> Respo
             },
         )
         .await;
-
     if rsp.status().is_success() {
-        let Ok(finalize) = decode_finalize_response(rsp).await else {
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        };
-        let _ = app
-            .send_topup_email(
-                &finalize.email,
-                &finalize.topup_amount,
-                &pay_id,
-                &finalize.credit,
-                &finalize.total_credit,
-            )
-            .await;
-        (StatusCode::OK, "success").into_response()
+        let finalize = parse_json_rsp(rsp.into_body()).await?;
+        Ok(finalize)
     } else {
-        rsp.status().into_response()
+        Err(rsp.status().into_response())
     }
 }
 
-async fn decode_finalize_response(finalize_rsp: Response) -> Result<FinalizeResponse, ()> {
-    let Ok(db_bytes) = finalize_rsp.into_body().into_data_stream().collect().await else {
-        log::error!("error reading json from finalize response");
-        return Err(());
+fn get_payment_data_str(notification: &Notification<'_>) -> Result<String, Response> {
+    let payment_data =
+        match serde_json::to_string(&PaymentData::H5ZhifuNotificationV1(notification)) {
+            Ok(payment_data) => payment_data,
+            Err(error) => {
+                log::error!("failed to serialize payment data: {}", error);
+                return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+            }
+        };
+    Ok(payment_data)
+}
+
+fn get_pay_id(notification: &Notification<'_>) -> Result<Uuid, Response> {
+    let pay_id = match Uuid::parse_str(notification.out_trade_no) {
+        Ok(pay_id) => pay_id,
+        Err(error) => {
+            log::error!("failed to parse pay_id: {}", error);
+            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+        }
     };
-    let Ok(rsp) = serde_json::from_slice(&db_bytes.to_bytes()) else {
-        log::error!("error decoding json from finalize response");
-        return Err(());
-    };
-    Ok(rsp)
+    Ok(pay_id)
 }

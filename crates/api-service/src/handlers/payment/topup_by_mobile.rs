@@ -3,22 +3,18 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use h5zhifu::UnsignedRequest;
+use h5zhifu::{ResponseDataMobile, UnsignedRequest};
 use hyper::StatusCode;
 use rust_decimal::Decimal;
 use serde::Serialize;
 use uuid::Uuid;
 
 use crate::{
-    auth_middleware::UserId,
-    handlers::{
-        payment::{create_pending_payment, query_price::query_pay_amount},
-        CreatePendingPayment,
-    },
-    AppState, PAYMENT_CALLBACK, PAYMENT_CONFIG, PAYMENT_CREATE_ORDER_MOBILE,
+    auth_middleware::UserId, AppState, PAYMENT_CALLBACK, PAYMENT_CONFIG,
+    PAYMENT_CREATE_ORDER_MOBILE,
 };
 
-use super::TopupRequest;
+use super::{utils::CreateOrderInfo, TopupRequest, PAY_TYPE_WECHAT};
 
 #[derive(Serialize)]
 struct TopupAccountMobileResponse<'a> {
@@ -33,53 +29,22 @@ pub async fn topup_account_mobile(
     State(app): State<AppState>,
     UserId(user_id): UserId,
     Json(topup): Json<TopupRequest>,
-) -> Response {
-    let pay_amount = match query_pay_amount(&app, user_id, &topup).await {
-        Ok(pay_amount) => pay_amount,
-        Err(err) => return err,
-    };
-
-    const PAY_TYPE: &str = "wechat";
-    let order_id = uuid::Uuid::now_v7();
-    if let Err(rsp) = create_pending_payment(
+) -> Result<Response, Response> {
+    let pay_amount = app.query_pay_amount(user_id, &topup).await?;
+    let order_id = app
+        .create_pending_payment(user_id, &topup.as_usd_cent())
+        .await?;
+    let create_order_response = create_order_h5zhifu_mobile(
         &app,
-        CreatePendingPayment {
-            id: &order_id,
-            user_id,
-            topup_usd_cent: topup.as_usd_cent(),
+        &CreateOrderInfo {
+            pay_amount: &pay_amount,
+            topup: &topup,
+            order_id: &order_id,
         },
     )
-    .await
-    {
-        return rsp;
-    }
-    let create_order_response = match h5zhifu::create_order_mobile(
-        &app.http_client,
-        &PAYMENT_CREATE_ORDER_MOBILE,
-        UnsignedRequest {
-            amount: pay_amount.amount_cny_fen,
-            app_id: PAYMENT_CONFIG.h5_zhifu.app_id,
-            description: topup.as_str(),
-            notify_url: &PAYMENT_CALLBACK,
-            out_trade_no: &order_id.to_string(),
-            pay_type: PAY_TYPE,
-        },
-        &PAYMENT_CONFIG.h5_zhifu.app_secret,
-    )
-    .await
-    {
-        Ok(Some(rsp)) => rsp,
-        Ok(None) => {
-            // has already logged
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-        Err(err) => {
-            log::error!("error creating order {}", err);
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-    };
+    .await?;
 
-    (
+    Ok((
         StatusCode::OK,
         Json(TopupAccountMobileResponse {
             order_id: &order_id,
@@ -89,5 +54,38 @@ pub async fn topup_account_mobile(
             jump_url: &create_order_response.jump_url,
         }),
     )
-        .into_response()
+        .into_response())
+}
+
+// utils
+
+async fn create_order_h5zhifu_mobile(
+    app: &AppState,
+    info: &CreateOrderInfo<'_>,
+) -> Result<ResponseDataMobile, Response> {
+    match h5zhifu::create_order_mobile(
+        &app.http_client,
+        &PAYMENT_CREATE_ORDER_MOBILE,
+        UnsignedRequest {
+            amount: info.pay_amount.amount_cny_fen,
+            app_id: PAYMENT_CONFIG.h5_zhifu.app_id,
+            description: info.topup.as_str(),
+            notify_url: &PAYMENT_CALLBACK,
+            out_trade_no: &info.order_id.to_string(),
+            pay_type: PAY_TYPE_WECHAT,
+        },
+        &PAYMENT_CONFIG.h5_zhifu.app_secret,
+    )
+    .await
+    {
+        Ok(Some(rsp)) => Ok(rsp),
+        Ok(None) => {
+            log::error!("error creating order got None data");
+            Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
+        }
+        Err(err) => {
+            log::error!("error creating order {}", err);
+            Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
+        }
+    }
 }

@@ -2,13 +2,19 @@ mod connector;
 #[cfg(feature = "axum-utils")]
 pub mod utils;
 
+use axum::response::IntoResponse;
 use connector::H2cConnector;
-use hyper::body::Body;
+use http_body_util::BodyExt;
+use hyper::{
+    body::{Body, Buf},
+    StatusCode,
+};
 use hyper_util::{
     client::legacy::Client,
     rt::{TokioExecutor, TokioTimer},
 };
-use std::time::Duration;
+use serde::de::DeserializeOwned;
+use std::{any::type_name, time::Duration};
 
 pub struct ClientConfig {
     h2_keep_alive_timeout: Duration,
@@ -47,4 +53,24 @@ where
         .http2_keep_alive_interval(config.h2_keep_alive_interval)
         .build(H2cConnector::new(addr)?);
     Ok(client)
+}
+
+/// Always use with a locally defined type for better error tracking!
+pub async fn parse_json_rsp<T, B>(body: B) -> Result<T, axum::response::Response>
+where
+    T: DeserializeOwned,
+    B: http_body::Body,
+    B::Error: std::fmt::Display,
+{
+    let reader = match body.collect().await {
+        Ok(data) => data.aggregate().reader(),
+        Err(e) => {
+            log::error!("failed to read body parsing {}: {}", type_name::<T>(), e);
+            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+        }
+    };
+    serde_json::from_reader(reader).map_err(|e| {
+        log::error!("failed to parse json as {}: {}", type_name::<T>(), e);
+        StatusCode::INTERNAL_SERVER_ERROR.into_response()
+    })
 }

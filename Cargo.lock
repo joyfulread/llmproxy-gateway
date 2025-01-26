@@ -162,7 +162,6 @@ dependencies = [
  "h2c-client",
  "h2c-server",
  "h5zhifu",
- "http-body-util",
  "hyper",
  "image",
  "log",
@@ -1521,6 +1520,8 @@ name = "h2c-client"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "http-body",
+ "http-body-util",
  "hyper",
  "hyper-util",
  "log",
@@ -3149,6 +3150,7 @@ dependencies = [
  "env_logger",
  "eventsource-stream",
  "futures",
+ "h2c-client",
  "http-body-util",
  "hyper",
  "hyper-util",
