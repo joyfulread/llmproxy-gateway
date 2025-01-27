@@ -100,7 +100,7 @@ pingora-proxy = { git = "https://github.com/Congyuwang/pingora", features = [
 ], rev = "541090fe22638d00a27119c492fca3540f19b830" }
 qrcode = { version = "0.14", default-features = false, features = ["image"] }
 quinn = "0.11.5"
-rand = "0.8"
+rand = "0.9"
 redis = { version = "0.26.1", features = ["tokio-comp"] }
 reqwest = { version = "0.12", default-features = false, features = [
     "http2",
