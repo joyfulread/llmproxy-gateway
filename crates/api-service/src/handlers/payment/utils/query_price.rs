@@ -27,18 +27,31 @@ impl AppState {
     ) -> Result<PayAmount, Response> {
         let accu_topup = get_accumulated_topup(self, user_id).await?;
         let cny_fen = self.exch_rate.usd_cent_to_rmb_fen(topup.as_usd_cent());
-        let Some(service_fee_rate) = self.service_fee_policy.get_policy(&accu_topup) else {
-            log::error!("failed to get service fee policy");
-            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
-        };
-        let Some(amount_cny_fen) = (cny_fen * service_fee_rate).ceil().to_u64() else {
-            log::error!("failed to calculate CNY fen amount, overflow");
-            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
-        };
+        let service_fee_rate = self.get_service_fee_rate(&accu_topup)?;
+        let amount_cny_fen = Self::compute_payment_amount_cny_fen(cny_fen, service_fee_rate)?;
         Ok(PayAmount {
             amount_cny_fen,
             service_fee_rate,
         })
+    }
+
+    fn get_service_fee_rate(&self, accu_topup: &Decimal) -> Result<Decimal, Response> {
+        let Some(service_fee_rate) = self.service_fee_policy.get_policy(accu_topup) else {
+            log::error!("failed to get service fee policy");
+            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+        };
+        Ok(service_fee_rate)
+    }
+
+    fn compute_payment_amount_cny_fen(
+        cny_fen: Decimal,
+        service_fee_rate: Decimal,
+    ) -> Result<u64, Response> {
+        let Some(amount_cny_fen) = (cny_fen * service_fee_rate).ceil().to_u64() else {
+            log::error!("failed to calculate CNY fen amount, overflow");
+            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+        };
+        Ok(amount_cny_fen)
     }
 }
 
