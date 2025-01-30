@@ -47,11 +47,17 @@ pub async fn topup_sub_api_key(
 
     deduct_credit_fail_if_insufficient_txn(&txn, topup.user_id, topup.amount)
         .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::PAYMENT_REQUIRED))?;
+        .map_err(|ref e| {
+            log::error!("failed to deduct account credit: {e}");
+            handle_sql_error(e, StatusCode::PAYMENT_REQUIRED)
+        })?;
 
     topup_sub_api_key_txn(&txn, &topup.api_key_id, topup.amount)
         .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::BAD_REQUEST))?;
+        .map_err(|ref e| {
+            log::error!("failed to top up sub api key: {e}");
+            handle_sql_error(e, StatusCode::BAD_REQUEST)
+        })?;
 
     commit_txn(txn).await?;
 

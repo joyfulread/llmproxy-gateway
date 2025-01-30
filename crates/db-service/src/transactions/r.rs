@@ -37,7 +37,10 @@ pub async fn get_transactions_by_user_id(
         .unwrap_or_else(|| Local::now().naive_local().date());
     let tx = find_transactions_by_user_id_txn(&db, date, query)
         .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+        .map_err(|ref e| {
+            log::error!("failed to find transactions by user id: {e}");
+            handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+        })?;
     Ok((StatusCode::OK, Json(tx)).into_response())
 }
 

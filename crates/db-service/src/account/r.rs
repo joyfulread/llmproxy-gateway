@@ -31,9 +31,10 @@ pub async fn get_account(
     user_id: Bytes,
 ) -> Result<Response, Response> {
     let user_id = get_user_id_from_bytes(user_id)?;
-    let account = get_account_txn(&db, user_id)
-        .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+    let account = get_account_txn(&db, user_id).await.map_err(|ref e| {
+        log::error!("error getting account info: {e}");
+        handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+    })?;
     Ok((StatusCode::OK, Json(account)).into_response())
 }
 
@@ -70,7 +71,10 @@ pub async fn get_accumulated_topup(
     let user_id = get_user_id_from_bytes(user_id)?;
     let acc_topup = get_accumulated_topup_txn(&db, user_id as i32)
         .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+        .map_err(|ref e| {
+            log::error!("error getting accumulaterd topup: {e}");
+            handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+        })?;
     Ok((StatusCode::OK, Json(acc_topup)).into_response())
 }
 

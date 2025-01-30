@@ -38,9 +38,10 @@ pub async fn create_main_api_key(
     State(db): State<DatabaseConnection>,
     Json(create): Json<CreateApiKey>,
 ) -> Result<Response, Response> {
-    create_api_key_txn(&db, create)
-        .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::PAYMENT_REQUIRED))?;
+    create_api_key_txn(&db, create).await.map_err(|ref e| {
+        log::error!("error creating api key: {e}");
+        handle_sql_error(e, StatusCode::PAYMENT_REQUIRED)
+    })?;
     Ok(StatusCode::CREATED.into_response())
 }
 
@@ -52,11 +53,17 @@ pub async fn create_sub_api_key(
 
     deduct_credit_fail_if_insufficient_txn(&txn, create.user_id, create.initial_credit)
         .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::PAYMENT_REQUIRED))?;
+        .map_err(|ref e| {
+            log::error!("error deduct account credit: {e}");
+            handle_sql_error(e, StatusCode::PAYMENT_REQUIRED)
+        })?;
 
     create_sub_api_key_txn(&txn, create)
         .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::PAYMENT_REQUIRED))?;
+        .map_err(|ref e| {
+            log::error!("error create sub api key: {e}");
+            handle_sql_error(e, StatusCode::PAYMENT_REQUIRED)
+        })?;
 
     commit_txn(txn).await?;
 

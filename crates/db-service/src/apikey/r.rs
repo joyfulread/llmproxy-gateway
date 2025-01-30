@@ -39,9 +39,10 @@ pub async fn list_api_keys(
     user_id: Bytes,
 ) -> Result<Response, Response> {
     let user_id = get_user_id_from_bytes(user_id)?;
-    let api_keys = list_api_keys_txn(&db, user_id)
-        .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+    let api_keys = list_api_keys_txn(&db, user_id).await.map_err(|ref e| {
+        log::error!("failed to list api keys: {e}");
+        handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+    })?;
     Ok((StatusCode::OK, Json(api_keys)).into_response())
 }
 
@@ -51,9 +52,10 @@ pub async fn get_api_key_details(
     api_key_id: Bytes,
 ) -> Result<Response, Response> {
     let api_key_id = get_api_key_id_from_bytes(api_key_id)?;
-    let api_key = find_api_key_txn(&db, &api_key_id)
-        .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+    let api_key = find_api_key_txn(&db, &api_key_id).await.map_err(|ref e| {
+        log::error!("failed to find api key: {e}");
+        handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+    })?;
     Ok((StatusCode::OK, Json(api_key)).into_response())
 }
 

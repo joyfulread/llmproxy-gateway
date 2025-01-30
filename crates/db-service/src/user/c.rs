@@ -36,7 +36,10 @@ pub async fn create_user(
 
     create_account_txn(&txn, new_user.id as u32)
         .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+        .map_err(|ref e| {
+            log::error!("failed to create account (txn): {e}");
+            handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+        })?;
 
     commit_txn(txn).await?;
 

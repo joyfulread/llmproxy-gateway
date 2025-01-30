@@ -71,7 +71,10 @@ pub async fn create_pending_transaction(
         create.minimum_credit,
     )
     .await
-    .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+    .map_err(|ref e| {
+        log::error!("failed to create pending transaction: {e}");
+        handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+    })?;
 
     commit_txn(txn).await?;
 
@@ -113,7 +116,10 @@ async fn try_deduct_minimal_credit_txn<C: ConnectionTrait>(
     } else {
         deduct_credit_fail_if_insufficient_txn(txn, create.user_id, create.minimum_credit).await
     }
-    .map_err(|ref e| handle_sql_error(e, StatusCode::PAYMENT_REQUIRED))?;
+    .map_err(|ref e| {
+        log::error!("failed to deduct minimal credit: {e}");
+        handle_sql_error(e, StatusCode::PAYMENT_REQUIRED)
+    })?;
     Ok(())
 }
 

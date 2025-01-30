@@ -56,7 +56,7 @@ pub fn handle_sql_error(e: &DbErr, custom_code: StatusCode) -> Response {
             }
         }
         DbErr::RecordNotFound(msg) => {
-            log::error!("error not found DB: {msg}");
+            log::error!("error not found in DB: {msg}");
             StatusCode::NOT_FOUND.into_response()
         }
         _ => {

@@ -38,14 +38,20 @@ pub async fn finalize_payment(
 
     let pending_payment = get_pending_payment_txn(&txn, &pay_data.id)
         .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+        .map_err(|ref e| {
+            log::error!("failed to get pending payment: {e}");
+            handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+        })?;
 
     let usd_amount = pending_payment.topup_usd_cent / Decimal::new(100, 0);
     let user_id = pending_payment.user_id;
 
     topup_account_txn(&txn, user_id, usd_amount)
         .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+        .map_err(|ref e| {
+            log::error!("failed to top up account (tx): {e}");
+            handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+        })?;
 
     create_payment_txn(
         &txn,
@@ -55,11 +61,17 @@ pub async fn finalize_payment(
         pay_data.data,
     )
     .await
-    .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+    .map_err(|ref e| {
+        log::error!("failed to create payment: {e}");
+        handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+    })?;
 
     delete_pending_payment_txn(&txn, &pay_data.id)
         .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+        .map_err(|ref e| {
+            log::error!("failed to delete payment: {e}");
+            handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+        })?;
 
     let response = respond_with_user_info(&txn, user_id, usd_amount).await?;
 
@@ -75,7 +87,10 @@ async fn respond_with_user_info<C: ConnectionTrait>(
 ) -> Result<Response, Response> {
     let query_user = get_account_txn(txn, user_id as u32)
         .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+        .map_err(|ref e| {
+            log::error!("failed get account: {e}");
+            handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+        })?;
 
     Ok((
         StatusCode::OK,

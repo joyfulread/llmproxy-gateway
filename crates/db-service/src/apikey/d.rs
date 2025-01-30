@@ -27,9 +27,10 @@ pub async fn delete_api_key(
 ) -> Result<Response, Response> {
     let txn = begin_txn(&db).await?;
 
-    let credit = delete_api_key_txn(&txn, &delete)
-        .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::BAD_REQUEST))?;
+    let credit = delete_api_key_txn(&txn, &delete).await.map_err(|ref e| {
+        log::error!("error deleting api key {e}");
+        handle_sql_error(e, StatusCode::BAD_REQUEST)
+    })?;
 
     add_to_account_credits_txn(
         &txn,
@@ -38,9 +39,9 @@ pub async fn delete_api_key(
         Decimal::ZERO,
     )
     .await
-    .map_err(|e| {
-        log::error!("Failed to refund credit on api deletion: {:?}", e);
-        StatusCode::INTERNAL_SERVER_ERROR.into_response()
+    .map_err(|ref e| {
+        log::error!("Failed to refund credit on api deletion: {e}");
+        handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
     })?;
 
     commit_txn(txn).await?;

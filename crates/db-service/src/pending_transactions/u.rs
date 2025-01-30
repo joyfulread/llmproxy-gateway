@@ -45,7 +45,10 @@ pub async fn freeze_credit(
 
     match add_to_pending_transaction(&txn, freeze.txid, freeze.amount).await {
         Ok(UpdateResult { rows_affected: 0 }) => Err(StatusCode::NOT_FOUND.into_response()),
-        Err(ref e) => Err(handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)),
+        Err(ref e) => {
+            log::error!("failed to add to pending transaction: {e}");
+            Err(handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))
+        }
         _ => {
             commit_txn(txn).await?;
             Ok(StatusCode::OK.into_response())

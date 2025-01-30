@@ -38,7 +38,10 @@ pub async fn get_daily_usage(
         query.end_date_inclusive,
     )
     .await
-    .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+    .map_err(|ref e| {
+        log::error!("failed to get daily usage: {e}");
+        handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+    })?;
     Ok((StatusCode::OK, Json(daily_usage)).into_response())
 }
 

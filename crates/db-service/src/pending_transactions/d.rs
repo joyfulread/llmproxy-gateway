@@ -100,11 +100,17 @@ pub async fn finalize_transaction(
 
     deduct_account(&txn, freeze_amount, &finalize)
         .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+        .map_err(|ref e| {
+            log::error!("failed to deduct account: {e}");
+            handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+        })?;
 
     upsert_user_daily_usage_txn(&db, user_id, finalize.token_cost, finalize.data_cost)
         .await
-        .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+        .map_err(|ref e| {
+            log::error!("failed to upsert user dialy usage: {e}");
+            handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+        })?;
 
     create_transaction(&txn, finalize).await.map_err(|e| {
         log::error!("error creating transaction: {e}");
