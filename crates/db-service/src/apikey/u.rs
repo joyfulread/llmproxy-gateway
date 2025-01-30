@@ -6,9 +6,8 @@ use entity::prelude::ApiKey;
 use sea_orm::{prelude::*, ExecResult, Statement, UpdateResult};
 use serde::Deserialize;
 
-use crate::account::deduct_account_txn;
-use crate::utils::handle_sql_error;
-use crate::{begin_txn, commit_txn};
+use crate::account::deduct_credit_fail_if_insufficient_txn;
+use crate::utils::{begin_txn, commit_txn, handle_sql_error};
 
 use super::ApiKeyId;
 
@@ -43,20 +42,20 @@ pub struct TopupSubApiKey {
 pub async fn topup_sub_api_key(
     State(db): State<DatabaseConnection>,
     Json(topup): Json<TopupSubApiKey>,
-) -> Response {
-    let txn = begin_txn!(db);
+) -> Result<Response, Response> {
+    let txn = begin_txn(&db).await?;
 
-    if let Err(ref e) = deduct_account_txn(&txn, topup.user_id, topup.amount).await {
-        return handle_sql_error(e, StatusCode::PAYMENT_REQUIRED);
-    }
+    deduct_credit_fail_if_insufficient_txn(&txn, topup.user_id, topup.amount)
+        .await
+        .map_err(|ref e| handle_sql_error(e, StatusCode::PAYMENT_REQUIRED))?;
 
-    if let Err(ref e) = topup_sub_api_key_txn(&txn, &topup.api_key_id, topup.amount).await {
-        return handle_sql_error(e, StatusCode::BAD_REQUEST);
-    }
+    topup_sub_api_key_txn(&txn, &topup.api_key_id, topup.amount)
+        .await
+        .map_err(|ref e| handle_sql_error(e, StatusCode::BAD_REQUEST))?;
 
-    commit_txn!(txn);
+    commit_txn(txn).await?;
 
-    StatusCode::OK.into_response()
+    Ok(StatusCode::OK.into_response())
 }
 
 async fn topup_sub_api_key_txn<C: ConnectionTrait>(
@@ -67,6 +66,7 @@ async fn topup_sub_api_key_txn<C: ConnectionTrait>(
     if amount.is_sign_negative() {
         return Err(DbErr::Custom("Cannot topup netgative amount".to_string()));
     }
+    // custom error is thrown here if api key is not found or if the api key is a main key.
     let stmt = Statement::from_sql_and_values(
         txn.get_database_backend(),
         r#"CALL topup_sub_api_key(?, ?)"#,
@@ -115,7 +115,7 @@ DEDUCT
 */
 
 /// Throws 45000 if credit insufficient.
-pub(crate) async fn deduct_sub_api_key_txn<C: ConnectionTrait>(
+pub(crate) async fn deduct_sub_api_key_fail_if_insufficient_txn<C: ConnectionTrait>(
     txn: &C,
     id: ApiKeyId,
     amount: Decimal,

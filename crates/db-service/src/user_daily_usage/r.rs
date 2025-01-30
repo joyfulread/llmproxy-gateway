@@ -9,6 +9,8 @@ use entity::{prelude::UserDailyUsage, user_daily_usage};
 use sea_orm::{prelude::*, FromQueryResult, QueryOrder, QuerySelect};
 use serde::{Deserialize, Serialize};
 
+use crate::utils::handle_sql_error;
+
 const HARD_LIMIT: u64 = 128;
 
 #[derive(Deserialize)]
@@ -28,21 +30,16 @@ pub struct DailyUsage {
 pub async fn get_daily_usage(
     State(db): State<DatabaseConnection>,
     Json(query): Json<DailyUsageQuery>,
-) -> Response {
-    let result = get_user_daily_usage_txn(
+) -> Result<Response, Response> {
+    let daily_usage = get_user_daily_usage_txn(
         &db,
         query.user_id,
         query.start_date_inclusive,
         query.end_date_inclusive,
     )
-    .await;
-    match result {
-        Ok(daily_usage) => (StatusCode::OK, Json(daily_usage)).into_response(),
-        Err(e) => {
-            log::error!("error querying daily usage: {e}");
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        }
-    }
+    .await
+    .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+    Ok((StatusCode::OK, Json(daily_usage)).into_response())
 }
 
 async fn get_user_daily_usage_txn<C: ConnectionTrait>(

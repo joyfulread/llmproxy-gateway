@@ -11,11 +11,10 @@ use serde::Deserialize;
 use crate::{
     account::add_to_account_credits_txn,
     apikey::{add_to_sub_api_key_txn, ApiKeyId},
-    begin_txn, commit_txn,
     pending_transactions::get_pending_tx,
     transactions::{create_transaction, ApiKeyInfo},
     user_daily_usage::upsert_user_daily_usage_txn,
-    utils::handle_sql_error,
+    utils::{begin_txn, commit_txn, handle_sql_error},
 };
 
 use super::{get_all_txid_older_than, get_freeze_credit};
@@ -78,94 +77,108 @@ pub(crate) async fn refund_pending_transaction_internal(
 
 #[derive(Deserialize)]
 pub struct Finalize {
-    txid: u64,
-    api_key_info: ApiKeyInfo,
-    model: String,
-    prompt_tokens: u32,
-    completion_tokens: u32,
-    data_usage: u32,
-    token_cost: Decimal,
-    data_cost: Decimal,
+    pub txid: u64,
+    pub api_key_info: ApiKeyInfo,
+    pub model: String,
+    pub prompt_tokens: u32,
+    pub completion_tokens: u32,
+    pub data_usage: u32,
+    pub token_cost: Decimal,
+    pub data_cost: Decimal,
 }
 
 pub async fn finalize_transaction(
     State(db): State<DatabaseConnection>,
     Json(finalize): Json<Finalize>,
-) -> Response {
-    let txn = begin_txn!(db);
+) -> Result<Response, Response> {
+    let txn = begin_txn(&db).await?;
 
-    let freeze_amount = match get_freeze_credit(&txn, finalize.txid).await {
-        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
-        Ok(Some(freeze_amount)) => freeze_amount,
+    let freeze_amount = get_freeze_credit_txn(&txn, &finalize).await?;
+
+    let txid = finalize.txid;
+    let user_id = finalize.api_key_info.user_id;
+
+    deduct_account(&txn, freeze_amount, &finalize)
+        .await
+        .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+
+    upsert_user_daily_usage_txn(&db, user_id, finalize.token_cost, finalize.data_cost)
+        .await
+        .map_err(|ref e| handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))?;
+
+    create_transaction(&txn, finalize).await.map_err(|e| {
+        log::error!("error creating transaction: {e}");
+        StatusCode::INTERNAL_SERVER_ERROR.into_response()
+    })?;
+
+    delete_pending_transaction(&txn, txid).await.map_err(|e| {
+        log::error!("error deleting pending transaction: {e}");
+        StatusCode::INTERNAL_SERVER_ERROR.into_response()
+    })?;
+
+    commit_txn(txn).await?;
+
+    Ok(StatusCode::OK.into_response())
+}
+
+async fn deduct_account<C: ConnectionTrait>(
+    txn: &C,
+    freeze_amount: Decimal,
+    finalize: &Finalize,
+) -> Result<(), DbErr> {
+    let total_spending = finalize.data_cost + finalize.token_cost;
+    let api_key_info = &finalize.api_key_info;
+    let freeze_return_amount = freeze_amount - total_spending;
+    if api_key_info.is_sub_key {
+        return_freeze_of_sub_key_credit(txn, api_key_info, total_spending, freeze_return_amount)
+            .await
+    } else {
+        return_freeze_of_main_key_credit(
+            txn,
+            api_key_info.user_id,
+            total_spending,
+            freeze_return_amount,
+        )
+        .await
+    }
+}
+
+async fn return_freeze_of_main_key_credit<C: ConnectionTrait>(
+    txn: &C,
+    user_id: u32,
+    total_spending: Decimal,
+    freeze_return_amount: Decimal,
+) -> Result<(), DbErr> {
+    // subtract from credit and total credit
+    add_to_account_credits_txn(txn, user_id, freeze_return_amount, -total_spending).await?;
+    Ok(())
+}
+
+async fn return_freeze_of_sub_key_credit<C: ConnectionTrait>(
+    txn: &C,
+    api_key_info: &ApiKeyInfo,
+    total_spending: Decimal,
+    freeze_return_amount: Decimal,
+) -> Result<(), DbErr> {
+    // subtract from sub key credit
+    add_to_sub_api_key_txn(txn, &api_key_info.key, freeze_return_amount).await?;
+    // subtract from total credit
+    add_to_account_credits_txn(txn, api_key_info.user_id, Decimal::ZERO, -total_spending).await?;
+    Ok(())
+}
+
+async fn get_freeze_credit_txn<C: ConnectionTrait>(
+    txn: &C,
+    finalize: &Finalize,
+) -> Result<Decimal, Response> {
+    match get_freeze_credit(txn, finalize.txid).await {
+        Ok(None) => Err(StatusCode::NOT_FOUND.into_response()),
+        Ok(Some(freeze_amount)) => Ok(freeze_amount),
         Err(e) => {
             log::error!("error getting freeze credit: {e}");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
         }
-    };
-
-    let api_key_info = finalize.api_key_info;
-
-    // the credits that are reverted back to the account.
-    let total_spending = finalize.data_cost + finalize.token_cost;
-    let return_amount = freeze_amount - total_spending;
-    let deduct_acount = async {
-        if api_key_info.is_sub_key {
-            // subtract from sub key credit
-            add_to_sub_api_key_txn(&txn, &api_key_info.key, return_amount)
-                .await
-                .map(|_| ())?;
-            // subtract from total credit
-            add_to_account_credits_txn(&txn, api_key_info.user_id, Decimal::ZERO, -total_spending)
-                .await
-                .map(|_| ())
-        } else {
-            // subtract from credit and total credit
-            add_to_account_credits_txn(&txn, api_key_info.user_id, return_amount, -total_spending)
-                .await
-                .map(|_| ())
-        }
-    };
-    let add_result = deduct_acount.await;
-    if let Err(e) = add_result {
-        return handle_sql_error(&e, StatusCode::BAD_REQUEST);
     }
-
-    if let Err(e) = upsert_user_daily_usage_txn(
-        &db,
-        api_key_info.user_id,
-        finalize.token_cost,
-        finalize.data_cost,
-    )
-    .await
-    {
-        log::error!("error updating daily usage: {e}");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    }
-
-    if let Err(e) = create_transaction(
-        &txn,
-        api_key_info,
-        finalize.model,
-        finalize.prompt_tokens,
-        finalize.completion_tokens,
-        finalize.data_usage,
-        finalize.token_cost,
-        finalize.data_cost,
-    )
-    .await
-    {
-        log::error!("error creating transaction: {e}");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    }
-
-    if let Err(e) = delete_pending_transaction(&txn, finalize.txid).await {
-        log::error!("error deleting pending transaction: {e}");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    }
-
-    commit_txn!(txn);
-
-    StatusCode::OK.into_response()
 }
 
 pub async fn clean_pending_tx_older_than(
