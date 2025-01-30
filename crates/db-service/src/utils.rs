@@ -12,14 +12,14 @@ use crate::apikey::ApiKeyId;
 pub async fn begin_txn(db: &DatabaseConnection) -> Result<DatabaseTransaction, Response> {
     db.begin().await.map_err(|e| {
         log::error!("error starting transaction: {e}");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        StatusCode::INTERNAL_SERVER_ERROR.into_response()
     })
 }
 
 pub async fn commit_txn(txn: DatabaseTransaction) -> Result<(), Response> {
     txn.commit().await.map_err(|e| {
         log::error!("error committing transaction: {e}");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        StatusCode::INTERNAL_SERVER_ERROR.into_response()
     })
 }
 

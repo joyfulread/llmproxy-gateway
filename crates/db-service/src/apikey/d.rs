@@ -40,7 +40,7 @@ pub async fn delete_api_key(
     .await
     .map_err(|e| {
         log::error!("Failed to refund credit on api deletion: {:?}", e);
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        StatusCode::INTERNAL_SERVER_ERROR.into_response()
     })?;
 
     commit_txn(txn).await?;

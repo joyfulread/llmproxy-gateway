@@ -59,7 +59,7 @@ pub async fn get_account_txn<C: ConnectionTrait>(
         .await?
         .map_or_else(
             || Err(DbErr::RecordNotFound("account not found".into())),
-            |info| Ok(info),
+            Ok,
         )
 }
 
@@ -87,6 +87,6 @@ pub(crate) async fn get_accumulated_topup_txn<C: ConnectionTrait>(
         .await?
         .map_or_else(
             || Err(DbErr::RecordNotFound("account not found".into())),
-            |info| Ok(info),
+            Ok,
         )
 }

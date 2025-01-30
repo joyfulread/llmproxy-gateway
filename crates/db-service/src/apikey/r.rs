@@ -97,6 +97,6 @@ async fn find_api_key_txn<C: ConnectionTrait>(
         .await?
         .map_or_else(
             || Err(DbErr::RecordNotFound("api key not found".into())),
-            |info| Ok(info),
+            Ok,
         )
 }
