@@ -137,9 +137,9 @@ fn check_credit_positive(api_key_info: &ApiKeyInfo) -> Result<(), Response> {
         .sub_api_key_credit
         .unwrap_or(api_key_info.credit);
     if credit.is_sign_positive() {
-        Err(StatusCode::PAYMENT_REQUIRED.into_response())
-    } else {
         Ok(())
+    } else {
+        Err(StatusCode::PAYMENT_REQUIRED.into_response())
     }
 }
 

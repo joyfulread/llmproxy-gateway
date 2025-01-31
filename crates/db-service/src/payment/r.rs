@@ -89,7 +89,7 @@ pub async fn get_payment_by_id(
     let payment = find_payment_by_id_txn(&db, by_id.id, by_id.user_id)
         .await
         .map_err(|ref e| {
-            log::error!("failed find payment by id: {e}");
+            log::debug!("failed find payment by id: {e}");
             handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
         })?;
     let notification_data = decode_payment_notification_data(&payment.data)?;
