@@ -61,20 +61,15 @@ pub async fn create_pending_transaction(
     try_deduct_minimal_credit_txn(&txn, &create).await?;
 
     let api_key_info = gather_api_key_info(&txn, &create.api_key_id).await?;
+    check_credit_positive(&api_key_info)?;
+    check_data_consistency(&create, &api_key_info)?;
 
-    check_api_key_info(&create, &api_key_info)?;
-
-    let pending_transaction = create_pending_transaction_txn(
-        &txn,
-        create.user_id,
-        create.api_key_id,
-        create.minimum_credit,
-    )
-    .await
-    .map_err(|ref e| {
-        log::error!("failed to create pending transaction: {e}");
-        handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
-    })?;
+    let pending_transaction = create_pending_transaction_txn(&txn, &create)
+        .await
+        .map_err(|ref e| {
+            log::error!("failed to create pending transaction: {e}");
+            handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+        })?;
 
     commit_txn(txn).await?;
 
@@ -92,14 +87,12 @@ pub async fn create_pending_transaction(
 
 async fn create_pending_transaction_txn<C: ConnectionTrait>(
     txn: &C,
-    user_id: u32,
-    api_key_id: ApiKeyId,
-    initial_frozen_credit: Decimal,
+    create: &CreatePendingTransactionRequest,
 ) -> Result<pending_transactions::Model, DbErr> {
     pending_transactions::ActiveModel {
-        user_id: Set(user_id as i32),
-        api_key_id: Set(api_key_id.to_vec()),
-        frozen_credit: Set(initial_frozen_credit),
+        user_id: Set(create.user_id as i32),
+        api_key_id: Set(create.api_key_id.to_vec()),
+        frozen_credit: Set(create.minimum_credit),
         ..Default::default()
     }
     .insert(txn)
@@ -120,15 +113,6 @@ async fn try_deduct_minimal_credit_txn<C: ConnectionTrait>(
         log::error!("failed to deduct minimal credit: {e}");
         handle_sql_error(e, StatusCode::PAYMENT_REQUIRED)
     })?;
-    Ok(())
-}
-
-fn check_api_key_info(
-    create: &CreatePendingTransactionRequest,
-    api_key_info: &ApiKeyInfo,
-) -> Result<(), Response> {
-    check_credit_positive(api_key_info)?;
-    check_data_consistency(create, api_key_info)?;
     Ok(())
 }
 
