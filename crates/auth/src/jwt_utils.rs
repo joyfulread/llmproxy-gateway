@@ -26,14 +26,14 @@ pub fn load_decoding_key<P: AsRef<Path>>(path: P) -> Result<DecodingKey, String>
 pub fn load_encoding_key<P: AsRef<Path>>(path: P) -> Result<EncodingKey, String> {
     let key = std::fs::read(path.as_ref()).map_err(|e| {
         format!(
-            "error reading jwt public key from `{}`: {}",
+            "error reading jwt private key from `{}`: {}",
             path.as_ref().display(),
             e
         )
     })?;
     let key = EncodingKey::from_ed_pem(&key).map_err(|e| {
         format!(
-            "error decoding jwt public key from `{}`: {}",
+            "error decoding jwt private key from `{}`: {}",
             path.as_ref().display(),
             e
         )

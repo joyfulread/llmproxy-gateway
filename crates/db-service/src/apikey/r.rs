@@ -9,7 +9,7 @@ use entity::{api_key, prelude::ApiKey};
 use sea_orm::{prelude::*, FromQueryResult, QuerySelect};
 use serde::Serialize;
 
-use crate::utils::{get_api_key_id_from_bytes, get_user_id_from_bytes};
+use crate::utils::{get_api_key_id_from_bytes, get_user_id_from_bytes, handle_sql_error};
 
 use super::ApiKeyId;
 
@@ -34,38 +34,29 @@ pub struct ApiKeyFullDetails {
 }
 
 /// List api keys.
-pub async fn list_api_keys(State(db): State<DatabaseConnection>, user_id: Bytes) -> Response {
-    let user_id = match get_user_id_from_bytes(user_id) {
-        Err(rsp) => return rsp,
-        Ok(user_id) => user_id,
-    };
-    let api_keys = match list_api_keys_txn(&db, user_id).await {
-        Ok(keys) => keys,
-        Err(e) => {
-            log::error!("error listing api key: {}", e);
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-    };
-    (StatusCode::OK, Json(api_keys)).into_response()
+pub async fn list_api_keys(
+    State(db): State<DatabaseConnection>,
+    user_id: Bytes,
+) -> Result<Response, Response> {
+    let user_id = get_user_id_from_bytes(user_id)?;
+    let api_keys = list_api_keys_txn(&db, user_id).await.map_err(|ref e| {
+        log::error!("failed to list api keys: {e}");
+        handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+    })?;
+    Ok((StatusCode::OK, Json(api_keys)).into_response())
 }
 
 /// Get api details.
 pub async fn get_api_key_details(
     State(db): State<DatabaseConnection>,
     api_key_id: Bytes,
-) -> Response {
-    let api_key_id = match get_api_key_id_from_bytes(api_key_id) {
-        Err(rsp) => return rsp,
-        Ok(api_key_id) => api_key_id,
-    };
-    match find_api_key_txn(&db, &api_key_id).await {
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Some(details)) => (StatusCode::OK, Json(details)).into_response(),
-        Err(e) => {
-            log::error!("error listing api key: {}", e);
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        }
-    }
+) -> Result<Response, Response> {
+    let api_key_id = get_api_key_id_from_bytes(api_key_id)?;
+    let api_key = find_api_key_txn(&db, &api_key_id).await.map_err(|ref e| {
+        log::error!("failed to find api key: {e}");
+        handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+    })?;
+    Ok((StatusCode::OK, Json(api_key)).into_response())
 }
 
 async fn list_api_keys_txn<C: ConnectionTrait>(
@@ -89,7 +80,7 @@ async fn list_api_keys_txn<C: ConnectionTrait>(
 async fn find_api_key_txn<C: ConnectionTrait>(
     txn: &C,
     api_key_id: &ApiKeyId,
-) -> Result<Option<ApiKeyFullDetails>, DbErr> {
+) -> Result<ApiKeyFullDetails, DbErr> {
     ApiKey::find()
         .filter(api_key::Column::Id.eq(api_key_id.as_ref()))
         .select_only()
@@ -105,5 +96,9 @@ async fn find_api_key_txn<C: ConnectionTrait>(
         ])
         .into_model::<ApiKeyFullDetails>()
         .one(txn)
-        .await
+        .await?
+        .map_or_else(
+            || Err(DbErr::RecordNotFound("api key not found".into())),
+            Ok,
+        )
 }

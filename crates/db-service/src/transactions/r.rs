@@ -9,7 +9,7 @@ use entity::{prelude::Transactions, transactions};
 use sea_orm::{prelude::*, FromQueryResult, QueryOrder, QuerySelect};
 use serde::{Deserialize, Serialize};
 
-use crate::apikey::ApiKeyId;
+use crate::{apikey::ApiKeyId, utils::handle_sql_error};
 
 #[derive(Deserialize)]
 pub struct ListTransactionByUserId {
@@ -20,37 +20,28 @@ pub struct ListTransactionByUserId {
     limit: u64,
 }
 
-pub async fn get_transactions_by_user_id(
-    State(db): State<DatabaseConnection>,
-    Json(query): Json<ListTransactionByUserId>,
-) -> Response {
-    let date = query
-        .date
-        .unwrap_or_else(|| Local::now().naive_local().date());
-    match find_transactions_by_user_id_txn(
-        &db,
-        query.user_id,
-        query.is_sub_key,
-        date,
-        query.id_less_than,
-        query.limit,
-    )
-    .await
-    {
-        Ok(tx) => (StatusCode::OK, Json(tx)).into_response(),
-        Err(e) => {
-            log::error!("error listing transactions: {}", e);
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        }
-    }
-}
-
 #[derive(Deserialize)]
 pub struct ListTransactionByApiKeyId {
     api_key_id: ApiKeyId,
     date: Option<NaiveDate>,
     id_less_than: Option<u64>,
     limit: u64,
+}
+
+pub async fn get_transactions_by_user_id(
+    State(db): State<DatabaseConnection>,
+    Json(query): Json<ListTransactionByUserId>,
+) -> Result<Response, Response> {
+    let date = query
+        .date
+        .unwrap_or_else(|| Local::now().naive_local().date());
+    let tx = find_transactions_by_user_id_txn(&db, date, query)
+        .await
+        .map_err(|ref e| {
+            log::error!("failed to find transactions by user id: {e}");
+            handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+        })?;
+    Ok((StatusCode::OK, Json(tx)).into_response())
 }
 
 pub async fn get_transactions_by_api_key(
@@ -105,19 +96,16 @@ pub struct TransactionInfo {
 
 pub(crate) async fn find_transactions_by_user_id_txn<C: ConnectionTrait>(
     txn: &C,
-    user_id: u32,
-    is_sub_key: Option<bool>,
     date: NaiveDate,
-    id_less_than: Option<u64>,
-    limit: u64,
+    query: ListTransactionByUserId,
 ) -> Result<Vec<TransactionInfo>, DbErr> {
     let next_day = date + Days::new(1);
     let mut query_filter = Transactions::find()
         .select_only()
         .columns(TRNASCTION_COLS)
-        .filter(transactions::Column::UserId.eq(user_id as i32));
+        .filter(transactions::Column::UserId.eq(query.user_id as i32));
 
-    if let Some(is_sub_key) = is_sub_key {
+    if let Some(is_sub_key) = query.is_sub_key {
         query_filter = query_filter.filter(transactions::Column::IsSubKey.eq(is_sub_key));
     }
 
@@ -127,13 +115,13 @@ pub(crate) async fn find_transactions_by_user_id_txn<C: ConnectionTrait>(
             .and(transactions::Column::DateTime.lt(next_day)),
     );
 
-    if let Some(id_less_than) = id_less_than {
+    if let Some(id_less_than) = query.id_less_than {
         query_filter = query_filter.filter(transactions::Column::Id.lt(id_less_than));
     }
 
     query_filter
         .order_by_desc(transactions::Column::Id)
-        .limit(limit.min(MAX_LIMIT))
+        .limit(query.limit.min(MAX_LIMIT))
         .into_model()
         .all(txn)
         .await

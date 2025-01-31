@@ -1,5 +1,6 @@
 use eventsource_stream::Eventsource;
 use futures::StreamExt;
+use h2c_client::parse_json_rsp;
 use http_body_util::{BodyExt, Full};
 use hyper::{body::Bytes, StatusCode, Version};
 use quic_proxy::{
@@ -130,14 +131,8 @@ fn test_main() {
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.version(), Version::HTTP_2);
-        let mut body = response.into_body().into_data_stream();
-        let mut all_bytes = Vec::new();
-        while let Some(Ok(bytes)) = body.next().await {
-            all_bytes.extend(bytes);
-        }
-        let http_bin_get: HttpBinGet = serde_json::from_slice(&all_bytes).unwrap();
+        let http_bin_get: HttpBinGet = parse_json_rsp(response.into_body()).await.unwrap();
         assert_eq!(http_bin_get.url, "https://postman-echo.com/get");
-        drop(body);
         drop(client);
         EP.wait_idle().await;
     });
@@ -152,14 +147,8 @@ fn test_proxy_sse() {
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.version(), Version::HTTP_2);
-        let mut body = response.into_body().into_data_stream();
-        let mut all_bytes = Vec::new();
-        while let Some(Ok(bytes)) = body.next().await {
-            all_bytes.extend(bytes);
-        }
-        let http_bin_get: HttpBinGet = serde_json::from_slice(&all_bytes).unwrap();
+        let http_bin_get: HttpBinGet = parse_json_rsp(response.into_body()).await.unwrap();
         assert!(http_bin_get.url.contains("postman-echo.com/get"));
-        drop(body);
 
         let response = client
             .get(

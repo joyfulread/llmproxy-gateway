@@ -1,6 +1,8 @@
+use auth::RandBytes;
 use axum::{
     extract::{Json, State},
-    response::Response,
+    http::StatusCode,
+    response::{IntoResponse as _, Response},
 };
 use entity::{
     account, api_key, pending_transactions,
@@ -13,10 +15,9 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    account::deduct_account_txn,
-    apikey::{deduct_sub_api_key_txn, ApiKeyId},
-    begin_txn, commit_txn,
-    utils::handle_sql_error,
+    account::deduct_credit_fail_if_insufficient_txn,
+    apikey::{deduct_sub_api_key_fail_if_insufficient_txn, ApiKeyId},
+    utils::{begin_txn, commit_txn, handle_sql_error},
 };
 
 #[derive(FromQueryResult)]
@@ -54,22 +55,100 @@ pub struct CreatePendingTransactionRequest {
 pub async fn create_pending_transaction(
     State(db): State<DatabaseConnection>,
     Json(create): Json<CreatePendingTransactionRequest>,
-) -> Response {
-    let txn = begin_txn!(db);
+) -> Result<Response, Response> {
+    let txn = begin_txn(&db).await?;
 
-    // Deduct the minimum credit from the account.
-    if create.is_sub_key {
-        if let Err(e) = deduct_sub_api_key_txn(&txn, create.api_key_id, create.minimum_credit).await
-        {
-            return handle_sql_error(&e, StatusCode::PAYMENT_REQUIRED);
-        }
-    } else if let Err(e) = deduct_account_txn(&txn, create.user_id, create.minimum_credit).await {
-        return handle_sql_error(&e, StatusCode::PAYMENT_REQUIRED);
+    try_deduct_minimal_credit_txn(&txn, &create).await?;
+
+    let api_key_info = gather_api_key_info(&txn, &create.api_key_id).await?;
+    check_credit_positive(&api_key_info)?;
+    check_data_consistency(&create, &api_key_info)?;
+
+    let pending_transaction = create_pending_transaction_txn(&txn, &create)
+        .await
+        .map_err(|ref e| {
+            log::error!("failed to create pending transaction: {e}");
+            handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+        })?;
+
+    commit_txn(txn).await?;
+
+    Ok((
+        StatusCode::CREATED,
+        Json(PendingTransactionResponse {
+            transaction_id: pending_transaction.id,
+            accumulated_topup: api_key_info.accumulated_topup,
+            sub_api_key_accumulated_topup: api_key_info.sub_api_key_accumulated_topup,
+            model_black_white_list: api_key_info.model_black_white_list,
+        }),
+    )
+        .into_response())
+}
+
+async fn create_pending_transaction_txn<C: ConnectionTrait>(
+    txn: &C,
+    create: &CreatePendingTransactionRequest,
+) -> Result<pending_transactions::Model, DbErr> {
+    pending_transactions::ActiveModel {
+        user_id: Set(create.user_id as i32),
+        api_key_id: Set(create.api_key_id.to_vec()),
+        frozen_credit: Set(create.minimum_credit),
+        ..Default::default()
     }
+    .insert(txn)
+    .await
+}
 
-    // Gather api key info.
-    let api_key_info = match ApiKey::find()
-        .filter(api_key::Column::Id.eq(create.api_key_id.as_ref()))
+async fn try_deduct_minimal_credit_txn<C: ConnectionTrait>(
+    txn: &C,
+    create: &CreatePendingTransactionRequest,
+) -> Result<(), Response> {
+    if create.is_sub_key {
+        deduct_sub_api_key_fail_if_insufficient_txn(txn, create.api_key_id, create.minimum_credit)
+            .await
+    } else {
+        deduct_credit_fail_if_insufficient_txn(txn, create.user_id, create.minimum_credit).await
+    }
+    .map_err(|ref e| {
+        log::error!("failed to deduct minimal credit: {e}");
+        handle_sql_error(e, StatusCode::PAYMENT_REQUIRED)
+    })?;
+    Ok(())
+}
+
+fn check_credit_positive(api_key_info: &ApiKeyInfo) -> Result<(), Response> {
+    let credit = api_key_info
+        .sub_api_key_credit
+        .unwrap_or(api_key_info.credit);
+    if credit.is_sign_positive() {
+        Ok(())
+    } else {
+        log::error!("got zero or no credit");
+        Err(StatusCode::PAYMENT_REQUIRED.into_response())
+    }
+}
+
+fn check_data_consistency(
+    create: &CreatePendingTransactionRequest,
+    api_key_info: &ApiKeyInfo,
+) -> Result<(), Response> {
+    if create.is_sub_key != api_key_info.sub_api_key_credit.is_some() {
+        log::error!("inconsistent sub api key data");
+        Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
+    } else if create.user_id as i32 != api_key_info.user_id {
+        log::error!("api key user id mismatch");
+        Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
+    } else {
+        Ok(())
+    }
+}
+
+async fn gather_api_key_info<C: ConnectionTrait>(
+    txn: &C,
+    api_key_id: &RandBytes,
+) -> Result<ApiKeyInfo, Response> {
+    match ApiKey::find()
+        .filter(api_key::Column::Id.eq(api_key_id.as_ref()))
         .select_only()
         .column(api_key::Column::UserId)
         .column(api_key::Column::ModelBlackWhiteList)
@@ -82,79 +161,14 @@ pub async fn create_pending_transaction(
         )
         .left_join(Account)
         .into_model::<ApiKeyInfo>()
-        .one(&txn)
+        .one(txn)
         .await
     {
-        Ok(None) => {
-            return StatusCode::NOT_FOUND.into_response();
-        }
-        Ok(Some(info)) => info,
+        Ok(None) => Err(StatusCode::NOT_FOUND.into_response()),
+        Ok(Some(info)) => Ok(info),
         Err(e) => {
             log::error!("error looking up api key: {e}");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            Err(StatusCode::INTERNAL_SERVER_ERROR.into_response())
         }
-    };
-
-    // If the credit is not positive, prevent creation of new pending transaction.
-    let credit = api_key_info
-        .sub_api_key_credit
-        .unwrap_or(api_key_info.credit);
-    if credit.is_zero() || credit.is_sign_negative() {
-        return StatusCode::PAYMENT_REQUIRED.into_response();
     }
-
-    // Check if data is consistent.
-    if create.is_sub_key != api_key_info.sub_api_key_credit.is_some() {
-        log::error!("inconsistent sub api key data");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    }
-    if create.user_id as i32 != api_key_info.user_id {
-        log::error!("api key user id mismatch");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    }
-
-    // create pending transaction
-    let pending_transaction = match create_pending_transaction_txn(
-        &txn,
-        create.user_id,
-        create.api_key_id,
-        create.minimum_credit,
-    )
-    .await
-    {
-        Ok(p) => p,
-        Err(e) => {
-            log::error!("error creating pending transaction: {e}");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-    };
-
-    commit_txn!(txn);
-
-    (
-        StatusCode::CREATED,
-        Json(PendingTransactionResponse {
-            transaction_id: pending_transaction.id,
-            accumulated_topup: api_key_info.accumulated_topup,
-            sub_api_key_accumulated_topup: api_key_info.sub_api_key_accumulated_topup,
-            model_black_white_list: api_key_info.model_black_white_list,
-        }),
-    )
-        .into_response()
-}
-
-async fn create_pending_transaction_txn<C: ConnectionTrait>(
-    txn: &C,
-    user_id: u32,
-    api_key_id: ApiKeyId,
-    initial_frozen_credit: Decimal,
-) -> Result<pending_transactions::Model, DbErr> {
-    pending_transactions::ActiveModel {
-        user_id: Set(user_id as i32),
-        api_key_id: Set(api_key_id.to_vec()),
-        frozen_credit: Set(initial_frozen_credit),
-        ..Default::default()
-    }
-    .insert(txn)
-    .await
 }

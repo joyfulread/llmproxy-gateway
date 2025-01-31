@@ -8,7 +8,10 @@ use entity::user;
 use rand::Rng as _;
 use sea_orm::{prelude::*, Set};
 
-use crate::{account::create_account_txn, begin_txn, commit_txn};
+use crate::{
+    account::create_account_txn,
+    utils::{begin_txn, commit_txn, handle_sql_error},
+};
 
 use super::AccountBodyOwned;
 
@@ -16,30 +19,31 @@ use super::AccountBodyOwned;
 pub async fn create_user(
     State(db): State<DatabaseConnection>,
     Json(account): Json<AccountBodyOwned>,
-) -> Response {
+) -> Result<Response, Response> {
     let password_sha = match bcrypt_password(&account.password) {
         Ok(sha) => sha,
         Err(e) => {
             log::error!("error computing password hash: {e}");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
         }
     };
 
-    let txn = begin_txn!(db);
+    let txn = begin_txn(&db).await?;
 
-    let new_user = match create_user_txn(&txn, account.email, password_sha).await {
-        Ok(new_user) => new_user,
-        Err(e) => return handle_create_user_err(e),
-    };
+    let new_user = create_user_txn(&txn, account.email, password_sha)
+        .await
+        .map_err(handle_create_user_err)?;
 
-    if let Err(e) = create_account_txn(&txn, new_user.id as u32).await {
-        log::error!("error creating account: {e}");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    }
+    create_account_txn(&txn, new_user.id as u32)
+        .await
+        .map_err(|ref e| {
+            log::error!("failed to create account (txn): {e}");
+            handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+        })?;
 
-    commit_txn!(txn);
+    commit_txn(txn).await?;
 
-    (StatusCode::CREATED, (new_user.id as u32).to_be_bytes()).into_response()
+    Ok((StatusCode::CREATED, (new_user.id as u32).to_be_bytes()).into_response())
 }
 
 async fn create_user_txn<C: ConnectionTrait>(

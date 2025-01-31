@@ -20,11 +20,14 @@ pub struct CreatePendingPayment {
 pub async fn create_pending_payment(
     State(db): State<DatabaseConnection>,
     Json(create): Json<CreatePendingPayment>,
-) -> Response {
-    if let Err(ref e) = create_pending_payment_txn(&db, create).await {
-        return handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR);
-    }
-    StatusCode::CREATED.into_response()
+) -> Result<Response, Response> {
+    create_pending_payment_txn(&db, create)
+        .await
+        .map_err(|ref e| {
+            log::error!("failed to create pending payment: {e}");
+            handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+        })?;
+    Ok(StatusCode::CREATED.into_response())
 }
 
 async fn create_pending_payment_txn<C: ConnectionTrait>(

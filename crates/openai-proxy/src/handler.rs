@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use async_openai_types::types::{ChatCompletionStreamOptions, CreateChatCompletionRequest};
 use axum::{
     body::Body,
@@ -22,7 +20,7 @@ use crate::{
     tokenizer::{get_token_counter, TokenCount},
     upstream::ModelBlackWhiteList,
     utils::BufList,
-    AppState, READ_CHUNK_TIMEOUT,
+    AppState,
 };
 
 pub struct DataUsage(pub usize);
@@ -50,8 +48,7 @@ pub async fn handle_chat_completion(
 
     // 5. read request body, parse request.
     // 6. check that model fits black/white list requirements.
-    let (parse_result, data_usage) =
-        parse_request(body, READ_CHUNK_TIMEOUT, init_state.model_black_white_list).await;
+    let (parse_result, data_usage) = parse_request(body, init_state.model_black_white_list).await;
     let state_with_data_usage = TxInfoWithDataUsage {
         tx_info: init_state.tx_info,
         api_key_info: init_state.api_key_info,
@@ -153,33 +150,25 @@ pub async fn handle_chat_completion(
 
 async fn parse_request(
     body: Body,
-    chunk_timeout: Duration,
     model_black_white_list: Option<ModelBlackWhiteList>,
 ) -> (Result<CreateChatCompletionRequest, Response>, DataUsage) {
     let mut data_stream = body.into_data_stream();
     let mut data_usage = 0;
     let mut buf_list = BufList::new();
     loop {
-        match tokio::time::timeout(chunk_timeout, data_stream.next()).await {
-            Ok(Some(Ok(chunk))) => {
+        match data_stream.next().await {
+            Some(Ok(chunk)) => {
                 data_usage += chunk.len();
                 buf_list.push(chunk);
             }
-            Ok(Some(Err(e))) => {
+            Some(Err(e)) => {
                 log::error!("error reading request body: {}", e);
                 return (
                     Err(StatusCode::BAD_REQUEST.into_response()),
                     DataUsage(data_usage),
                 );
             }
-            Ok(None) => break,
-            Err(_) => {
-                log::error!("timeout reading request body");
-                return (
-                    Err(StatusCode::REQUEST_TIMEOUT.into_response()),
-                    DataUsage(data_usage),
-                );
-            }
+            None => break,
         }
     }
     let req: CreateChatCompletionRequest = match serde_json::from_reader(buf_list.reader()) {

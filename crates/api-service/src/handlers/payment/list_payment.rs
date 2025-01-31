@@ -10,8 +10,10 @@ use crate::{auth_middleware::UserId, AppState};
 
 const DEFAULT_LIMIT: u64 = 32;
 
+// queries
+
 #[derive(Deserialize)]
-pub struct ListPayment {
+pub struct ListPaymentQuery {
     id: Option<Uuid>,
     date_start_inclusive: Option<DateTime<Utc>>,
     date_end_inclusive: Option<DateTime<Utc>>,
@@ -19,8 +21,10 @@ pub struct ListPayment {
     limit: Option<u64>,
 }
 
+// db-queries
+
 #[derive(Serialize)]
-pub struct ListPaymentReq {
+pub struct ListPaymentQueryDB {
     user_id: u32,
     date_start_inclusive: Option<DateTime<Utc>>,
     date_end_inclusive: Option<DateTime<Utc>>,
@@ -29,37 +33,53 @@ pub struct ListPaymentReq {
 }
 
 #[derive(Serialize)]
-pub struct GetPaymentByIdReq {
+pub struct GetPaymentByIdQueryDB {
     user_id: u32,
     id: Uuid,
 }
 
+// handlers
+
 pub async fn list_payment(
     State(app): State<AppState>,
     UserId(user_id): UserId,
-    Json(list_payment): Json<ListPayment>,
+    Json(list_payment): Json<ListPaymentQuery>,
 ) -> Response {
     if let Some(id) = list_payment.id {
-        app.db_client
-            .request_json(
-                Method::GET,
-                &DB_GET_PAYMENT_BY_ID,
-                &GetPaymentByIdReq { user_id, id },
-            )
-            .await
+        get_payment_by_id(&app, user_id, id).await
     } else {
-        app.db_client
-            .request_json(
-                Method::GET,
-                &DB_GET_PAYMENT,
-                &ListPaymentReq {
-                    user_id,
-                    date_start_inclusive: list_payment.date_start_inclusive,
-                    date_end_inclusive: list_payment.date_end_inclusive,
-                    id_less_than: list_payment.id_less_than,
-                    limit: list_payment.limit.unwrap_or(DEFAULT_LIMIT),
-                },
-            )
-            .await
+        list_payment_by_user_id(&app, user_id, list_payment).await
     }
+}
+
+// utils
+
+async fn get_payment_by_id(app: &AppState, user_id: u32, id: Uuid) -> Response {
+    app.db_client
+        .request_json(
+            Method::GET,
+            &DB_GET_PAYMENT_BY_ID,
+            &GetPaymentByIdQueryDB { user_id, id },
+        )
+        .await
+}
+
+async fn list_payment_by_user_id(
+    app: &AppState,
+    user_id: u32,
+    list_payment: ListPaymentQuery,
+) -> Response {
+    app.db_client
+        .request_json(
+            Method::GET,
+            &DB_GET_PAYMENT,
+            &ListPaymentQueryDB {
+                user_id,
+                date_start_inclusive: list_payment.date_start_inclusive,
+                date_end_inclusive: list_payment.date_end_inclusive,
+                id_less_than: list_payment.id_less_than,
+                limit: list_payment.limit.unwrap_or(DEFAULT_LIMIT),
+            },
+        )
+        .await
 }

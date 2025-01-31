@@ -1,24 +1,18 @@
 mod list_payment;
-mod mail;
-mod query_price;
 mod topup_by_mobile;
 mod topup_by_qr;
 mod topup_cb;
+mod utils;
 
 pub use list_payment::list_payment;
 pub use topup_by_mobile::topup_account_mobile;
 pub use topup_by_qr::topup_account_qr;
 pub use topup_cb::topup_account_cb;
 
-use axum::response::Response;
-use endpoints::DB_CREATE_PENDING_PAYMENT;
-use h2c_client::utils::AxumHttpClient as _;
-use hyper::Method;
 use rust_decimal::prelude::*;
 use serde::{Deserialize, Serialize};
-use uuid::Uuid;
 
-use crate::AppState;
+const PAY_TYPE_WECHAT: &str = "wechat";
 
 #[derive(Deserialize, Serialize, Debug, PartialEq, Eq)]
 pub enum TopupRequest {
@@ -55,38 +49,6 @@ impl TopupRequest {
             Self::Usd100 => "$100",
         }
     }
-}
-
-#[derive(Serialize)]
-pub struct PayData {
-    id: Uuid,
-    data: String,
-}
-
-#[derive(Serialize, Debug)]
-pub enum PaymentData<'a> {
-    H5ZhifuNotificationV1(&'a h5zhifu::Notification<'a>),
-}
-
-#[derive(Serialize)]
-pub struct CreatePendingPayment<'a> {
-    id: &'a uuid::Uuid,
-    user_id: u32,
-    topup_usd_cent: Decimal,
-}
-
-async fn create_pending_payment(
-    app: &AppState,
-    create: CreatePendingPayment<'_>,
-) -> Result<(), Response> {
-    let rsp = app
-        .db_client
-        .request_json(Method::POST, &DB_CREATE_PENDING_PAYMENT, &create)
-        .await;
-    if !rsp.status().is_success() {
-        return Err(rsp);
-    }
-    Ok(())
 }
 
 #[cfg(test)]

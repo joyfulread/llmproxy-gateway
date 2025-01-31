@@ -3,9 +3,25 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse as _, Response},
 };
-use sea_orm::{DbErr, RuntimeErr, SqlxError};
+use sea_orm::{
+    DatabaseConnection, DatabaseTransaction, DbErr, RuntimeErr, SqlxError, TransactionTrait as _,
+};
 
 use crate::apikey::ApiKeyId;
+
+pub async fn begin_txn(db: &DatabaseConnection) -> Result<DatabaseTransaction, Response> {
+    db.begin().await.map_err(|e| {
+        log::error!("error starting transaction: {e}");
+        StatusCode::INTERNAL_SERVER_ERROR.into_response()
+    })
+}
+
+pub async fn commit_txn(txn: DatabaseTransaction) -> Result<(), Response> {
+    txn.commit().await.map_err(|e| {
+        log::error!("error committing transaction: {e}");
+        StatusCode::INTERNAL_SERVER_ERROR.into_response()
+    })
+}
 
 pub fn get_user_id_from_bytes(user_id: Bytes) -> Result<u32, Response> {
     let user_id_be_bytes: Result<[u8; 4], _> = user_id.as_ref().try_into();
@@ -30,11 +46,22 @@ pub fn get_api_key_id_from_bytes(user_id: Bytes) -> Result<ApiKeyId, Response> {
 }
 
 pub fn handle_sql_error(e: &DbErr, custom_code: StatusCode) -> Response {
-    if let DbErr::Exec(RuntimeErr::SqlxError(SqlxError::Database(db_err))) = e {
-        if db_err.code().is_some_and(|code| code == "45000") {
-            return (custom_code, db_err.message().to_string()).into_response();
+    match e {
+        DbErr::Exec(RuntimeErr::SqlxError(SqlxError::Database(db_err))) => {
+            if db_err.code().is_some_and(|code| code == "45000") {
+                (custom_code, db_err.message().to_string()).into_response()
+            } else {
+                log::error!("SQLX error request DB: {e}");
+                (StatusCode::INTERNAL_SERVER_ERROR, "DB request error").into_response()
+            }
+        }
+        DbErr::RecordNotFound(msg) => {
+            log::error!("error not found in DB: {msg}");
+            StatusCode::NOT_FOUND.into_response()
+        }
+        _ => {
+            log::error!("error request DB: {e}");
+            (StatusCode::INTERNAL_SERVER_ERROR, "DB request error").into_response()
         }
     }
-    log::error!("error request DB: {e}");
-    (StatusCode::INTERNAL_SERVER_ERROR, "DB request error").into_response()
 }

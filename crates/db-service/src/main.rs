@@ -11,7 +11,6 @@ use std::{sync::LazyLock, time::Duration};
 
 pub mod account;
 pub mod apikey;
-pub mod macros;
 pub mod opts;
 pub mod payment;
 pub mod pending_payment;

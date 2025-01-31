@@ -13,7 +13,7 @@ use entity::{
 use sea_orm::{prelude::*, FromQueryResult, QuerySelect};
 use serde::Serialize;
 
-use crate::utils::get_user_id_from_bytes;
+use crate::utils::{get_user_id_from_bytes, handle_sql_error};
 
 #[derive(FromQueryResult, Serialize)]
 pub struct GetAccountResponse {
@@ -26,25 +26,22 @@ pub struct GetAccountResponse {
     pub api_key_limit: u8,
 }
 
-pub async fn get_account(State(db): State<DatabaseConnection>, user_id: Bytes) -> Response {
-    let user_id = match get_user_id_from_bytes(user_id) {
-        Err(rsp) => return rsp,
-        Ok(user_id) => user_id,
-    };
-    match get_account_txn(&db, user_id).await {
-        Ok(Some(info)) => (StatusCode::OK, Json(info)).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(e) => {
-            log::error!("error getting account info: {e}");
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        }
-    }
+pub async fn get_account(
+    State(db): State<DatabaseConnection>,
+    user_id: Bytes,
+) -> Result<Response, Response> {
+    let user_id = get_user_id_from_bytes(user_id)?;
+    let account = get_account_txn(&db, user_id).await.map_err(|ref e| {
+        log::error!("error getting account info: {e}");
+        handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+    })?;
+    Ok((StatusCode::OK, Json(account)).into_response())
 }
 
 pub async fn get_account_txn<C: ConnectionTrait>(
     txn: &C,
     user_id: u32,
-) -> Result<Option<GetAccountResponse>, DbErr> {
+) -> Result<GetAccountResponse, DbErr> {
     User::find()
         .filter(account::Column::UserId.eq(user_id as i32))
         .inner_join(Account)
@@ -60,36 +57,40 @@ pub async fn get_account_txn<C: ConnectionTrait>(
         ])
         .into_model::<GetAccountResponse>()
         .one(txn)
-        .await
+        .await?
+        .map_or_else(
+            || Err(DbErr::RecordNotFound("account not found".into())),
+            Ok,
+        )
 }
 
 pub async fn get_accumulated_topup(
     State(db): State<DatabaseConnection>,
     user_id: Bytes,
-) -> Response {
-    let user_id = match get_user_id_from_bytes(user_id) {
-        Err(rsp) => return rsp,
-        Ok(user_id) => user_id,
-    };
-    match get_accumulated_topup_txn(&db, user_id as i32).await {
-        Ok(Some(acc_topup)) => (StatusCode::OK, Json(acc_topup)).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(e) => {
+) -> Result<Response, Response> {
+    let user_id = get_user_id_from_bytes(user_id)?;
+    let acc_topup = get_accumulated_topup_txn(&db, user_id as i32)
+        .await
+        .map_err(|ref e| {
             log::error!("error getting accumulaterd topup: {e}");
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        }
-    }
+            handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR)
+        })?;
+    Ok((StatusCode::OK, Json(acc_topup)).into_response())
 }
 
 pub(crate) async fn get_accumulated_topup_txn<C: ConnectionTrait>(
     txn: &C,
     user_id: i32,
-) -> Result<Option<Decimal>, DbErr> {
+) -> Result<Decimal, DbErr> {
     Account::find()
         .filter(account::Column::UserId.eq(user_id))
         .select_only()
         .column(account::Column::AccumulatedTopup)
         .into_tuple()
         .one(txn)
-        .await
+        .await?
+        .map_or_else(
+            || Err(DbErr::RecordNotFound("account not found".into())),
+            Ok,
+        )
 }

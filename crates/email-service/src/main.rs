@@ -1,29 +1,19 @@
-pub mod exchange_oauth;
+pub mod exchange;
+pub mod handler;
 pub mod opts;
 
-use std::{
-    io,
-    sync::{Arc, LazyLock, Mutex},
-    time::Duration,
-};
+use std::{io, sync::LazyLock, time::Duration};
 
-use axum::{
-    extract::State,
-    response::{IntoResponse, Response},
-    routing::post,
-    Json,
-};
+use axum::routing::post;
 use clap::Parser as _;
-use email_service::Mail;
 use endpoints::MAIL_SEND_EMAIL;
-use exchange_oauth::{access_token_provider, mailer_from_access_token, spawn_mailer_update};
+use exchange::create_mailer;
 use h2c_server::{run_server_h2c, ServerConfig};
-use hyper::StatusCode;
-use lettre::{
-    message::header::ContentType, transport::smtp::AsyncSmtpTransportBuilder, AsyncSmtpTransport,
-    AsyncTransport as _, Message, Tokio1Executor,
-};
+use handler::send_email;
+use lettre::{transport::smtp::AsyncSmtpTransportBuilder, AsyncSmtpTransport, Tokio1Executor};
 use opts::{Config, ExchangeOAuth, Opts};
+
+pub type TokioMailer = AsyncSmtpTransport<Tokio1Executor>;
 
 pub static CONF: LazyLock<Config> = LazyLock::new(|| {
     let opts = Opts::parse();
@@ -48,7 +38,6 @@ pub static EXCHANGE_SECRET: LazyLock<ExchangeOAuth> = LazyLock::new(|| {
     serde_yml::from_slice(&cred_file).unwrap()
 });
 
-pub type TokioMailer = AsyncSmtpTransport<Tokio1Executor>;
 const DEFAULT_MIN_IDLE: u32 = 1;
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -59,18 +48,9 @@ fn main() -> io::Result<()> {
     let rt = tokio::init_runtime(CONF.workers).expect("failed to start runtime");
 
     rt.block_on(async {
-        // access token
-        log::info!("obtaining exchange access token");
-        let mut access_token = access_token_provider(EXCHANGE_SECRET.clone()).await?;
-
-        // mailer
-        let mailer = Arc::new(Mutex::new(mailer_from_access_token(
-            EXCHANGE_SECRET.user.clone(),
-            access_token.borrow_and_update().clone(),
-        )));
-
-        // update mailer client when access token gets refreshed.
-        spawn_mailer_update(&mailer, access_token);
+        let mailer = create_mailer(EXCHANGE_SECRET.clone())
+            .await
+            .expect("failed to init mailer");
 
         let app = axum::Router::new()
             .route(MAIL_SEND_EMAIL.path(), post(send_email))
@@ -78,33 +58,4 @@ fn main() -> io::Result<()> {
 
         run_server_h2c(&app, &CONF.bind, ServerConfig::default()).await
     })
-}
-
-/// The only handler.
-async fn send_email(
-    State(mailer): State<Arc<Mutex<TokioMailer>>>,
-    Json(mail): Json<Mail>,
-) -> Response {
-    let message = match Message::builder()
-        .from(mail.from)
-        .to(mail.to.clone())
-        .header(ContentType::TEXT_HTML)
-        .subject(mail.subject.clone())
-        .body(mail.body)
-    {
-        Ok(message) => message,
-        Err(e) => {
-            let error_message = format!("error building mail message {e}");
-            log::error!("{}", error_message);
-            return (StatusCode::UNPROCESSABLE_ENTITY, error_message).into_response();
-        }
-    };
-    let mailer = mailer.lock().unwrap().clone();
-    if let Err(e) = mailer.send(message).await {
-        let error_message = format!("error sending mail message {e}");
-        log::error!("{}", error_message);
-        return (StatusCode::INTERNAL_SERVER_ERROR, error_message).into_response();
-    }
-    log::info!("successfully sent `{}` mail to `{}`", mail.subject, mail.to);
-    StatusCode::OK.into_response()
 }

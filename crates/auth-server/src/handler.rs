@@ -1,7 +1,4 @@
-use auth::{
-    redis::{refresh_redis_key, signin_redis_key},
-    RandBytes, RefreshToken, SigninChallengeToken,
-};
+use auth::{RandBytes, RefreshToken, SigninChallengeToken, Token};
 use axum::{
     extract::{Request, State},
     response::{IntoResponse, Response},
@@ -11,45 +8,42 @@ use hyper::{
     header::{AUTHORIZATION, SET_COOKIE},
     StatusCode,
 };
+use serde::de::DeserializeOwned;
 
 use crate::{
     app::AuthApp,
-    tokens::{new_access_token, set_cookie_refresh_token, DELETE_COOKIE_REFRESH_TOKEN},
+    tokens::{set_cookie_refresh_token, DELETE_COOKIE_REFRESH_TOKEN},
     CONF,
 };
 
-pub async fn signin(State(app): State<AuthApp>, req: Request) -> impl IntoResponse {
-    // Check that the signin code exists in redis.
-    let Some(code) = req
-        .headers()
-        .get(AUTHORIZATION)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|payload| auth::decode_payload::<SigninChallengeToken>(payload).ok())
-    else {
-        return StatusCode::UNAUTHORIZED.into_response();
-    };
-    let Ok(signin_code) = BASE64_STANDARD.decode(&code.ext.code) else {
-        return StatusCode::UNAUTHORIZED.into_response();
-    };
-    let Ok(signin_code): Result<RandBytes, _> = signin_code.try_into() else {
-        return StatusCode::UNAUTHORIZED.into_response();
-    };
-    if !app.key_store.del(&signin_redis_key(signin_code)).await {
-        return StatusCode::UNAUTHORIZED.into_response();
-    }
+// handlers
 
-    // Generate signin tokens.
-    let Some(refresh_token) = app.new_refresh_token(code.sub).await else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
-    let access_token = match new_access_token(code.sub) {
-        Err(e) => {
-            log::error!("error generating new access token {e}");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-        Ok(token) => token,
-    };
+pub async fn signin(State(app): State<AuthApp>, req: Request) -> Result<Response, Response> {
+    let (code, signin_code) = extract::<SigninChallengeToken>(&req)?;
+    app.check_signin_code_exists(&signin_code).await?;
+    let refresh_token = app.gen_refresh_token(code.sub).await?;
+    let access_token = AuthApp::gen_access_token(code.sub)?;
+    Ok(signin_response(refresh_token, access_token))
+}
 
+pub async fn signout(State(app): State<AuthApp>, req: Request) -> Result<Response, Response> {
+    let (refresh_token, jti_bytes) = extract::<RefreshToken>(&req)?;
+    app.check_refresh_token_and_remove(refresh_token.sub, &jti_bytes)
+        .await?;
+    Ok(signout_response())
+}
+
+pub async fn refresh(State(app): State<AuthApp>, req: Request) -> Result<Response, Response> {
+    let (refresh_token, jti_bytes) = extract::<RefreshToken>(&req)?;
+    app.check_refresh_token_exists(refresh_token.sub, &jti_bytes)
+        .await?;
+    let access_token = AuthApp::gen_access_token(refresh_token.sub)?;
+    Ok((StatusCode::OK, access_token).into_response())
+}
+
+// responses
+
+fn signin_response(refresh_token: String, access_token: String) -> Response {
     let Ok(response) = Response::builder()
         .status(StatusCode::OK)
         .header(
@@ -63,32 +57,7 @@ pub async fn signin(State(app): State<AuthApp>, req: Request) -> impl IntoRespon
     response
 }
 
-pub async fn signout(State(app): State<AuthApp>, req: Request) -> impl IntoResponse {
-    // Extract jti from refresh token.
-    let Some(refresh_token) = req
-        .headers()
-        .get(AUTHORIZATION)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|payload| auth::decode_payload::<RefreshToken>(payload).ok())
-    else {
-        return StatusCode::UNAUTHORIZED.into_response();
-    };
-    let Ok(jti_bytes) = BASE64_STANDARD.decode(refresh_token.ext.jti.as_bytes()) else {
-        return StatusCode::UNAUTHORIZED.into_response();
-    };
-    let Ok(jti_bytes): Result<RandBytes, _> = jti_bytes.try_into() else {
-        return StatusCode::UNAUTHORIZED.into_response();
-    };
-
-    // Remove refresh token.
-    if !app
-        .key_store
-        .zrem(&refresh_redis_key(refresh_token.sub), &jti_bytes)
-        .await
-    {
-        return StatusCode::UNAUTHORIZED.into_response();
-    }
-
+fn signout_response() -> Response {
     let Ok(response) = Response::builder()
         .status(StatusCode::NO_CONTENT)
         .header(SET_COOKIE, DELETE_COOKIE_REFRESH_TOKEN.as_str())
@@ -99,40 +68,32 @@ pub async fn signout(State(app): State<AuthApp>, req: Request) -> impl IntoRespo
     response
 }
 
-pub async fn refresh(State(app): State<AuthApp>, req: Request) -> impl IntoResponse {
-    // Extract jti from refresh token.
-    let Some(refresh_token) = req
+// extractors
+
+fn get_authorization_header<T: DeserializeOwned>(req: &Request) -> Result<T, Response> {
+    let Some(code) = req
         .headers()
         .get(AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
-        .and_then(|payload| auth::decode_payload::<RefreshToken>(payload).ok())
+        .and_then(|payload| auth::decode_payload::<T>(payload).ok())
     else {
-        log::error!("error decoding refresh token (should NEVER happen)");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        return Err(StatusCode::UNAUTHORIZED.into_response());
     };
-    let Ok(jti_bytes) = BASE64_STANDARD.decode(refresh_token.ext.jti.as_bytes()) else {
-        return StatusCode::UNAUTHORIZED.into_response();
-    };
-    let Ok(jti_bytes): Result<RandBytes, _> = jti_bytes.try_into() else {
-        return StatusCode::UNAUTHORIZED.into_response();
-    };
+    Ok(code)
+}
 
-    if app
-        .key_store
-        .zscore(&refresh_redis_key(refresh_token.sub), &jti_bytes)
-        .await
-        .is_none()
-    {
-        return StatusCode::UNAUTHORIZED.into_response();
-    }
-
-    let access_token = match new_access_token(refresh_token.sub) {
-        Err(e) => {
-            log::error!("error generating new access token {e}");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-        Ok(token) => token,
+fn decode_hex_code(hex_bytes: &[u8]) -> Result<RandBytes, Response> {
+    let Ok(code) = BASE64_STANDARD.decode(hex_bytes) else {
+        return Err(StatusCode::UNAUTHORIZED.into_response());
     };
+    let Ok(code): Result<RandBytes, _> = code.try_into() else {
+        return Err(StatusCode::UNAUTHORIZED.into_response());
+    };
+    Ok(code)
+}
 
-    (StatusCode::OK, access_token).into_response()
+fn extract<T: DeserializeOwned + Token>(req: &Request) -> Result<(T, RandBytes), Response> {
+    let auth_token = get_authorization_header::<T>(req)?;
+    let code = decode_hex_code(auth_token.code_bytes())?;
+    Ok((auth_token, code))
 }

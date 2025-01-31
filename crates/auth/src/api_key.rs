@@ -6,7 +6,7 @@ use rand::Rng;
 use ring::hmac::HMAC_SHA256;
 use serde::Serialize;
 
-use crate::RandBytes;
+use crate::{RandBytes, SECRET_LEN};
 
 pub struct HMACKey(ring::hmac::Key);
 
@@ -24,8 +24,10 @@ pub struct ApiKeyInfo {
     pub is_sub_key: bool,
 }
 
+const PRIVATE_KEY_LEN: usize = 64;
 const U32_BYTES: usize = u32::BITS as usize / 8;
-const IS_SUB_KEY: u8 = 1 << 0;
+const IS_SUB_KEY_SHIFT: u8 = 0;
+const IS_SUB_KEY: u8 = 1 << IS_SUB_KEY_SHIFT;
 
 // API KEY STRUCTRE
 // [0  ..4] [ 4] [5..32]
@@ -33,69 +35,34 @@ const IS_SUB_KEY: u8 = 1 << 0;
 
 #[inline]
 pub fn is_sub_key(key: &RandBytes) -> bool {
-    (key[4] & IS_SUB_KEY) != 0
+    (key[U32_BYTES] & IS_SUB_KEY) != 0
 }
 
 impl HMACKey {
     pub fn from_base64(base64: &str) -> Result<Self, &'static str> {
-        let mut key = [0; 64];
+        let mut key = [0u8; PRIVATE_KEY_LEN];
         let decoded_length = BASE64_STANDARD
             .decode_slice(base64, &mut key)
             .map_err(|_| "error decoding base64 key")?;
-        if decoded_length != 64 {
+        if decoded_length != PRIVATE_KEY_LEN {
             return Err("decoded key is not 64 bytes");
         }
         Ok(Self(ring::hmac::Key::new(HMAC_SHA256, &key)))
     }
 
-    fn new_api_key<R: Rng>(&self, user_id: u32, is_sub_key: bool, rng: &mut R) -> ApiKey {
-        let mut rand_bytes = [0u8; 32];
-        let user_id_be = user_id.to_be_bytes();
-        // the starting bytes are filled using user_id
-        rand_bytes[..U32_BYTES].copy_from_slice(&user_id_be[..U32_BYTES]);
-        // write the meta byte
-        if is_sub_key {
-            rand_bytes[U32_BYTES] |= IS_SUB_KEY;
-        }
-        // the ending bytes are filled with random bytes
-        rng.fill(&mut rand_bytes[U32_BYTES + 1..]);
-        let sign: RandBytes = ring::hmac::sign(&self.0, &rand_bytes)
-            .as_ref()
-            .try_into()
-            .expect("expect 32 bytes signature");
-        let full_key = Self::full_key(&rand_bytes, &sign);
-        ApiKey {
-            key: rand_bytes,
-            user_id,
-            is_sub_key,
-            full_key,
-        }
-    }
-
     pub fn new_main_api_key<R: Rng>(&self, user_id: u32, rng: &mut R) -> ApiKey {
-        self.new_api_key(user_id, false, rng)
+        self.new_api_key::<false, _>(user_id, rng)
     }
 
     pub fn new_sub_api_key<R: Rng>(&self, user_id: u32, rng: &mut R) -> ApiKey {
-        self.new_api_key(user_id, true, rng)
+        self.new_api_key::<true, _>(user_id, rng)
     }
 
-    #[inline]
     pub fn verify_without_check_user(&self, full_key: &str) -> Result<ApiKeyInfo, &'static str> {
-        let Some((key, sign)) = full_key.split_once('.') else {
-            return Err("invalid full key, missing `.`");
-        };
-        let key = Self::bytes_32_from_base64(key)?;
-        let user_id = u32::from_be_bytes([key[0], key[1], key[2], key[3]]);
+        let (key, sign) = Self::split_key_sign(full_key)?;
+        self.verify_sign(&key, &sign)?;
+        let user_id = Self::read_user_id(&key);
         let is_sub_key = is_sub_key(&key);
-        let sign = Self::bytes_32_from_base64(sign)?;
-        let verify_sign: RandBytes = ring::hmac::sign(&self.0, &key)
-            .as_ref()
-            .try_into()
-            .map_err(|_| "expect 32 bytes signature")?;
-        if verify_sign != sign {
-            return Err("signature not match");
-        }
         Ok(ApiKeyInfo {
             key,
             user_id,
@@ -113,20 +80,78 @@ impl HMACKey {
         Ok(key)
     }
 
+    #[inline(always)]
+    fn new_api_key<const SUB_KEY: bool, R: Rng>(&self, user_id: u32, rng: &mut R) -> ApiKey {
+        let mut rand_bytes = [0u8; SECRET_LEN];
+        Self::write_user_id(&mut rand_bytes, user_id);
+        Self::write_is_sub_key(&mut rand_bytes, SUB_KEY);
+        Self::write_rand_bytes(&mut rand_bytes, rng);
+        let sign: RandBytes = self.sign(&rand_bytes);
+        let full_key = Self::full_string_key(&rand_bytes, &sign);
+        ApiKey {
+            key: rand_bytes,
+            user_id,
+            is_sub_key: SUB_KEY,
+            full_key,
+        }
+    }
+
+    fn write_user_id(rand_bytes: &mut RandBytes, user_id: u32) {
+        let user_id_be = user_id.to_be_bytes();
+        rand_bytes[..U32_BYTES].copy_from_slice(&user_id_be[..U32_BYTES]);
+    }
+
+    fn write_is_sub_key(rand_bytes: &mut RandBytes, is_sub_key: bool) {
+        rand_bytes[U32_BYTES] |= (is_sub_key as u8) << IS_SUB_KEY_SHIFT;
+    }
+
+    fn write_rand_bytes<R: Rng>(rand_bytes: &mut RandBytes, rng: &mut R) {
+        rng.fill(&mut rand_bytes[U32_BYTES + 1..]);
+    }
+
+    fn sign(&self, rand_bytes: &RandBytes) -> RandBytes {
+        ring::hmac::sign(&self.0, rand_bytes)
+            .as_ref()
+            .try_into()
+            .expect("expect 32 bytes signature")
+    }
+
+    fn read_user_id(key: &RandBytes) -> u32 {
+        u32::from_be_bytes([key[0], key[1], key[2], key[3]])
+    }
+
+    fn split_key_sign(full_key: &str) -> Result<(RandBytes, RandBytes), &'static str> {
+        let Some((key, sign)) = full_key.split_once('.') else {
+            return Err("invalid full key, missing `.`");
+        };
+        let key = Self::bytes_32_from_base64(key)?;
+        let sign = Self::bytes_32_from_base64(sign)?;
+        Ok((key, sign))
+    }
+
+    fn verify_sign(&self, key: &RandBytes, sign: &RandBytes) -> Result<(), &'static str> {
+        let verify_sign: RandBytes = self.sign(key);
+        if &verify_sign != sign {
+            Err("signature not match")
+        } else {
+            Ok(())
+        }
+    }
+
     #[inline]
-    fn bytes_32_from_base64(base64: &str) -> Result<[u8; 32], &'static str> {
-        let mut bytes = [0u8; 32];
+    fn bytes_32_from_base64(base64: &str) -> Result<RandBytes, &'static str> {
+        let mut bytes = [0u8; SECRET_LEN];
         let decoded_length = BASE64_URL_SAFE_NO_PAD
             .decode_slice(base64, &mut bytes)
             .map_err(|_| "error decoding base64 key")?;
-        if decoded_length != 32 {
+        if decoded_length != SECRET_LEN {
             return Err("decoded key is not 32 bytes");
         }
         Ok(bytes)
     }
 
     #[inline]
-    fn full_key(key: &RandBytes, sign: &RandBytes) -> String {
+    fn full_string_key(key: &RandBytes, sign: &RandBytes) -> String {
         let key = BASE64_URL_SAFE_NO_PAD.encode(key);
         let sign = BASE64_URL_SAFE_NO_PAD.encode(sign);
         format!("{}.{}", key, sign)
@@ -152,7 +177,11 @@ mod tests {
             let mut rng = rand::thread_rng();
             let is_sub_key = rng.gen();
             let user_id: u32 = rng.gen();
-            let api_key = key.new_api_key(user_id, is_sub_key, &mut rng);
+            let api_key = if is_sub_key {
+                key.new_sub_api_key(user_id, &mut rng)
+            } else {
+                key.new_main_api_key(user_id, &mut rng)
+            };
             let full_key = api_key.full_key.clone();
             assert_eq!(full_key.len(), 87);
             let api_key = key.verify(user_id, &full_key).unwrap();

@@ -1,11 +1,17 @@
-use axum::{extract::State, response::Response, Json};
+use axum::{
+    extract::State,
+    http::StatusCode,
+    response::{IntoResponse as _, Response},
+    Json,
+};
 use entity::{pending_transactions, prelude::PendingTransactions};
 use sea_orm::{prelude::*, UpdateResult};
 use serde::Deserialize;
 
 use crate::{
-    account::deduct_account_txn, apikey::deduct_sub_api_key_txn, begin_txn, commit_txn,
-    utils::handle_sql_error,
+    account::deduct_credit_fail_if_insufficient_txn,
+    apikey::deduct_sub_api_key_fail_if_insufficient_txn,
+    utils::{begin_txn, commit_txn, handle_sql_error},
 };
 
 use super::CreditType;
@@ -20,36 +26,34 @@ pub struct FreezeCredit {
 pub async fn freeze_credit(
     State(db): State<DatabaseConnection>,
     Json(freeze): Json<FreezeCredit>,
-) -> Response {
+) -> Result<Response, Response> {
     if freeze.amount.is_sign_negative() {
-        return StatusCode::BAD_REQUEST.into_response();
+        return Err(StatusCode::BAD_REQUEST.into_response());
     }
 
-    let txn = begin_txn!(db);
+    let txn = begin_txn(&db).await?;
 
-    let deduct_result = match freeze.credit_type {
-        CreditType::Main(user_id) => deduct_account_txn(&txn, user_id, freeze.amount).await,
-        CreditType::SubApiKey(api_key_id) => {
-            deduct_sub_api_key_txn(&txn, api_key_id, freeze.amount).await
+    match freeze.credit_type {
+        CreditType::Main(user_id) => {
+            deduct_credit_fail_if_insufficient_txn(&txn, user_id, freeze.amount).await
         }
-    };
-
-    if let Err(e) = deduct_result {
-        return handle_sql_error(&e, StatusCode::PAYMENT_REQUIRED);
+        CreditType::SubApiKey(api_key_id) => {
+            deduct_sub_api_key_fail_if_insufficient_txn(&txn, api_key_id, freeze.amount).await
+        }
     }
+    .map_err(|ref e| handle_sql_error(e, StatusCode::PAYMENT_REQUIRED))?;
 
-    let add_result = add_to_pending_transaction(&txn, freeze.txid, freeze.amount).await;
-
-    if let Ok(UpdateResult { rows_affected: 0 }) = add_result {
-        return StatusCode::NOT_FOUND.into_response();
-    } else if let Err(e) = add_result {
-        log::error!("failed to add to pending transaction: {e}");
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    match add_to_pending_transaction(&txn, freeze.txid, freeze.amount).await {
+        Ok(UpdateResult { rows_affected: 0 }) => Err(StatusCode::NOT_FOUND.into_response()),
+        Err(ref e) => {
+            log::error!("failed to add to pending transaction: {e}");
+            Err(handle_sql_error(e, StatusCode::INTERNAL_SERVER_ERROR))
+        }
+        _ => {
+            commit_txn(txn).await?;
+            Ok(StatusCode::OK.into_response())
+        }
     }
-
-    commit_txn!(txn);
-
-    StatusCode::OK.into_response()
 }
 
 async fn add_to_pending_transaction<C: ConnectionTrait>(

@@ -230,7 +230,7 @@ tiers:{tiers_entries}
         let cursor = Cursor::new(policy_yaml);
         let tiers = RateLimitPolicyTiers::from_reader(cursor);
         assert!(tiers.is_err());
-        assert_eq!(tiers.unwrap_err(), "tierd policies overlap");
+        assert_eq!(tiers.unwrap_err(), "tiered policies overlap");
     }
 
     #[test]
@@ -245,7 +245,7 @@ tiers:{tiers_entries}
         let cursor = Cursor::new(policy_yaml);
         let tiers = RateLimitPolicyTiers::from_reader(cursor);
         assert!(tiers.is_err());
-        assert_eq!(tiers.unwrap_err(), "tierd policies have gap");
+        assert_eq!(tiers.unwrap_err(), "tiered policies have gap");
     }
 
     #[test]
