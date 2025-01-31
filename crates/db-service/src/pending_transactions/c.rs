@@ -139,6 +139,7 @@ fn check_credit_positive(api_key_info: &ApiKeyInfo) -> Result<(), Response> {
     if credit.is_sign_positive() {
         Ok(())
     } else {
+        log::error!("got zero or no credit");
         Err(StatusCode::PAYMENT_REQUIRED.into_response())
     }
 }
