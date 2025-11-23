@@ -6,7 +6,6 @@ use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use net_parse::SocketAddr;
 use std::{
     fs::{self, Permissions},
-    future::poll_fn,
     io,
     os::unix::{self, fs::PermissionsExt as _},
     time::Duration,
@@ -15,7 +14,7 @@ use tokio::{
     net::{TcpListener, UnixListener},
     time::timeout,
 };
-use tower::{Service, ServiceExt as _};
+use tower::ServiceExt as _;
 
 pub struct ServerConfig {
     pub max_h2_streams: Option<u32>,
@@ -226,28 +225,14 @@ async fn handle_conn_h2c<I: hyper::rt::Read + hyper::rt::Write + Unpin + Send + 
     close_rx: tokio::sync::watch::Receiver<()>,
     server_builder: Builder<TokioExecutor>,
 ) {
-    let mut make_service = app.into_make_service();
-
-    poll_fn(|cx| <_ as tower::Service<Request<Body>>>::poll_ready(&mut make_service, cx))
-        .await
-        .unwrap_or_else(|err| match err {});
-
-    let tower_service = make_service
-        .call(&stream)
-        .await
-        .unwrap_or_else(|err| match err {})
-        .map_request(|req: Request<Incoming>| req.map(Body::new));
-
+    let tower_service = app.map_request(|req: Request<Incoming>| req.map(Body::new));
     let hyper_service = hyper_util::service::TowerToHyperService::new(tower_service);
-
     if let Err(err) = server_builder.serve_connection(stream, hyper_service).await {
         log::debug!("error serving connection: {}", err);
     }
-
-    log::debug!("connection dropped");
-
     // decrease connection counter
     drop(close_rx);
+    log::debug!("connection dropped");
 }
 
 /// listen to shutdown signals, get `sender.closed()` if signaled.
