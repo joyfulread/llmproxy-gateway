@@ -26,7 +26,7 @@ impl<R: Read> LimitedReader<R> {
 impl<R: Read> Read for LimitedReader<R> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if self.limit == 0 {
-            return Err(io::Error::new(io::ErrorKind::Other, LimitReachedError));
+            return Err(io::Error::other(LimitReachedError));
         }
 
         // Determine the number of bytes to read, respecting the limit

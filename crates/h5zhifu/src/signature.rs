@@ -36,7 +36,7 @@ pub(crate) fn are_equivalent(hex_str: &str, byte_array: &[u8]) -> Result<bool, &
     let num_bytes = hex_str.len();
 
     // Check if the hex string length is valid
-    if num_bytes % 2 != 0 {
+    if !num_bytes.is_multiple_of(2) {
         return Err("Invalid hex string length");
     }
 
